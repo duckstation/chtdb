@@ -810,6 +810,46 @@ its condition is met:
 
 `u8`, `u16` and `u32` give the width each register or memory value is compared at.
 
+#### Encoding
+
+The tables below list every supported code, but they all follow one pattern. In `52SSYYXX`, the sub-type `SS` is made
+up of three fields: the top two bits give the width, the next two bits give the operands, and the low four bits give
+the comparison.
+
+| `SS` | Width |
+| --- | --- |
+| `00`-`3F` | `u8` |
+| `40`-`7F` | `u16` |
+| `80`-`BF` | `u32` |
+| `C0`-`FF` | Not in use |
+
+| Second Digit of `SS` (Within Width) | Compares `a` | Against `b` |
+| --- | --- | --- |
+| `0` (`00`, `40`, `80`) | `RegYY` | `RegXX` |
+| `1` (`10`, `50`, `90`) | `RegXX` | `ZZ`, `ZZZZ` or `ZZZZZZZZ` |
+| `2` (`20`, `60`, `A0`), comparisons `0`-`5` | `(RegYY)` | `(RegXX)` |
+| `2` (`20`, `60`, `A0`), comparisons `6`-`B` | `(RegXX)` | `ZZ`, `ZZZZ` or `ZZZZZZZZ` |
+| `3` (`30`, `70`, `B0`) | `RegXX` | `(TTTTTTTT)` |
+
+| Last Digit of `SS` | Condition |
+| --- | --- |
+| `0` | `a == b` |
+| `1` | `a != b` |
+| `2` | `a > b` |
+| `3` | `a >= b` |
+| `4` | `a < b` |
+| `5` | `a <= b` |
+| `6` | `a & b == b` |
+| `7` | `a & b != b` |
+| `8` | `a > b && a < TT` |
+| `9` | `a >= b && a <= TT` |
+| `A` | `a & b == a` |
+| `B` | `a & b != a` |
+
+The range comparisons `8` and `9` take their upper bound `TT` or `TTTT` from the upper half of the second word
+(`00TT00ZZ` or `TTTTZZZZ`), so they are only available when comparing against a value (second digit `1`, or `2` with
+comparisons `6`-`B`), and not at 32 bits. Comparisons `C`-`F`, and any other sub-type not listed below, are never met.
+
 #### 8-Bit Register Conditionals
 
 | Code | Condition |
