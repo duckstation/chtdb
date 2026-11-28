@@ -595,27 +595,40 @@ all pressed.
 | `P` | Meaning |
 | --- | --- |
 | `0` | Check **ALL** `YYYYYY` Bits are ON |
-| `1` | Check **ALL** `YYYYYY` Bits are OFF |
+| `1` | Check **NOT ALL** `YYYYYY` Bits are ON, i.e. at least one is OFF. For a single button, this means it is not pressed. |
+
+Only the lowest bit of `P` is used, so `2` is the same as `0`.
 
 `QRRRR TT` provides the capability of only activating the following codes after the keys have been held for a set
-number of frames. `003C` = 60 Frames = 1 Second at 100% Speed.
+number of frames. `003C` = 60 Frames = 1 Second at 100% Speed. "Held" means the `P` check passes.
 
 | `Q` | Frame Comparison |
 | --- | --- |
-| `0` | Don't do any comparison. |
+| `0` | Don't do any comparison. The register isn't used. |
 | `1` | Check that the button combination has been held down for exactly `RRRR` frames. |
-| `2` | Check that the button combination has been held down for at least `RRRR` frames. |
-| `3` | Check that the button combination has been held down for less than `RRRR` frames. |
+| `2` | Check that the button combination has been held down for less than `RRRR` frames. |
+| `3` | Check that the button combination has been held down for more than `RRRR` frames. |
 | `4` | Check that the button combination has been held down for anything but `RRRR` frames. |
+
+Any other `Q` value never activates the following codes.
 
 | Field | Meaning |
 | --- | --- |
-| `TT` | Temp Register `00`-`FF`. `00` will mean it won't be used. If it's not `00`, do not use the same value for jokers using different keypress combinations for the same game. |
+| `TT` | Cheat register `00`-`FF` that counts the frames, when `Q` isn't `0`. `00` is a register like any other. Registers are shared by all cheats for a game (see [Register Code Types](#register-code-types)), so give each button combination its own register. |
 | `RRRR` | `0000` to `FFFF`, Frame Comparison Value. |
 
-> **Note:** if you have multiple `D7` lines using frame counting and the same register, the temp register will be out by
-> that factor, e.g. if you have 2 `D7` lines accessing register `05`, then after 60 frames register `05` will contain
-> 120 (`0x78`).
+When `Q` isn't `0`, each frame the check passes adds 1 to the register before comparing it, so it is `1` on the first
+frame. Any frame the check fails sets the register to `0` and skips the following codes, including any `D7` lines
+before the `00000000 FFFF` line.
+
+> **Note:** each `D7` line that runs with a frame comparison updates the register, in the order of the codes. Lines
+> sharing a register should check the same buttons:
+>
+> - With the same buttons, the register goes up by the number of lines each frame, e.g. if you have 2 `D7` lines
+>   accessing register `05`, then after 60 frames register `05` will contain 120 (`0x78`). The first line sees `1`,
+>   `3`, `5`... and the second `2`, `4`, `6`..., so a `Q` = `1` comparison only matches the values its own line sees.
+> - With different buttons, a line whose buttons aren't held sets the register back to `0`, so the other line sees
+>   `1` on every frame: an exact `0001` comparison activates every frame, and longer counts are never reached.
 
 It will then poke all following codes for the rest of the cheat or until it reaches the `00000000 FFFF` line.
 
@@ -840,6 +853,7 @@ its condition is met:
 | `523200XX TTTTTTTT` | `u8RegXX > (TTTTTTTT)` |
 | `523300XX TTTTTTTT` | `u8RegXX >= (TTTTTTTT)` |
 | `523400XX TTTTTTTT` | `u8RegXX < (TTTTTTTT)` |
+| `523500XX TTTTTTTT` | `u8RegXX <= (TTTTTTTT)` |
 | `523600XX TTTTTTTT` | `u8RegXX & (TTTTTTTT) == (TTTTTTTT)` |
 | `523700XX TTTTTTTT` | `u8RegXX & (TTTTTTTT) != (TTTTTTTT)` |
 | `523A00XX TTTTTTTT` | `u8RegXX & (TTTTTTTT) == u8RegXX` |
@@ -888,6 +902,7 @@ its condition is met:
 | `527200XX TTTTTTTT` | `u16RegXX > (TTTTTTTT)` |
 | `527300XX TTTTTTTT` | `u16RegXX >= (TTTTTTTT)` |
 | `527400XX TTTTTTTT` | `u16RegXX < (TTTTTTTT)` |
+| `527500XX TTTTTTTT` | `u16RegXX <= (TTTTTTTT)` |
 | `527600XX TTTTTTTT` | `u16RegXX & (TTTTTTTT) == (TTTTTTTT)` |
 | `527700XX TTTTTTTT` | `u16RegXX & (TTTTTTTT) != (TTTTTTTT)` |
 | `527A00XX TTTTTTTT` | `u16RegXX & (TTTTTTTT) == u16RegXX` |
@@ -932,6 +947,7 @@ its condition is met:
 | `52B200XX TTTTTTTT` | `u32RegXX > (TTTTTTTT)` |
 | `52B300XX TTTTTTTT` | `u32RegXX >= (TTTTTTTT)` |
 | `52B400XX TTTTTTTT` | `u32RegXX < (TTTTTTTT)` |
+| `52B500XX TTTTTTTT` | `u32RegXX <= (TTTTTTTT)` |
 | `52B600XX TTTTTTTT` | `u32RegXX & (TTTTTTTT) == (TTTTTTTT)` |
 | `52B700XX TTTTTTTT` | `u32RegXX & (TTTTTTTT) != (TTTTTTTT)` |
 | `52BA00XX TTTTTTTT` | `u32RegXX & (TTTTTTTT) == u32RegXX` |
