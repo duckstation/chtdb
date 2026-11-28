@@ -444,11 +444,11 @@ Pokes multiple serially increasing addresses with a possibly increasing value.
 
 | Field | Meaning |
 | --- | --- |
-| `poke_size` = `X0` | `30` for byte or `80` for word. |
+| `poke_size` = `X0` | `30` for byte, `80` for word or `90` for longword. |
 | `start_address` = `YYYYYY` | |
-| `start_value` = `ZZZZ` | |
+| `start_value` = `ZZZZ` | `ZZZZZZZZ` for type `90`. For types `30` and `80`, the value is 16-bit and wraps at `FFFF`; type `30` pokes its low byte. |
 | `number_of_addresses` = `PP` | Needs to be > `02` to be worthwhile. |
-| `address_step` = `QQ` | Commonly `01` for type `30`, `02` for type `80`. |
+| `address_step` = `QQ` | Commonly `01` for type `30`, `02` for type `80`, `04` for type `90`. |
 | `value_step` = `TTTT` | Most commonly `0000`. |
 
 #### `53`: Improved Serial Repeater/Slide
