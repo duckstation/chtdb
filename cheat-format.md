@@ -73,6 +73,7 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | `OverrideCPUOverclock` | Sets the CPU overclock percentage. |
 | `DisableWidescreenRendering` | Disables widescreen rendering. |
 | `ForcePGXPPreserveProjectionPrecision` | Enables PGXP "Preserve Projection Precision". |
+| `ForceVSyncTimeoutScaling` | Enables scaling of the vsync wait timeout when overclocking. |
 | `OverrideRAMSize` | Selects the CPU RAM size and whether to force full mapping. |
 | `OverrideVRAMSize` | Selects the GPU VRAM size and whether to keep the upper bank addressable. |
 | `Enable8MBRAM` | Legacy shorthand for `OverrideRAMSize = 8MB`. |
@@ -196,6 +197,7 @@ code body (e.g. `OverrideCPUOverclock = 200`).
 | `OverrideCPUOverclock` | Percentage, e.g. `200` | Sets the CPU overclock percentage, if the user has not already enabled overclocking. |
 | `DisableWidescreenRendering` | `true`/`false` | Disables widescreen scaling for the GTE, if the user has it enabled. |
 | `ForcePGXPPreserveProjectionPrecision` | `true`/`false` | Enables the PGXP "Preserve Projection Precision" option. |
+| `ForceVSyncTimeoutScaling` | `true`/`false` | Enables the "Scale Idle Timeout" option, if the user has disabled it. While overclocking, the countdown in the detected vsync wait loop is scaled by the overclock, so it lasts the same real time and does not expire before vertical blank. Has no effect without an overclock, or with the interpreter. Usually combined with `OverrideCPUOverclock`. |
 | `OverrideRAMSize` | `2MB`, `4MB`, `4MBForced`, `8MB`, `8MBForced`, `16MB`, `16MBForced` | Selects the CPU RAM size. The standard size is 2MB. The `Forced` variants map all installed RAM regardless of the RAM window configured by the game. |
 | `OverrideVRAMSize` | `1MB`, `2MB`, `2MBForced` | Selects the GPU VRAM size. The standard size is 1MB. With `2MB`, the game controls access to the upper bank through bit 0 of `GP1(09h)`. With `2MBForced`, the upper bank is always addressable. |
 | `Enable8MBRAM` | `true`/`false` | Legacy shorthand for `OverrideRAMSize = 8MB` when set to `true`. |
