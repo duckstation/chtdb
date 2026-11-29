@@ -29,6 +29,7 @@ VALID_METADATA_KEYS = frozenset({
     "Option", "OptionRange",
     "OverrideAspectRatio", "OverrideCPUOverclock",
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
+    "ForceVSyncTimeoutScaling",
     "OverrideRAMSize", "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "OverrideVRAMSize",
     "DisallowForAchievements", "Ignore",
@@ -36,6 +37,7 @@ VALID_METADATA_KEYS = frozenset({
 
 BOOLEAN_KEYS = frozenset({
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
+    "ForceVSyncTimeoutScaling",
     "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "DisallowForAchievements", "Ignore",
 })
@@ -170,7 +172,7 @@ F6_VALID_CONDITIONAL_OPCODES = frozenset({
 })
 
 # Valid sub-types for ExtCheatRegistersCompare (0x52).
-# Byte at bits 16-23 of the first value.  Extracted from switch(sub_type).
+# Byte at bits 16-23 of the first value. See "Encoding" under 52 in cheat-format.md.
 VALID_0x52_SUBTYPES = frozenset({
     # u8 reg-vs-reg
     *range(0x00, 0x08), 0x0A, 0x0B,
@@ -179,7 +181,7 @@ VALID_0x52_SUBTYPES = frozenset({
     # u8 mem-vs-mem / mem-vs-imm
     *range(0x20, 0x2C),
     # u8 reg-vs-mem
-    *range(0x30, 0x35), 0x36, 0x37, 0x3A, 0x3B,
+    *range(0x30, 0x38), 0x3A, 0x3B,
     # u16 reg-vs-reg
     *range(0x40, 0x48), 0x4A, 0x4B,
     # u16 reg-vs-imm / range / mask
@@ -187,7 +189,7 @@ VALID_0x52_SUBTYPES = frozenset({
     # u16 mem-vs-mem / mem-vs-imm
     *range(0x60, 0x6C),
     # u16 reg-vs-mem
-    *range(0x70, 0x75), 0x76, 0x77, 0x7A, 0x7B,
+    *range(0x70, 0x78), 0x7A, 0x7B,
     # u32 reg-vs-reg
     *range(0x80, 0x88), 0x8A, 0x8B,
     # u32 reg-vs-imm
@@ -195,7 +197,7 @@ VALID_0x52_SUBTYPES = frozenset({
     # u32 mem-vs-mem
     *range(0xA0, 0xA8), 0xAA, 0xAB,
     # u32 reg-vs-mem
-    *range(0xB0, 0xB5), 0xB6, 0xB7, 0xBA, 0xBB,
+    *range(0xB0, 0xB8), 0xBA, 0xBB,
 })
 
 _HEX_SET = frozenset("0123456789abcdefABCDEF")
