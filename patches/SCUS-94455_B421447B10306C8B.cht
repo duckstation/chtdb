@@ -1,4 +1,6 @@
 # Gran Turismo 2 (USA) (Arcade Mode) (Rev 1) [SCUS-94455]
+# Executable hash: B421447B10306C8B
+
 [Widescreen 16:9]
 Type = Gameshark
 Activation = EndFrame
@@ -426,3 +428,317 @@ A7016A7A 02250000
 D121F88A AEB4
 A7016A88 80000000
 00000000 FFFF
+
+; Verify the surrounding instructions before replacing each branch with NOP.
+; Disabling the patch restores the original instructions.
+; The race overlay is decompressed into 80010000-8005D5B4 from gzip, which copies from up to 32KB of earlier output.
+; Writing a hook while this is in progress corrupts later code, so the A0030000 lines wait until decompression is more
+; than 32KB past the last hook. The other large overlays replace that word, so it is never left over from an earlier race.
+
+[Fix PGXP Texture Seams]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Fixes triangular texture seams by reprojecting original corners after rescaling. Requires PGXP texture correction.
+
+; Reproject every original corner of flat textured triangles after rescaling.
+A0030000 96420610
+AA0247EC 00000003
+30820020 30820020 ; 800247EC: andi v0, a0, 0x20 -> andi v0, a0, 0x20
+1040000A 00000000 ; 800247F0: beq v0, zero, 0x8002481C -> nop
+24A50004 24A50004 ; 800247F4: addiu a1, a1, 4 -> addiu a1, a1, 4
+
+; Reproject every original corner of flat textured quads after rescaling.
+A0030000 96420610
+AA025164 00000003
+30820020 30820020 ; 80025164: andi v0, a0, 0x20 -> andi v0, a0, 0x20
+1040000A 00000000 ; 80025168: beq v0, zero, 0x80025194 -> nop
+24A50004 24A50004 ; 8002516C: addiu a1, a1, 4 -> addiu a1, a1, 4
+
+; Reproject every original corner of shaded textured triangles after rescaling.
+A0030000 96420610
+AA025AD8 00000003
+30820020 30820020 ; 80025AD8: andi v0, a0, 0x20 -> andi v0, a0, 0x20
+1040000A 00000000 ; 80025ADC: beq v0, zero, 0x80025B08 -> nop
+24A50004 24A50004 ; 80025AE0: addiu a1, a1, 4 -> addiu a1, a1, 4
+
+; Reproject every original corner of shaded textured quads after rescaling.
+A0030000 96420610
+AA026528 00000003
+30820020 30820020 ; 80026528: andi v0, a0, 0x20 -> andi v0, a0, 0x20
+1040000A 00000000 ; 8002652C: beq v0, zero, 0x80026558 -> nop
+24A50004 24A50004 ; 80026530: addiu a1, a1, 4 -> addiu a1, a1, 4
+
+[Disable Adaptive Subdivision]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Splits textured track polygons only when a triangle would exceed the GPU's 1024x512 size limit, instead of by on-screen area. Enable with Fix PGXP Texture Seams.
+
+; Shared size check and per-site stubs in unused BIOS RAM (8000C000-8000DF7F). Data at 8000C000-8000C023.
+AA00C040 000000B3
+00000000 AC23C014 ; 8000C040: check: sw v1, -0x3fec(at)
+00000000 AC24C018 ; 8000C044: sw a0, -0x3fe8(at)
+00000000 AC25C01C ; 8000C048: sw a1, -0x3fe4(at)
+00000000 E82CC000 ; 8000C04C: swc2 sxy0, -0x4000(at)
+00000000 E82DC004 ; 8000C050: swc2 sxy1, -0x3ffc(at)
+00000000 E82EC008 ; 8000C054: swc2 sxy2, -0x3ff8(at)
+00000000 8422C000 ; 8000C058: lh v0, -0x4000(at)
+00000000 8423C000 ; 8000C05C: lh v1, -0x4000(at)
+00000000 8424C004 ; 8000C060: lh a0, -0x3ffc(at)
+00000000 00000000 ; 8000C064: nop
+00000000 0082282A ; 8000C068: slt a1, a0, v0
+00000000 10A00002 ; 8000C06C: beq a1, zero, nomin01
+00000000 0064282A ; 8000C070: slt a1, v1, a0
+00000000 00801021 ; 8000C074: addu v0, a0, zero
+00000000 10A00002 ; 8000C078: beq a1, zero, nomax01
+00000000 00000000 ; 8000C07C: nop
+00000000 00801821 ; 8000C080: addu v1, a0, zero
+00000000 8424C008 ; 8000C084: lh a0, -0x3ff8(at)
+00000000 00000000 ; 8000C088: nop
+00000000 0082282A ; 8000C08C: slt a1, a0, v0
+00000000 10A00002 ; 8000C090: beq a1, zero, nomin02
+00000000 0064282A ; 8000C094: slt a1, v1, a0
+00000000 00801021 ; 8000C098: addu v0, a0, zero
+00000000 10A00002 ; 8000C09C: beq a1, zero, nomax02
+00000000 00000000 ; 8000C0A0: nop
+00000000 00801821 ; 8000C0A4: addu v1, a0, zero
+00000000 8424C00C ; 8000C0A8: lh a0, -0x3ff4(at)
+00000000 00000000 ; 8000C0AC: nop
+00000000 0082282A ; 8000C0B0: slt a1, a0, v0
+00000000 10A00002 ; 8000C0B4: beq a1, zero, nomin03
+00000000 0064282A ; 8000C0B8: slt a1, v1, a0
+00000000 00801021 ; 8000C0BC: addu v0, a0, zero
+00000000 10A00002 ; 8000C0C0: beq a1, zero, nomax03
+00000000 00000000 ; 8000C0C4: nop
+00000000 00801821 ; 8000C0C8: addu v1, a0, zero
+00000000 00621823 ; 8000C0CC: subu v1, v1, v0
+00000000 28630400 ; 8000C0D0: slti v1, v1, 1024
+00000000 10600025 ; 8000C0D4: beq v1, zero, split
+00000000 00000000 ; 8000C0D8: nop
+00000000 8422C002 ; 8000C0DC: lh v0, -0x3ffe(at)
+00000000 8423C002 ; 8000C0E0: lh v1, -0x3ffe(at)
+00000000 8424C006 ; 8000C0E4: lh a0, -0x3ffa(at)
+00000000 00000000 ; 8000C0E8: nop
+00000000 0082282A ; 8000C0EC: slt a1, a0, v0
+00000000 10A00002 ; 8000C0F0: beq a1, zero, nomin11
+00000000 0064282A ; 8000C0F4: slt a1, v1, a0
+00000000 00801021 ; 8000C0F8: addu v0, a0, zero
+00000000 10A00002 ; 8000C0FC: beq a1, zero, nomax11
+00000000 00000000 ; 8000C100: nop
+00000000 00801821 ; 8000C104: addu v1, a0, zero
+00000000 8424C00A ; 8000C108: lh a0, -0x3ff6(at)
+00000000 00000000 ; 8000C10C: nop
+00000000 0082282A ; 8000C110: slt a1, a0, v0
+00000000 10A00002 ; 8000C114: beq a1, zero, nomin12
+00000000 0064282A ; 8000C118: slt a1, v1, a0
+00000000 00801021 ; 8000C11C: addu v0, a0, zero
+00000000 10A00002 ; 8000C120: beq a1, zero, nomax12
+00000000 00000000 ; 8000C124: nop
+00000000 00801821 ; 8000C128: addu v1, a0, zero
+00000000 8424C00E ; 8000C12C: lh a0, -0x3ff2(at)
+00000000 00000000 ; 8000C130: nop
+00000000 0082282A ; 8000C134: slt a1, a0, v0
+00000000 10A00002 ; 8000C138: beq a1, zero, nomin13
+00000000 0064282A ; 8000C13C: slt a1, v1, a0
+00000000 00801021 ; 8000C140: addu v0, a0, zero
+00000000 10A00002 ; 8000C144: beq a1, zero, nomax13
+00000000 00000000 ; 8000C148: nop
+00000000 00801821 ; 8000C14C: addu v1, a0, zero
+00000000 00621823 ; 8000C150: subu v1, v1, v0
+00000000 28630200 ; 8000C154: slti v1, v1, 512
+00000000 10600004 ; 8000C158: beq v1, zero, split
+00000000 00000000 ; 8000C15C: nop
+00000000 8C22C020 ; 8000C160: lw v0, -0x3fe0(at)
+00000000 10000004 ; 8000C164: beq zero, zero, done
+00000000 00000000 ; 8000C168: nop
+00000000 8C22C020 ; 8000C16C: split: lw v0, -0x3fe0(at)
+00000000 00000000 ; 8000C170: nop
+00000000 24420008 ; 8000C174: addiu v0, v0, 8
+00000000 8C23C014 ; 8000C178: done: lw v1, -0x3fec(at)
+00000000 8C24C018 ; 8000C17C: lw a0, -0x3fe8(at)
+00000000 8C25C01C ; 8000C180: lw a1, -0x3fe4(at)
+00000000 00400008 ; 8000C184: jr v0
+00000000 8C22C010 ; 8000C188: lw v0, -0x3ff0(at)
+00000000 3C018001 ; 8000C18C: e_ftri: lui at, 0x8001
+00000000 AC22C010 ; 8000C190: sw v0, -0x3ff0(at)
+00000000 E82CC00C ; 8000C194: swc2 sxy0, -0x3ff4(at)
+00000000 3C028000 ; 8000C198: lui v0, 0x8000
+00000000 3442C1A8 ; 8000C19C: ori v0, v0, %lo(e_ftri_cont)
+00000000 08003010 ; 8000C1A0: j check
+00000000 AC22C020 ; 8000C1A4: sw v0, -0x3fe0(at)
+00000000 0800930F ; 8000C1A8: e_ftri_cont: j 0x80024c3c
+00000000 00000000 ; 8000C1AC: nop
+00000000 080091E1 ; 8000C1B0: j 0x80024784
+00000000 00000000 ; 8000C1B4: nop
+00000000 3C018001 ; 8000C1B8: e_fquad: lui at, 0x8001
+00000000 AC22C010 ; 8000C1BC: sw v0, -0x3ff0(at)
+00000000 8DC200C0 ; 8000C1C0: lw v0, 0xc0(t6)
+00000000 00000000 ; 8000C1C4: nop
+00000000 AC22C00C ; 8000C1C8: sw v0, -0x3ff4(at)
+00000000 3C028000 ; 8000C1CC: lui v0, 0x8000
+00000000 3442C1DC ; 8000C1D0: ori v0, v0, %lo(e_fquad_cont)
+00000000 08003010 ; 8000C1D4: j check
+00000000 AC22C020 ; 8000C1D8: sw v0, -0x3fe0(at)
+00000000 0800959D ; 8000C1DC: e_fquad_cont: j 0x80025674
+00000000 00000000 ; 8000C1E0: nop
+00000000 08009440 ; 8000C1E4: j 0x80025100
+00000000 00000000 ; 8000C1E8: nop
+00000000 3C018001 ; 8000C1EC: e_stri: lui at, 0x8001
+00000000 AC22C010 ; 8000C1F0: sw v0, -0x3ff0(at)
+00000000 E82CC00C ; 8000C1F4: swc2 sxy0, -0x3ff4(at)
+00000000 3C028000 ; 8000C1F8: lui v0, 0x8000
+00000000 3442C208 ; 8000C1FC: ori v0, v0, %lo(e_stri_cont)
+00000000 08003010 ; 8000C200: j check
+00000000 AC22C020 ; 8000C204: sw v0, -0x3fe0(at)
+00000000 080097EC ; 8000C208: e_stri_cont: j 0x80025fb0
+00000000 00000000 ; 8000C20C: nop
+00000000 08009694 ; 8000C210: j 0x80025a50
+00000000 00000000 ; 8000C214: nop
+00000000 3C018001 ; 8000C218: e_squad: lui at, 0x8001
+00000000 AC22C010 ; 8000C21C: sw v0, -0x3ff0(at)
+00000000 8DC200C0 ; 8000C220: lw v0, 0xc0(t6)
+00000000 00000000 ; 8000C224: nop
+00000000 AC22C00C ; 8000C228: sw v0, -0x3ff4(at)
+00000000 3C028000 ; 8000C22C: lui v0, 0x8000
+00000000 3442C23C ; 8000C230: ori v0, v0, %lo(e_squad_cont)
+00000000 08003010 ; 8000C234: j check
+00000000 AC22C020 ; 8000C238: sw v0, -0x3fe0(at)
+00000000 08009AC5 ; 8000C23C: e_squad_cont: j 0x80026b14
+00000000 00000000 ; 8000C240: nop
+00000000 08009926 ; 8000C244: j 0x80026498
+00000000 00000000 ; 8000C248: nop
+00000000 3C018001 ; 8000C24C: r_ftri: lui at, 0x8001
+00000000 AC22C010 ; 8000C250: sw v0, -0x3ff0(at)
+00000000 E82CC00C ; 8000C254: swc2 sxy0, -0x3ff4(at)
+00000000 3C028000 ; 8000C258: lui v0, 0x8000
+00000000 3442C268 ; 8000C25C: ori v0, v0, %lo(r_ftri_cont)
+00000000 08003010 ; 8000C260: j check
+00000000 AC22C020 ; 8000C264: sw v0, -0x3fe0(at)
+00000000 080092E3 ; 8000C268: r_ftri_cont: j 0x80024b8c
+00000000 00000000 ; 8000C26C: nop
+00000000 080092ED ; 8000C270: j 0x80024bb4
+00000000 00000000 ; 8000C274: nop
+00000000 3C018001 ; 8000C278: r_fquad: lui at, 0x8001
+00000000 AC22C010 ; 8000C27C: sw v0, -0x3ff0(at)
+00000000 8CC20010 ; 8000C280: lw v0, 0x10(a2)
+00000000 00000000 ; 8000C284: nop
+00000000 AC22C00C ; 8000C288: sw v0, -0x3ff4(at)
+00000000 3C028000 ; 8000C28C: lui v0, 0x8000
+00000000 3442C29C ; 8000C290: ori v0, v0, %lo(r_fquad_cont)
+00000000 08003010 ; 8000C294: j check
+00000000 AC22C020 ; 8000C298: sw v0, -0x3fe0(at)
+00000000 0800956E ; 8000C29C: r_fquad_cont: j 0x800255b8
+00000000 00000000 ; 8000C2A0: nop
+00000000 08009573 ; 8000C2A4: j 0x800255cc
+00000000 00000000 ; 8000C2A8: nop
+00000000 3C018001 ; 8000C2AC: r_stri: lui at, 0x8001
+00000000 AC22C010 ; 8000C2B0: sw v0, -0x3ff0(at)
+00000000 E82CC00C ; 8000C2B4: swc2 sxy0, -0x3ff4(at)
+00000000 3C028000 ; 8000C2B8: lui v0, 0x8000
+00000000 3442C2C8 ; 8000C2BC: ori v0, v0, %lo(r_stri_cont)
+00000000 08003010 ; 8000C2C0: j check
+00000000 AC22C020 ; 8000C2C4: sw v0, -0x3fe0(at)
+00000000 080097B9 ; 8000C2C8: r_stri_cont: j 0x80025ee4
+00000000 00000000 ; 8000C2CC: nop
+00000000 080097C9 ; 8000C2D0: j 0x80025f24
+00000000 00000000 ; 8000C2D4: nop
+00000000 3C018001 ; 8000C2D8: r_squad: lui at, 0x8001
+00000000 AC22C010 ; 8000C2DC: sw v0, -0x3ff0(at)
+00000000 8CC20014 ; 8000C2E0: lw v0, 0x14(a2)
+00000000 00000000 ; 8000C2E4: nop
+00000000 AC22C00C ; 8000C2E8: sw v0, -0x3ff4(at)
+00000000 3C028000 ; 8000C2EC: lui v0, 0x8000
+00000000 3442C2FC ; 8000C2F0: ori v0, v0, %lo(r_squad_cont)
+00000000 08003010 ; 8000C2F4: j check
+00000000 AC22C020 ; 8000C2F8: sw v0, -0x3fe0(at)
+00000000 08009A8B ; 8000C2FC: r_squad_cont: j 0x80026a2c
+00000000 00000000 ; 8000C300: nop
+00000000 08009A96 ; 8000C304: j 0x80026a58
+00000000 00000000 ; 8000C308: nop
+
+; Split unclipped flat textured triangles only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA024778 00000003
+004D1821 004D1821 ; 80024778: addu v1, v0, t5 -> addu v1, v0, t5
+0461012F 08003063 ; 8002477C: bgez v1, 0x80024c3c -> j 0x8000c18c
+00000000 00000000 ; 80024780: nop -> nop
+
+; Split unclipped flat textured quads only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA0250F4 00000003
+0043102A 0043102A ; 800250F4: slt v0, v0, v1 -> slt v0, v0, v1
+1040015E 0800306E ; 800250F8: beq v0, zero, 0x80025674 -> j 0x8000c1b8
+00000000 00000000 ; 800250FC: nop -> nop
+
+; Split unclipped shaded textured triangles only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA025A44 00000003
+004C1821 004C1821 ; 80025A44: addu v1, v0, t4 -> addu v1, v0, t4
+04610159 0800307B ; 80025A48: bgez v1, 0x80025fb0 -> j 0x8000c1ec
+00000000 00000000 ; 80025A4C: nop -> nop
+
+; Split unclipped shaded textured quads only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA02648C 00000003
+0044102A 0044102A ; 8002648C: slt v0, v0, a0 -> slt v0, v0, a0
+104001A0 08003086 ; 80026490: beq v0, zero, 0x80026b14 -> j 0x8000c218
+00000000 00000000 ; 80026494: nop -> nop
+
+; Keep splitting clipped flat textured triangles only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA024B80 00000003
+AC8E0004 AC8E0004 ; 80024B80: sw t6, 0x4(a0) -> sw t6, 0x4(a0)
+1440000B 08003093 ; 80024B84: bne v0, zero, 0x80024bb4 -> j 0x8000c24c
+25A20328 25A20328 ; 80024B88: addiu v0, t5, 808 -> addiu v0, t5, 808
+
+; Keep splitting clipped flat textured quads only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA0255AC 00000003
+0182102B 0182102B ; 800255AC: sltu v0, t4, v0 -> sltu v0, t4, v0
+14400006 0800309E ; 800255B0: bne v0, zero, 0x800255cc -> j 0x8000c278
+25E20328 25E20328 ; 800255B4: addiu v0, t7, 808 -> addiu v0, t7, 808
+
+; Keep splitting clipped shaded textured triangles only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA025ED8 00000003
+AC860000 AC860000 ; 80025ED8: sw a2, 0x0(a0) -> sw a2, 0x0(a0)
+14400011 080030AB ; 80025EDC: bne v0, zero, 0x80025f24 -> j 0x8000c2ac
+25C20328 25C20328 ; 80025EE0: addiu v0, t6, 808 -> addiu v0, t6, 808
+
+; Keep splitting clipped shaded textured quads only when they exceed the GPU size limit, not by area.
+A0030000 96420610
+AA026A20 00000003
+E8CE002C E8CE002C ; 80026A20: swc2 sxy2, 0x2c(a2) -> swc2 sxy2, 0x2c(a2)
+1440000C 080030B6 ; 80026A24: bne v0, zero, 0x80026a58 -> j 0x8000c2d8
+25E20328 25E20328 ; 80026A28: addiu v0, t7, 808 -> addiu v0, t7, 808
+
+[Force Full Texture Detail]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Uses the higher-detail track and scenery texture records at all distances. Does not change geometry LOD or clipping.
+
+; Keep the higher-detail texture record for flat textured triangles.
+A0030000 96420610
+AA0245C8 00000002
+20420010 00000000 ; 800245C8: addi v0, v0, 16 -> nop
+8C4A0000 8C4A0000 ; 800245CC: lw t2, 0(v0) -> lw t2, 0(v0)
+
+; Keep the higher-detail texture record for flat textured quads.
+A0030000 96420610
+AA024EB4 00000002
+20420010 00000000 ; 80024EB4: addi v0, v0, 16 -> nop
+8C490000 8C490000 ; 80024EB8: lw t1, 0(v0) -> lw t1, 0(v0)
+
+; Keep the higher-detail texture record for shaded textured triangles.
+A0030000 96420610
+AA025880 00000002
+20420010 00000000 ; 80025880: addi v0, v0, 16 -> nop
+4809B000 4809B000 ; 80025884: mfc2 t1, rgb2 -> mfc2 t1, rgb2
+
+; Keep the higher-detail texture record for shaded textured quads.
+A0030000 96420610
+AA02624C 00000002
+20630010 00000000 ; 8002624C: addi v1, v1, 16 -> nop
+8C680000 8C680000 ; 80026250: lw t0, 0(v1) -> lw t0, 0(v1)
