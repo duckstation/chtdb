@@ -232015,7 +232015,7 @@ D0073930 FCEF
 30077E9C 0004
 
 [Miscellaneous Codes\Have 98 Frogs]
-Description = You won't unlock the previous items when using this code; meaning it skips all the rewards from 1 - 98
+Description = You won't unlock the previous items when using this code\; meaning it skips all the rewards from 1 - 98
 Type = Gameshark
 Activation = EndFrame
 8008B7B8 0062
@@ -232244,7 +232244,7 @@ Activation = EndFrame
 8008B9C4 0000
 
 [Miscellaneous Codes\No Magic Stones Required]
-Description = Enable when you have a good amount of magic stones; they won't increase or decrease with it on
+Description = Enable when you have a good amount of magic stones\; they won't increase or decrease with it on
 Type = Gameshark
 Activation = EndFrame
 D01EFFEA A222
@@ -289776,7 +289776,7 @@ Activation = EndFrame
 OptionRange = 0x00:0xFF
 
 [Save Anywhere]
-Description = in game you'll find a Save option in the status menu. Don't save during events or immediately following them; use Save States instead if you're going to do something like that. If you are playing on a physical console this code may cause issues when you go to interact with the memory card. Turn Gameshark off when you see Slot 1/2 option while saving or loading to prevent this
+Description = in game you'll find a Save option in the status menu. Don't save during events or immediately following them\; use Save States instead if you're going to do something like that. If you are playing on a physical console this code may cause issues when you go to interact with the memory card. Turn Gameshark off when you see Slot 1/2 option while saving or loading to prevent this
 Type = Gameshark
 Activation = EndFrame
 D0036490 E510

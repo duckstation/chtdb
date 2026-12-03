@@ -39,6 +39,8 @@ result in codes for one version not working with another.
 Files follow a syntax similar to the INI format:
 
 - Lines that begin with a semicolon (`;`) or hash (`#`) are comments and are ignored by the parser.
+- Anything after a semicolon or hash later in a line is also a comment. To use one of these characters in a metadata
+  value such as a `Description`, `Author` or `Option` name, escape it with a backslash (`\;` or `\#`).
 - Each code begins with its name in square brackets, followed by its metadata as `Key = Value` lines.
 - After all metadata, the code body is written without any escaping or additional characters.
 

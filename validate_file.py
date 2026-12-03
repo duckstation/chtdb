@@ -269,7 +269,7 @@ def _parse_hex_u32(s: str) -> int | None:
 def _parse_uint(s: str) -> int | None:
     """
     Parse an unsigned integer, matching FromCharsWithOptionalBase: a "0x"
-    prefix is hex, "0b" is binary, any other leading 0 is octal.
+    prefix is hex, "0b" is binary, otherwise decimal (leading zeros allowed).
     """
     s = s.strip()
     if not s:
@@ -278,8 +278,6 @@ def _parse_uint(s: str) -> int | None:
         base, digits = 16, s[2:]
     elif s.startswith("0b"):
         base, digits = 2, s[2:]
-    elif s.startswith("0") and len(s) > 1:
-        base, digits = 8, s[1:]
     else:
         base, digits = 10, s
     if not digits or not digits.isalnum():
@@ -290,24 +288,12 @@ def _parse_uint(s: str) -> int | None:
         return None
 
 
-def _is_octal_literal(s: str) -> bool:
-    """
-    True if a value has a leading 0, so it is parsed as octal, and that
-    gives a different number to reading it as decimal (e.g. '010' == 8).
-    """
-    s = s.strip()
-    if not (len(s) > 1 and s[0] == '0' and s.isdigit()):
-        return False
-    pv = _parse_uint(s)
-    return pv is not None and pv != int(s, 10)
-
-
 def _strip_line_comment(line: str) -> str:
-    """Strip trailing comment at last '#' or ';' (matches C++ find_last_of)."""
-    for i in range(len(line) - 1, -1, -1):
-        if line[i] in ('#', ';'):
+    """Strip trailing comment at first '#' or ';' not escaped with a backslash (matches C++ StripComment)."""
+    for i, ch in enumerate(line):
+        if ch in ('#', ';') and (i == 0 or line[i - 1] != '\\'):
             return line[:i].strip()
-    return line
+    return line.strip()
 
 
 # Part 1 – CHT File Structure Validation
@@ -460,14 +446,6 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                         res.error(ln, f"Invalid option value: '{oval}'")
                     elif pv > 0xFFFFFFFF:
                         res.error(ln, f"Option value exceeds u32: {pv}")
-                    elif _is_octal_literal(oval):
-                        res.warning(ln,
-                                    f"Option value '{oval}' has a leading "
-                                    f"zero and is parsed as octal ({pv})")
-                    if pv is None and oval.isdigit() and oval[0] == '0':
-                        res.messages[-1].text += (
-                            " (leading zero means octal; drop the zero or "
-                            "use a 0x prefix)")
                 cur.has_options = True
 
             elif key == "OptionRange":
@@ -493,12 +471,6 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                         res.error(ln,
                                   f"OptionRange end ({ev}) must be > "
                                   f"start ({sv})")
-                    for part in (val[:sep], val[sep + 1:]):
-                        if _is_octal_literal(part):
-                            res.warning(ln,
-                                        f"OptionRange value '{part.strip()}' "
-                                        f"has a leading zero and is parsed "
-                                        f"as octal")
                 cur.has_options = True
 
             elif key == "OverrideCPUOverclock":
@@ -881,8 +853,7 @@ def validate_assembly(code: ParsedCode) -> Result:
     label_refs: list[tuple[int, str]] = []
 
     for ln, text in code.body_lines:
-        # Assembly comments run from the first '#' or ';'.
-        linev = re.split(r'[#;]', text, maxsplit=1)[0].strip()
+        linev = _strip_line_comment(text)
         if not linev:
             continue
 
