@@ -32,14 +32,14 @@ VALID_METADATA_KEYS = frozenset({
     "ForceVSyncTimeoutScaling",
     "OverrideRAMSize", "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "OverrideVRAMSize",
-    "DisallowForAchievements", "Ignore",
+    "DisallowForAchievements", "EnableWithPGXP", "Ignore",
 })
 
 BOOLEAN_KEYS = frozenset({
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
     "ForceVSyncTimeoutScaling",
     "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
-    "DisallowForAchievements", "Ignore",
+    "DisallowForAchievements", "EnableWithPGXP", "Ignore",
 })
 
 # Keys that may appear more than once in a single code section.

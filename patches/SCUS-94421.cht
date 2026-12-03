@@ -22,3 +22,24 @@ AA0525D8 00000007
 AA01FFC8 00000002
 27BDFFE0 27BDFFE0 ; 8001FFC8: addiu sp, sp, -0x20 (check)
 00052BC0 00052D00 ; 8001FFCC: sll a1, a1, 15 -> sll a1, a1, 20
+
+[Fix PGXP Sprite Scrolling]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Fixes field sprites drifting with the camera when PGXP CPU mode is enabled. Some map sprites look worse.
+# The field moves each sprite by the camera delta instead of rebuilding it, and skips the move when the delta is zero.
+# With PGXP the delta is fractional, so the skipped frames lose their fraction and the sprite drifts until it is
+# rebuilt. Always apply the move; adding zero does not change the native result.
+AA07EA60 00000002 ; field overlay only
+10C0000D 00000000 ; 8007EA60: beqz a2, 8007EA98 -> nop (x delta, 4 vertices)
+AD230004 AD230004 ; 8007EA64: sw v1, 4(t1) (check)
+AA07EA98 00000002
+1180000D 00000000 ; 8007EA98: beqz t4, 8007EAD0 -> nop (y delta, 4 vertices)
+00000000 00000000 ; 8007EA9C: nop
+AA07EB20 00000002
+10C0000A 00000000 ; 8007EB20: beqz a2, 8007EB4C -> nop (x delta, 3 vertices)
+ADAB0318 ADAB0318 ; 8007EB24: sw t3, 0x318(t5) (check)
+AA07EB4C 00000002
+1180000A 00000000 ; 8007EB4C: beqz t4, 8007EB78 -> nop (y delta, 3 vertices)
+00000000 00000000 ; 8007EB50: nop
