@@ -41,6 +41,7 @@ Description = Straightens kinked and stepped edges on subdivided walls and floor
 Author = Stenzek
 Type = Gameshark
 Activation = EndFrame
+EnableWithPGXP = true
 ; The game subdivides large polygons close to the camera into a 3x3 grid in object space
 ; (80019F60), projects the new vertices with RTPT, and then 80019B8C pushes each new edge
 ; midpoint outward by [1F80000C] = +/-[1F800010] native pixels. On real hardware this hides

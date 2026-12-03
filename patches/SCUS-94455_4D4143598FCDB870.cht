@@ -12,6 +12,7 @@
 Type = Gameshark
 Activation = EndFrame
 Description = Fixes triangular texture seams by reprojecting original corners after rescaling. Keeps subdivision, clipping, and the game's normal distance-based texture LODs. Requires PGXP texture correction.
+EnableWithPGXP = true
 
 ; Reproject every original corner of flat textured triangles after rescaling.
 A003D1D8 3C021575

@@ -4,6 +4,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Stenzek
 Description = Clips oversized textured triangles and quads and skips optional late subdivision to reduce warping with PGXP.
+EnableWithPGXP = true
 # Wait for the room renderer before installing into unused, zero-filled low RAM.
 A401EB5C 24070003 ; check 8001EB5C: addiu a3, zero, 3 (hook delay slot)
 AA00CA00 00000292 ; compare and replace the whole routine, restore on disable

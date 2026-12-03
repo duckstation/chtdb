@@ -35,6 +35,8 @@ Description = Fixes stretched polygons close to the camera.
 Author = Stenzek
 Type = Gameshark
 Activation = EndFrame
+EnableWithPGXP = true
+ForcePGXPPreserveProjectionPrecision = true
 ; The world vertex projection loop (around 80028C54) has a precision path. When all three
 ; components of a vertex are within roughly +/-128, it shifts them left by 4 (x16) before RTPS,
 ; sets a flag in a2, and later shifts the resulting SZ3 right by 4 for the ordering table. With

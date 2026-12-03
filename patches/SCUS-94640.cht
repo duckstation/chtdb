@@ -4,6 +4,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Stenzek
 Description = Keeps full screen-space vertex precision through the game's packed vertex buffers, so PGXP CPU mode works without the vertex cache. Uses RAM 8000C000-8000D80F.
+EnableWithPGXP = true
 AA00C420 000000D1
 00000000 AD4C0010
 00000000 314D03FF
