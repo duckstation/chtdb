@@ -244,12 +244,6 @@ Enable8MBRAM = True
 3008BF8C 00
 # Display the track halo and additional light effects in Split-Screen mode
 3007ED10 00
-# Limit VSync in the menus
-800BF13C 0003
-800BF13E 2404
-# Limit VSync in the Pause menu
-800DDBD0 0003
-800DDBD2 2404
 # Move the race replay input buffer to 0x80798E50 (0x7F00), which will increase the replay max time by 30%, depending on player/split-screen inputs.
 800B4C3C 7EFF
 800B4C40 807A
