@@ -2,10 +2,10 @@
 [60 FPS (Experimental)]
 Type = Gameshark
 Activation = EndFrame
-Description = Patches the game to render at 60fps, instead of 30fps.
+Description = Patches the game to render at 60 fps, instead of 30 fps.
 Author = Stenzek
 
-# Battles are stupidly CPU intensive and normally run at 15fps. Give it
+# Battles are stupidly CPU intensive and normally run at 15 fps. Give it
 # ample headroom. The vsync fix below is required to avoid timeouts.
 OverrideCPUOverclock = 500
 

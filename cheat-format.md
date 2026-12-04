@@ -243,7 +243,7 @@ largest size, even if the forced request specified a smaller size. For VRAM, `2M
    - Cheats for P3 for level 2
    - Cheats for P4 for level 2
    - ...repeat for other levels
-   - Cheats that you don't want to appear in the above list. These should be kept for Debug Mode Cheats, 60FPS Cheats and
+   - Cheats that you don't want to appear in the above list. These should be kept for Debug Mode Cheats, 60 FPS Cheats and
      the like.
 4. **Grouping**: cheats should be grouped, if possible and worthwhile, using the backslash (`\`) character. This is
    especially true for cheats that poke the same address(es) with different value(s). This makes it
