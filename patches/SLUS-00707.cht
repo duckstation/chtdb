@@ -2,8 +2,2200 @@
 [60 FPS]
 Type = Gameshark
 Activation = EndFrame
-Description = Patches the game to render at 60fps, instead of 30fps.
-OverrideCPUOverclock = 250
+Description = Raises the frame rate from 30 to 60 fps, with fixes that keep gameplay, effects, and enemy behavior at their original speed and timing.
+Author = Pesa
+OverrideCPUOverclock = 400
+ForceVSyncTimeoutScaling = true
 
+; Most of Silent Hill's game logic scales its updates by the delta time (the
+; time since the last frame, at 800B5CC0). Other updates, however, happen
+; once per frame, for example adding a fixed amount, advancing a frame
+; counter, or making a random check, so at 60 fps they run twice as often.
+; This patch runs those updates on a steady 30 Hz 'tick' instead: a small
+; helper (tick_update) accumulates the delta time every frame, and each time
+; another 1/30 s has passed, that frame is a tick. Below 30 fps every frame
+; is a tick, exactly like the original game.
+
+; ==== Shared helper code (unused kernel RAM 8000C000-8000CEFF) ====
+; Most fixes below replace an instruction with a call (jal) to one of these
+; helpers, which redoes that instruction and handles the 30 Hz tick.
+; Their state is kept after the code: 8000CF00 accumulates the delta time
+; toward the next tick, 8000CF04 is 1 on tick frames and 0 on other frames,
+; and 8000CF08 is the start time of the last attack (for the fire rate fix).
+A900C000 000001D8
+;
+; tick_update (8000C000): writes the new delta time to the game's variable
+; (800B5CC0), adds it to the accumulator at 8000CF00, and marks the frames that
+; are 30 Hz ticks. The accumulator is capped, so a slow frame doesn't cause
+; extra ticks on the following frames.
+AC625CC0 3C018001 ; sw v0,0x5cc0(v1) / lui at,0x8001 -- write the delta time
+8C39CF00 AC20CF04 ; lw t9,-0x3100(at) / sw zero,-0x30fc(at) -- load the accumulator, reset tick flag
+0322C821 2B220088 ; addu t9,t9,v0 / slti v0,t9,136 -- add the delta time and compare
+14400007 24020001 ; bnez v0,0x8000c038 / li v0,1 -- if < 1/30 s, no tick yet
+AC22CF04 2739FF78 ; sw v0,-0x30fc(at) / addiu t9,t9,-136 -- if >= 1/30 s, set tick flag and subtract
+2B220088 14400002 ; slti v0,t9,136 / bnez v0,0x8000c038 -- compare the rest
+00000000 24190087 ; nop / li t9,135 -- if still >= 1/30 s, cap it
+03E00008 AC39CF00 ; 8000C038: jr ra / sw t9,-0x3100(at) -- store the accumulator and return
+;
+; inc_v0_on_tick (8000C040): increments a counter (v0) on tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FFFFFC 03E00008 ; addiu ra,ra,-4 / jr ra -- adjust ra to redo the store in the jal delay slot
+00411021 00000000 ; addu v0,v0,at / nop
+;
+; inc_v1_on_tick (8000C058): increments a counter (v1) on tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FFFFFC 03E00008 ; addiu ra,ra,-4 / jr ra -- adjust ra to redo the store in the jal delay slot
+00611821 00000000 ; addu v1,v1,at / nop
+;
+; add_v0_to_v1_on_tick (8000C070): adds v0 to v1 on tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FFFFFC 10200002 ; addiu ra,ra,-4 / beqz at,0x8000c088 -- adjust ra to redo the store in the jal delay slot
+00000000 00621821 ; nop / addu v1,v1,v0
+03E00008 00000000 ; 8000C088: jr ra / nop
+;
+; add_v1_to_v0_on_tick (8000C090): adds v1 to v0 on tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FFFFFC 10200002 ; addiu ra,ra,-4 / beqz at,0x8000c0a8 -- adjust ra to redo the store in the jal delay slot
+00000000 00431021 ; nop / addu v0,v0,v1
+03E00008 00000000 ; 8000C0A8: jr ra / nop
+;
+; zero_v0_unless_tick (8000C0B0): sets v0 to 0 on frames that aren't ticks (the
+; hook loads v0 in the jal delay slot).
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 00010823 ; nop / negu at,at
+03E00008 00411024 ; jr ra / and v0,v0,at
+;
+; rng_on_tick (8000C0C8): calls the random number function on tick frames,
+; otherwise returns 0xFFFF, which fails the random check.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200003 ; nop / beqz at,0x8000c0e4
+00000000 08004839 ; nop / j 0x800120e4 -- tick: jump to the random number function
+00000000 03E00008 ; nop / 8000C0E4: jr ra
+3402FFFF 00000000 ; li v0,0xffff / nop
+;
+; quick_turn_input_on_tick (8000C0F0): for the quick turn: shifts the step-left
+; and step-right press histories on tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FF0004 00231804 ; addiu ra,ra,4 / sllv v1,v1,at -- adjust ra to skip the a0 shift by default
+00010880 03E1F823 ; sll at,at,0x2 / subu ra,ra,at -- on ticks, undo the skip
+03E00008 3063003F ; jr ra / andi v1,v1,0x3f
+;
+; melee_input_on_tick (8000C110): updates the melee tap / hold button history on
+; tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+3C06800C 14200002 ; lui a2,0x800c / bnez at,0x8000c128 -- lui a2 is the replaced instruction
+00000000 27FF0094 ; nop / addiu ra,ra,148 -- not a tick: adjust ra to return past the block (8007F77C)
+03E00008 00000000 ; 8000C128: jr ra / nop
+;
+; melee_combo_on_tick (8000C130): arms a melee combo on tick frames only.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200002 ; nop / beqz at,0x8000c148
+00000000 AC62FBF0 ; nop / sw v0,-0x410(v1) -- on ticks, the replaced store arms the combo
+03E00008 00000000 ; 8000C148: jr ra / nop
+;
+; attack_cooldown (8000C150): keeps at least the original time between two gun,
+; chainsaw, or rock drill attacks (as at 30 fps) while the fire button is held.
+8043A007 24010002 ; lb v1,-0x5ff9(v0) / li at,2 -- weapon and attack type
+1061000C 24010015 ; beq v1,at,0x8000c18c / li at,21 -- rock drill: 21 frames
+24010005 10610009 ; li at,5 / beq v1,at,0x8000c18c -- chainsaw: 38 frames
+24010026 2463FFE0 ; li at,38 / addiu v1,v1,-32 -- guns: turn weapon id (32..35) into an index 0..3
+2C610004 10200014 ; sltiu at,v1,4 / beqz at,0x8000c1c8 -- other weapons: no limit
+000318C0 3C010A11 ; sll v1,v1,0x3 / lui at,0xa11
+34211410 00610806 ; ori at,at,0x1410 / srlv at,at,v1 -- pick gun's cycle (16, 20, 17, 10 frames)
+302100FF 000119C0 ; andi at,at,0xff / 8000C18C: sll v1,at,0x7
+000108C0 00230821 ; sll at,at,0x3 / addu at,at,v1 -- convert frames to timer units (x136)
+2421FFDE 3C038002 ; addiu at,at,-34 / lui v1,0x8002 -- minus a quarter frame for frame time jitter
+8C634D48 3C028001 ; lw v1,0x4d48(v1) / lui v0,0x8001
+8C630250 8C46CF08 ; lw v1,0x250(v1) / lw a2,-0x30f8(v0) -- load timer and last attack time
+00000000 00663023 ; nop / subu a2,v1,a2
+00C1302B 14C00005 ; sltu a2,a2,at / bnez a2,0x8000c1d4 -- too soon: skip the attack
+00000000 AC43CF08 ; nop / sw v1,-0x30f8(v0) -- allowed: record the time
+3C02800C 03E00008 ; 8000C1C8: lui v0,0x800c / jr ra
+24469FC0 0801DEE8 ; addiu a2,v0,-24640 / 8000C1D4: j 0x80077ba0 -- replaced instruction
+00000000 00000000 ; nop / nop
+;
+; retarget_attack_time (8000C1E0): records the start time of a shot fired while
+; switching targets.
+3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
+3C018001 8C630250 ; lui at,0x8001 / lw v1,0x250(v1) -- load timer
+00000000 AC23CF08 ; nop / sw v1,-0x30f8(at) -- last attack time = timer
+03E00008 8CA30198 ; jr ra / lw v1,0x198(a1) -- replaced instruction
+;
+; lighter_flicker_on_tick (8000C200): loads the delta time on tick frames and 0
+; on other frames.
+8C425CC0 3C018001 ; lw v0,0x5cc0(v0) / lui at,0x8001
+8C21CF04 00000000 ; lw at,-0x30fc(at) / nop
+00010823 0800F9D3 ; negu at,at / j 0x8003e74c
+00411024 00000000 ; and v0,v0,at / nop
+;
+; lighter_dim_on_tick (8000C220): redoes the random dimming check on tick
+; frames, and skips the dimming on other frames.
+30820FFF 28420D9A ; andi v0,a0,0xfff / slti v0,v0,3482 -- replaced instructions
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 38210001 ; nop / xori at,at,0x1
+03E00008 00411025 ; jr ra / or v0,v0,at
+;
+; message_chars_this_frame (8000C240): returns how many more characters of a
+; message to show this frame (60 per second, from the delta time), with the
+; remainder kept for the next frame.
+3C01800B 8C218FEC ; lui at,0x800b / lw at,-0x7014(at) -- load delta time
+8C62CD70 00010840 ; lw v0,-0x3290(v1) / sll at,at,0x1 -- load leftover, 2 x delta time
+00411021 24010088 ; addu v0,v0,at / li at,136 -- add them
+0041001B 00000810 ; divu zero,v0,at / mfhi at -- divide by 1/30 s, remainder = new leftover
+AC61CD70 03E00008 ; sw at,-0x3290(v1) / jr ra -- store leftover
+00001012 00000000 ; mflo v0 / nop -- return quotient = characters to show
+;
+; snow_velocity_on_tick (8000C270): skips the snow's velocity changes (random
+; acceleration and drift) except on tick frames. On ticks it takes the branch it
+; replaces (bnez v0), and on other frames it returns past the velocity changes.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200004 ; nop / beqz at,0x8000c290
+24010138 14400002 ; li at,312 / bnez v0,0x8000c290
+240100A4 24010000 ; li at,164 / li at,0
+03E1F821 03E00008 ; 8000C290: addu ra,ra,at / jr ra
+00000000 00000000 ; nop / nop
+;
+; rain_streak_length_s2 (8000C2A0): stores the raindrop's new position and makes
+; its streak as long as at 30 fps.
+00441021 AE420004 ; addu v0,v0,a0 / sw v0,0x4(s2)
+8644001A 00000000 ; lh a0,0x1a(s2) / nop
+00040880 00240821 ; sll at,a0,0x2 / addu at,at,a0
+00410823 03E00008 ; subu at,v0,at / jr ra
+AE410010 00000000 ; sw at,0x10(s2) / nop
+;
+; rain_streak_length_s0 (8000C2C8): the same, for the rain-only maps.
+00441021 AE020004 ; addu v0,v0,a0 / sw v0,0x4(s0)
+8604001A 00000000 ; lh a0,0x1a(s0) / nop
+00040880 00240821 ; sll at,a0,0x2 / addu at,at,a0
+00410823 03E00008 ; subu at,v0,at / jr ra
+AE010010 00000000 ; sw at,0x10(s0) / nop
+;
+; splithead_contact_on_tick (8000C2F0): Split Head's contact damage to Harry,
+; computed on tick frames from his depth inside the body scaled to 1/30 s. On
+; other frames, Harry is only pushed out of the body.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+3C03800C 14200004 ; lui v1,0x800c / bnez at,0x8000c310 -- branch if a tick
+00000000 AC6445B0 ; nop / sw a0,0x45b0(v1) -- not a tick: only push Harry out
+03E00008 AC6545B8 ; jr ra / sw a1,0x45b8(v1)
+3C03800B 8C635CC0 ; 8000C310: lui v1,0x800b / lw v1,0x5cc0(v1) -- load delta time
+3C02800D 90425AAF ; lui v0,0x800d / lbu v0,0x5aaf(v0) -- load the game's zero-strength flag
+2461FFFF 1440002A ; addiu at,v1,-1 / bnez v0,0x8000c3d0 -- strength zeroed by the game: keep it
+2C210087 10200028 ; sltiu at,at,135 / beqz at,0x8000c3d0 -- no time passed or frame >= 1/30 s: as is
+3C020008 34428000 ; lui v0,0x8 / ori v0,v0,0x8000 -- 1/30 s x 4096
+0043001B 00001012 ; divu zero,v0,v1 / mflo v0 -- scale = 1/30 s / delta time
+8FA80048 00000000 ; lw t0,0x48(sp) / nop -- code up to the sw: X axis push strength from the scaled depth
+01020018 00004012 ; mult t0,v0 / mflo t0
+00084303 05010002 ; sra t0,t0,0xc / bgez t0,0x8000c360
+01004825 00084823 ; move t1,t0 / negu t1,t0
+2529FFE0 05200002 ; 8000C360: addiu t1,t1,-32 / bltz t1,0x8000c370
+00005025 00095103 ; move t2,zero / sra t2,t1,0x4
+014A0018 00005012 ; 8000C370: mult t2,t2 / mflo t2
+1D000002 00000000 ; bgtz t0,0x8000c384 / nop
+000A5023 ACCA0000 ; negu t2,t2 / 8000C384: sw t2,0x0(a2)
+8FA8004C 00000000 ; lw t0,0x4c(sp) / nop -- same as above but for the Z axis
+01020018 00004012 ; mult t0,v0 / mflo t0
+00084303 05010002 ; sra t0,t0,0xc / bgez t0,0x8000c3a8
+01004825 00084823 ; move t1,t0 / negu t1,t0
+2529FFE0 05200002 ; 8000C3A8: addiu t1,t1,-32 / bltz t1,0x8000c3b8
+00005025 00095103 ; move t2,zero / sra t2,t1,0x4
+014A0018 00005012 ; 8000C3B8: mult t2,t2 / mflo t2
+1D000002 00000000 ; bgtz t0,0x8000c3cc / nop
+000A5023 ACCA0008 ; negu t2,t2 / 8000C3CC: sw t2,0x8(a2)
+08033D0B 00000000 ; 8000C3D0: j 0x800cf42c / nop -- call the game's push and damage function
+;
+; splithead_drool_on_tick (8000C3D8): skips Split Head's drool spawn except on
+; tick frames. On ticks it takes the branch it replaces (beqz v0), and on other
+; frames it returns past the drool spawn.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200004 ; nop / beqz at,0x8000c3f8
+240101DC 10400002 ; li at,476 / beqz v0,0x8000c3f8
+240101DC 24010000 ; li at,476 / li at,0
+03E1F821 03E00008 ; 8000C3F8: addu ra,ra,at / jr ra
+00000000 00000000 ; nop / nop
+;
+; floatstinger_vertical_on_tick (8000C408): skips Floatstinger's vertical speed
+; update except on tick frames. On ticks it takes the branch it replaces (bgez
+; t2), and on other frames it returns past the end of the update.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200004 ; nop / beqz at,0x8000c428
+2401043C 05410002 ; li at,1084 / bgez t2,0x8000c428
+24010180 24010000 ; li at,384 / li at,0
+03E1F821 03E00008 ; 8000C428: addu ra,ra,at / jr ra
+00000000 00000000 ; nop / nop
+;
+; floatstinger_tick_time (8000C438): returns the time step, i.e., the larger of
+; 1/30 s and the delta time, for Floatstinger's vertical speed update, which now
+; runs once per tick.
+8C425CC0 00000000 ; lw v0,0x5cc0(v0) / nop
+28410088 10200002 ; slti at,v0,136 / beqz at,0x8000c450
+00000000 24020088 ; nop / li v0,136
+03E00008 00000000 ; 8000C450: jr ra / nop
+;
+; cybil_turn_to_harry (8000C458): turns Monster Cybil toward Harry at the
+; original game's rate (11.25 degrees per 1/30 s frame), but never more than
+; that per frame.
+3C01800B 8C215CC0 ; lui at,0x800b / lw at,0x5cc0(at) -- load delta time
+24030088 000109C0 ; li v1,136 / sll at,at,0x7 -- delta time x 128
+0023001B 00000812 ; divu zero,at,v1 / mflo at -- divide by 1/30 s to get this frame's step
+28230081 14600002 ; slti v1,at,129 / bnez v1,0x8000c480 -- at most 128 (11.25 degrees)
+96030026 24010080 ; lhu v1,0x26(s0) / li at,128 -- load heading
+1C400002 00000000 ; 8000C480: bgtz v0,0x8000c48c / nop -- turning left or right
+00010823 00611821 ; negu at,at / 8000C48C: addu v1,v1,at
+03E00008 A6030026 ; jr ra / sh v1,0x26(s0) -- store heading
+;
+; cybil_wander_turn_on_tick (8000C498): skips Monster Cybil's walking turn and
+; wobble except on tick frames.
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200003 ; nop / beqz at,0x8000c4b4 -- branch if not a tick
+86040026 0801FECD ; lh a0,0x26(s0) / j 0x8007fb34 -- tick: replaced load and call
+27A60010 27FF00A0 ; addiu a2,sp,16 / 8000C4B4: addiu ra,ra,160 -- not a tick: skip turn and wobble
+03E00008 00000000 ; jr ra / nop
+;
+; Snow and rain particle spawns. Each weather map keeps its spawn counter at a
+; different address, so we need one stub per map. The stubs reset the counter to
+; 0 (spawns allowed) on tick frames and to 0xFF (no spawns) on other frames. In
+; MAP2_S00 and MAP3_S00/S01/S06, the hook replaces a load two instructions
+; before the reset, so those stubs do that load themselves, and then return past
+; the game's reset.
+; map0_s00_weather_spawn (8000C4C0)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0413262 ; jr ra / sb at,0x3262(v0)
+; map0_s01_weather_spawn (8000C4D8)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0412156 ; jr ra / sb at,0x2156(v0)
+; map0_s02_weather_spawn (8000C4F0)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0813232 ; jr ra / sb at,0x3232(a0)
+; map1_s00_weather_spawn (8000C508)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0410E86 ; jr ra / sb at,0xe86(v0)
+; map1_s02_weather_spawn (8000C520)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A041575E ; jr ra / sb at,0x575e(v0)
+; map1_s03_weather_spawn (8000C538)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A04160B6 ; jr ra / sb at,0x60b6(v0)
+; map1_s06_weather_spawn (8000C550)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A041AE8A ; jr ra / sb at,-0x5176(v0)
+; map2_s00_weather_spawn (8000C568)
+3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
+03E00008 A0415122 ; jr ra / sb at,0x5122(v0)
+; map2_s02_weather_spawn (8000C588)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A081090A ; jr ra / sb at,0x90a(a0)
+; map3_s00_weather_spawn (8000C5A0)
+3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
+03E00008 A0415C66 ; jr ra / sb at,0x5c66(v0)
+; map3_s01_weather_spawn (8000C5C0)
+3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
+03E00008 A041841A ; jr ra / sb at,-0x7be6(v0)
+; map3_s06_weather_spawn (8000C5E0)
+3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
+03E00008 A0415E3E ; jr ra / sb at,0x5e3e(v0)
+; map4_s02_weather_spawn (8000C600)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0811126 ; jr ra / sb at,0x1126(a0)
+; map4_s03_weather_spawn (8000C618)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A081F4D6 ; jr ra / sb at,-0xb2a(a0)
+; map5_s00_weather_spawn (8000C630)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A041E276 ; jr ra / sb at,-0x1d8a(v0)
+; map5_s01_weather_spawn (8000C648)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0813BC6 ; jr ra / sb at,0x3bc6(a0)
+; map5_s03_weather_spawn (8000C660)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0816E9E ; jr ra / sb at,0x6e9e(a0)
+; map6_s00_weather_spawn (8000C678)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A0413D7E ; jr ra / sb at,0x3d7e(v0)
+; map6_s03_weather_spawn (8000C690)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A041FDF6 ; jr ra / sb at,-0x20a(v0)
+; map7_s03_weather_spawn (8000C6A8)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 2421FFFF ; nop / addiu at,at,-1
+03E00008 A04123CE ; jr ra / sb at,0x23ce(v0)
+;
+; Romper run speed updates. The speed update function is at a different address
+; in each map with Rompers, so we need one stub per map. On tick frames, the
+; stubs call the speed update function. On other frames, they skip the call and
+; the instructions that apply the function's result, so the run speed only
+; changes on ticks.
+; map2_s02_romper_run_on_tick (8000C6C0)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200003 ; nop / beqz at,0x8000c6dc
+00000000 0803A52D ; nop / j 0x800e94b4
+00000000 27FF0024 ; nop / 8000C6DC: addiu ra,ra,36
+03E00008 00000000 ; jr ra / nop
+; map4_s02_romper_run_on_tick (8000C6E8)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200003 ; nop / beqz at,0x8000c704
+00000000 0803A62C ; nop / j 0x800e98b0
+00000000 27FF0024 ; nop / 8000C704: addiu ra,ra,36
+03E00008 00000000 ; jr ra / nop
+; map5_s01_romper_run_on_tick (8000C710)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200003 ; nop / beqz at,0x8000c72c
+00000000 0803ABFA ; nop / j 0x800eafe8
+00000000 27FF0024 ; nop / 8000C72C: addiu ra,ra,36
+03E00008 00000000 ; jr ra / nop
+; map6_s00_romper_run_on_tick (8000C738)
+3C018001 8C21CF04 ; lui at,0x8001 / lw at,-0x30fc(at)
+00000000 10200003 ; nop / beqz at,0x8000c754
+00000000 0803A9A2 ; nop / j 0x800ea688
+00000000 27FF0024 ; nop / 8000C754: addiu ra,ra,36
+03E00008 00000000 ; jr ra / nop
+; ==== End of shared helper code ====
+
+; ==== Game code patches ====
+; Resident game code (BODYPROG) first, followed by the map overlays.
+
+; == Frame cap ==
+; On entering gameplay, the game sets its frame cap (800A8FF0, in vblanks per
+; frame) to 2, for 30 fps. Set it back to 1 (60 fps) before the next frame
+; starts. This also works if gameplay has already started (the patch was turned
+; on mid-game, or a save state was loaded).
 A70A8FF0 00020001
-A70AB38C 00020001
+
+; == Per-frame tick update ==
+; Replace the main loop's store of the new delta time with a call to
+; tick_update, which stores it and then updates the 30 Hz tick flag.
+AA033300 00000003
+00021303 00021303 ; sra v0,v0,0xc
+AC625CC0 0C003000 ; 80033304: sw v0,0x5cc0(v1) -> jal tick_update
+3C03800B 3C03800B ; lui v1,0x800b
+
+; == Harry's idle animation timer ==
+; After 300 frames (10 s at 30 fps) of standing still, Harry starts his
+; 'look around' animation, which at 60 fps happens after 5 s. Only count on
+; 30 Hz ticks.
+AA075718 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 8007571C: addiu v0,v0,1 -> jal inc_v0_on_tick
+AC8200E8 AC8200E8 ; sw v0,0xe8(a0)
+
+; == Quick turn ==
+; A quick turn needs L1 and R1 (step left/right) pressed within 6 frames of
+; each other, that is 200 ms at 30 fps but 100 ms at 60 fps, so a slightly late
+; second press results in a sidestep instead. To fix this, only advance the
+; 6-frame press histories of L1 and R1 on 30 Hz ticks (presses are still
+; recorded every frame).
+AA07F350 00000003
+30420003 30420003 ; andi v0,v0,0x3
+00031840 0C00303C ; 8007F354: sll v1,v1,0x1 -> jal quick_turn_input_on_tick
+3063003F 3063003F ; andi v1,v1,0x3f
+
+; == Breaking free from a grab ==
+; Harry breaks free from an enemy grab once enough button presses add up. Each
+; newly pressed direction, step, or aim button adds the delta time, so at
+; 60 fps each press counts half as much and breaking free takes twice as many
+; presses. To fix this, every press adds 1/30 s instead.
+AA072F78 00000003
+8C82F20C 8C82F20C ; lw v0,-0xdf4(a0)
+8C635CC0 24030088 ; 80072F7C: lw v1,0x5cc0(v1) -> li v1,136
+00000000 00000000 ; nop
+
+; == Melee tap vs hold, kick vs stomp ==
+; Melee weapons have a tap attack and a hold attack, and on a downed enemy
+; Harry kicks on a tap and stomps on a hold. The game tells taps from holds by
+; counting frames: tap = released within 3 frames, hold = held for 4+. At
+; 60 fps that is 50/67 ms instead of 100/133 ms, so a normal quick press
+; becomes a hold attack. Only update that button history on 30 Hz ticks.
+AA07F6DC 00000003
+00005021 00005021 ; move t2,zero
+3C06800C 0C003044 ; 8007F6E0: lui a2,0x800c -> jal melee_input_on_tick
+3C048002 3C048002 ; lui a0,0x8002
+; With that fix, a press stays in the tap flag for 1/15 s. A tap swing becomes
+; active one frame after it starts (half as long at 60 fps) and arms a combo if
+; the flag is set, so with the knife or katana (whose combo window opens on the
+; swing's first keyframe) a single tap also triggers the combo. Therefore, we
+; need to clear the flag when a tap swing starts. To make room for that, the
+; store just before it now takes its address from a2, which already holds
+; 800B0000 here, so the first 'lui v0' is no longer needed.
+AA074570 00000005
+2442FFFE 2442FFFE ; addiu v0,v0,-2
+3C02800B ACC0FBEC ; 80074574: lui v0,0x800b -> sw zero,-0x414(a2)
+AC40FBEC 3C02800C ; 80074578: sw zero,-0x414(v0) -> lui v0,0x800c
+3C02800C A44045C0 ; 8007457C: lui v0,0x800c -> sh zero,0x45c0(v0)
+8043A007 8043A007 ; lb v1,-0x5ff9(v0)
+; The combo is armed when the tap swing is in its combo keyframe window while
+; the tap flag is set. At 60 fps this is checked twice as often, so a second
+; tap that comes slightly too early still arms it. Only arm on 30 Hz ticks.
+AA075338 00000003
+24020001 24020001 ; li v0,1
+AC62FBF0 0C00304C ; 8007533C: sw v0,-0x410(v1) -> jal melee_combo_on_tick
+3C09800B 3C09800B ; lui t1,0x800b
+
+; == Attack rate with the fire button held ==
+; Guns, the chainsaw and the rock drill keep attacking while the fire button is
+; held (the other melee weapons don't). Each attack cycle ends with steps that
+; last one frame, and animation lengths are rounded to whole frames, so at
+; 60 fps these attacks repeat faster. To fix this, keep at least the 30 fps
+; cycle between two attacks (handgun 16, rifle 20, shotgun 17,
+; hyper blaster 10, rock drill 21, chainsaw 38 frames of 1/30 s).
+AA07789C 00000003
+3C02800C 3C02800C ; lui v0,0x800c
+24469FC0 0C003054 ; 800778A0: addiu a2,v0,-24640 -> jal attack_cooldown -- where the attack code starts
+2404FFFE 2404FFFE ; li a0,-2
+; A shot also starts when Harry has turned to a new target while the fire
+; button is pressed, so record the time there too.
+AA076B6C 00000003
+24020019 24020019 ; li v0,25
+8CA30198 0C003078 ; 80076B70: lw v1,0x198(a1) -> jal retarget_attack_time
+ACA20194 ACA20194 ; sw v0,0x194(a1)
+AA076DB0 00000003
+00001021 00001021 ; move v0,zero
+8CA30198 0C003078 ; 80076DB4: lw v1,0x198(a1) -> jal retarget_attack_time
+24020019 24020019 ; li v0,25
+
+; == Muzzle flash lighting ==
+; A gunshot lights up the scene for one frame: 1/30 s at 30 fps, but only
+; 1/60 s at 60 fps. The light is requested while the muzzle flash particle's
+; timer is 0. Request it while the timer is below 122 (0.03 s) instead, which
+; is one frame at 30 fps and two at 60 fps. 122 is the shortest muzzle flash
+; lifetime, so the particle's expiry check that follows is never skipped.
+AA063C28 00000004
+00000000 00000000 ; nop
+10800009 2881007A ; 80063C2C: beqz a0,0x80063c54 -> slti at,a0,122
+00000000 14200008 ; 80063C30: nop -> bnez at,0x80063c54
+8E2201DC 8E2201DC ; lw v0,0x1dc(s1)
+
+; == Chainsaw / rock drill exhaust ==
+; While the engine runs (its timer is non-zero), exhaust smoke is spawned every
+; frame (when moving fast) or every other frame, so at 60 fps there is twice as
+; much smoke. Only run that block on 30 Hz ticks.
+AA07DA3C 00000004
+24449FC0 24449FC0 ; addiu a0,v0,-24640
+8C820160 0C00302C ; 8007DA40: lw v0,0x160(a0) -> jal zero_v0_unless_tick
+00000000 8C820160 ; 8007DA44: nop -> lw v0,0x160(a0) -- load the engine timer (delay slot)
+10400013 10400013 ; beqz v0,0x8007da98
+
+; == Lighter flame ==
+; The lighter's flicker advances on every frame with a non-zero delta time, so
+; at 60 fps it flickers twice as fast. Only let it advance on 30 Hz ticks. The
+; hook replaces the function's first instructions, before it saves ra, so it
+; uses a plain jump (j) instead of jal, and the helper jumps back to the
+; function itself.
+AA03E740 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+8C425CC0 08003080 ; 8003E744: lw v0,0x5cc0(v0) -> j lighter_flicker_on_tick
+27BDFF78 27BDFF78 ; addiu sp,sp,-136
+; The lighter's random dimming runs every frame with the value picked on the
+; last tick, so at 60 fps it dims twice. Only dim on 30 Hz ticks.
+AA03E8B4 00000003
+00000000 00000000 ; nop
+30820FFF 0C003088 ; 8003E8B8: andi v0,a0,0xfff -> jal lighter_dim_on_tick
+28420D9A 28420D9A ; slti v0,v0,3482
+
+; == Water shimmer ==
+; In the sewers, the light reflections on water (when lit by the flashlight)
+; are animated by a counter that advances once per frame, inside a check that
+; the delta time isn't 0. At 60 fps they move twice as fast. To fix this,
+; force the delta time to 0 for that check, except on 30 Hz ticks.
+AA08E62C 00000004
+3C02800B 3C02800B ; lui v0,0x800b
+8C425CC0 0C00302C ; 8008E630: lw v0,0x5cc0(v0) -> jal zero_v0_unless_tick
+00000000 8C425CC0 ; 8008E634: nop -> lw v0,0x5cc0(v0) -- load the delta time (delay slot)
+10400005 10400005 ; beqz v0,0x8008e650
+
+; == Message text speed ==
+; Message text (e.g., dialog, examining objects, item pickups) appears at
+; 2 characters per frame, so at 60 fps it's twice as fast. Add characters by
+; elapsed time instead, 60 per second at any frame rate (1 per frame at
+; 60 fps), as the PAL version does.
+AA036758 00000003
+8C64CD68 8C64CD68 ; lw a0,-0x3298(v1)
+8C42CD70 0C003090 ; 8003675C: lw v0,-0x3290(v0) -> jal message_chars_this_frame
+00000000 00000000 ; nop
+
+; ==== Map overlays ====
+; All maps load at the same address, so each map section starts with an A4
+; line that only applies its hooks while that map is loaded. It checks a
+; pointer in the map header (800C9594), which has a different value in every
+; map. The 00000000 FFFF line ends the section.
+
+; === Weather ===
+
+; == MAP0_S00 (weather particles) ==
+A40C9594 800DF310
+; Snow-to-rain transition: a counter advances once per frame, so at 60 fps
+; the weather changes twice as fast. Only count on 30 Hz ticks.
+AA0CB874 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CB878: addiu v0,v0,1 -> jal inc_v0_on_tick
+AC62D598 AC62D598 ; sw v0,-0x2a68(v1)
+; Snow/rain spawn rate: at most 3 new snowflakes or 10 raindrops appear per
+; frame, so at 60 fps they respawn faster (denser precipitation). Fix by only
+; spawning on 30 Hz ticks.
+AA0CC380 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A0403262 0C003130 ; 800CC384: sb zero,0x3262(v0) -> jal map0_s00_weather_spawn
+806300A5 806300A5 ; lb v1,0xa5(v1)
+; Landed snow/rain: a landed flake or raindrop stays on the ground for a set
+; number of frames, so at 60 fps it fades and respawns twice as fast. Fix by
+; only counting those frames on 30 Hz ticks.
+AA0CC534 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC538: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Rain brightness: after the snow turns to rain, the raindrop count is added
+; to a running total once per frame, and rain is drawn brighter at two
+; thresholds (about 3 s and 15 s of full rain at 30 fps), which at 60 fps are
+; reached twice as fast. To fix this, only add the count on 30 Hz ticks.
+AA0CC5CC 00000004
+8EE332D0 8EE332D0 ; lw v1,0x32d0(s7)
+8E020000 0C00302C ; 800CC5D0: lw v0,0x0(s0) -> jal zero_v0_unless_tick
+00000000 8E020000 ; 800CC5D4: nop -> lw v0,0x0(s0) -- load the raindrop count (delay slot)
+00621821 00621821 ; addu v1,v1,v0
+; Snow velocity: the flakes' velocity changes (random fall acceleration and
+; drift) are added once per frame, so at 60 fps snow falls faster and drifts
+; more. Fix this by only applying these changes on 30 Hz ticks.
+AA0CF9F4 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CF9F8: bnez v0,0x800cfaa4 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis): flakes are shifted back by the camera's
+; movement each frame, but the shift is also scaled by delta time, so at
+; 60 fps only half of it is applied and flakes get dragged along with the
+; camera. Apply the full shift instead.
+AA0CFB4C 0000000C
+8E630000 8E630000 ; lw v1,0x0(s3)
+00551021 00000000 ; 800CFB50: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CFB68: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CFB74: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Same for the Z axis.
+AA0CFBDC 0000000D
+8E630000 8E630000 ; lw v1,0x0(s3)
+00571021 00000000 ; 800CFBE0: addu v0,v0,s7 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CFBFC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00771821 ; 800CFC08: subu v1,v1,v0 -> addu v1,v1,s7 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+; Rain camera correction (X axis): the same problem and fix as for the
+; snowflakes above.
+; Rain fall acceleration: added once per frame, so at 60 fps rain falls faster.
+; Only add it on 30 Hz ticks.
+AA0CFD6C 00000014
+8E620000 8E620000 ; lw v0,0x0(s3)
+00A42821 00000000 ; 800CFD70: addu a1,a1,a0 -> nop -- keeps the shift out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9643001A 9643001A ; lhu v1,0x1a(s2)
+3C02800E 3C02800E ; lui v0,0x800e
+944232D4 944232D4 ; lhu v0,0x32d4(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CFD98: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A643001A A643001A ; sh v1,0x1a(s2)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E420000 8E420000 ; lw v0,0x0(s2)
+00052FC3 00000000 ; 800CFDA8: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00005810 00005810 ; mfhi t3
+000B2183 000B5983 ; 800CFDB0: sra a0,t3,0x6 -> sra t3,t3,0x6 -- don't clobber a0 (the shift), it's added below
+00852023 01642021 ; 800CFDB4: subu a0,a0,a1 -> addu a0,t3,a0 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Rain streak: each raindrop is drawn as a streak from its tail to its head.
+; The length depends on how far a raindrop moves per frame, so at 60 fps the
+; rain looks thinner. Draw the streak at its 30 fps length instead (5 times
+; the raindrop's vertical speed).
+AA0CFDF0 00000003
+00832023 00832023 ; subu a0,a0,v1
+00441021 0C0030A8 ; 800CFDF4: addu v0,v0,a0 -> jal rain_streak_length_s2
+AE420004 AE420004 ; sw v0,0x4(s2)
+; Rain camera correction (Z axis): the same as for the X axis.
+AA0CFE04 0000000D
+8E630000 8E630000 ; lw v1,0x0(s3)
+00481021 00000000 ; 800CFE08: addu v0,v0,t0 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+3C04800E 3C04800E ; lui a0,0x800e
+000217C3 00000000 ; 800CFE24: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00681821 ; 800CFE30: subu v1,v1,v0 -> addu v1,v1,t0 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP0_S01 (weather particles) ==
+A40C9594 800DDD94
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CEB9C 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A0402156 0C003136 ; 800CEBA0: sb zero,0x2156(v0) -> jal map0_s01_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CECDC 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CECE0: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CF45C 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CF460: bnez v0,0x800cf50c -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CF5B4 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CF5B8: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CF5D0: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CF5DC: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CF644 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CF648: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CF664: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CF670: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP0_S02 (weather particles) ==
+A40C9594 800CFB5C
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CB858 00000003
+3C04800D 3C04800D ; lui a0,0x800d
+A0403232 0C00313C ; 800CB85C: sb zero,0x3232(v0) -> jal map0_s02_weather_spawn
+3C028002 3C028002 ; lui v0,0x8002
+; Landed snow/rain
+AA0CBAA4 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CBAA8: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CC2C8 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CC2CC: bnez v0,0x800cc378 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CC420 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CC424: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CC43C: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CC448: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CC4B0 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CC4B4: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CC4D0: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CC4DC: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP1_S00 (weather particles) ==
+A40C9594 800DCCA8
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CC30C 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A0400E86 0C003142 ; 800CC310: sb zero,0xe86(v0) -> jal map1_s00_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CC44C 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC450: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CCACC 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CCAD0: bnez v0,0x800ccb7c -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CCC24 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CCC28: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CCC40: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CCC4C: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CCCB4 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CCCB8: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CCCD4: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CCCE0: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP1_S02 (weather particles) ==
+A40C9594 800E1264
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CE564 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A040575E 0C003148 ; 800CE568: sb zero,0x575e(v0) -> jal map1_s02_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CE6A0 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CE6A4: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Rain camera correction (X axis)
+; Rain fall acceleration
+AA0CF044 00000014
+8D420000 8D420000 ; lw v0,0x0(t2)
+00A42821 00000000 ; 800CF048: addu a1,a1,a0 -> nop -- keeps the shift out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9603001A 9603001A ; lhu v1,0x1a(s0)
+3C02800E 3C02800E ; lui v0,0x800e
+94425768 94425768 ; lhu v0,0x5768(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CF070: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A603001A A603001A ; sh v1,0x1a(s0)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E020000 8E020000 ; lw v0,0x0(s0)
+00052FC3 00000000 ; 800CF080: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00007010 00007010 ; mfhi t6
+000E2183 000E7183 ; 800CF088: sra a0,t6,0x6 -> sra t6,t6,0x6 -- don't clobber a0 (the shift), it's added below
+00852023 01C42021 ; 800CF08C: subu a0,a0,a1 -> addu a0,t6,a0 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Rain streak
+AA0CF0C8 00000003
+00832023 00832023 ; subu a0,a0,v1
+00441021 0C0030B2 ; 800CF0CC: addu v0,v0,a0 -> jal rain_streak_length_s0
+AE020004 AE020004 ; sw v0,0x4(s0)
+; Rain camera correction (Z axis)
+AA0CF0DC 0000000D
+8D430000 8D430000 ; lw v1,0x0(t2)
+00481021 00000000 ; 800CF0E0: addu v0,v0,t0 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+3C04800E 3C04800E ; lui a0,0x800e
+000217C3 00000000 ; 800CF0FC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00681821 ; 800CF108: subu v1,v1,v0 -> addu v1,v1,t0 -- replaces the rounding fixup (off by <=1/4096)
+8E020008 8E020008 ; lw v0,0x8(s0)
+00000000 FFFF
+
+; == MAP1_S03 (weather particles) ==
+A40C9594 800E1524
+; 'Rain beneath grates' is new here; for the rest, see MAP0_S00.
+; Snow/rain spawn rate
+AA0CF868 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A04060B6 0C00314E ; 800CF86C: sb zero,0x60b6(v0) -> jal map1_s03_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CF9A4 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CF9A8: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Rain camera correction (X axis)
+; Rain fall acceleration
+AA0D0360 00000014
+8D420000 8D420000 ; lw v0,0x0(t2)
+00A42821 00000000 ; 800D0364: addu a1,a1,a0 -> nop -- keeps the shift out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9603001A 9603001A ; lhu v1,0x1a(s0)
+3C02800E 3C02800E ; lui v0,0x800e
+944260C0 944260C0 ; lhu v0,0x60c0(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800D038C: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A603001A A603001A ; sh v1,0x1a(s0)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E020000 8E020000 ; lw v0,0x0(s0)
+00052FC3 00000000 ; 800D039C: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00007010 00007010 ; mfhi t6
+000E2183 000E7183 ; 800D03A4: sra a0,t6,0x6 -> sra t6,t6,0x6 -- don't clobber a0 (the shift), it's added below
+00852023 01C42021 ; 800D03A8: subu a0,a0,a1 -> addu a0,t6,a0 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Rain streak
+AA0D03E4 00000003
+00832023 00832023 ; subu a0,a0,v1
+00441021 0C0030B2 ; 800D03E8: addu v0,v0,a0 -> jal rain_streak_length_s0
+AE020004 AE020004 ; sw v0,0x4(s0)
+; Rain camera correction (Z axis)
+AA0D03F8 0000000D
+8D430000 8D430000 ; lw v1,0x0(t2)
+00481021 00000000 ; 800D03FC: addu v0,v0,t0 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+3C04800E 3C04800E ; lui a0,0x800e
+000217C3 00000000 ; 800D0418: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00681821 ; 800D0424: subu v1,v1,v0 -> addu v1,v1,t0 -- replaces the rounding fixup (off by <=1/4096)
+8E020008 8E020008 ; lw v0,0x8(s0)
+; Rain beneath grates: every water drop that has rested on the ground for a
+; while falls again from there for about 0.5 s, through the ground, which is
+; visible where the ground is a grate (Otherworld). This second fall has two
+; problems at 60 fps:
+; (A) The fall acceleration is added once per frame, so the drops fall faster.
+;     Fix this by only adding it on 30 Hz ticks. The function doesn't save its
+;     return address, so it can't call a helper. Instead, the patched code reads
+;     the tick flag itself, in place of an unused value.
+; (B) The camera correction is scaled by delta time, so the drops are dragged
+;     along with the camera (like the snow in MAP0_S00). Fix this by scaling it
+;     by 1/30 s, which applies the full correction.
+AA0D06AC 00000008
+8C860008 8C860008 ; lw a2,0x8(a0)
+8563001A 3C018001 ; 800D06B0: lh v1,0x1a(t3) -> lui at,0x8001 -- replace unused loads with tick flag read
+8D620004 8C21CF04 ; 800D06B4: lw v0,0x4(t3) -> lw at,-0x30fc(at)
+8D0A0008 8D0A0008 ; lw t2,0x8(t0)
+00431023 00010880 ; 800D06BC: subu v0,v0,v1 -> sll at,at,0x2 -- fall acceleration: 4 on ticks, else 0
+AD620010 00000000 ; 800D06C0: sw v0,0x10(t3) -> nop -- remove dead store
+8CE20000 24020088 ; 800D06C4: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (X axis)
+00A92823 00A92823 ; subu a1,a1,t1
+AA0D06E4 00000003
+00000000 00000000 ; nop
+24630004 00611821 ; 800D06E8: addiu v1,v1,4 -> addu v1,v1,at -- add the acceleration only on ticks
+A563001A A563001A ; sh v1,0x1a(t3)
+AA0D074C 00000003
+AD620010 AD620010 ; sw v0,0x10(t3)
+8CE20000 24020088 ; 800D0750: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (Z axis)
+00CA3023 00CA3023 ; subu a2,a2,t2
+00000000 FFFF
+
+; == MAP1_S06 (weather particles) ==
+A40C9594 800D71F0
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CD3C0 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A040AE8A 0C003154 ; 800CD3C4: sb zero,-0x5176(v0) -> jal map1_s06_weather_spawn
+806300A5 806300A5 ; lb v1,0xa5(v1)
+; Landed snow/rain
+AA0CD534 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CD538: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CDCB4 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CDCB8: bnez v0,0x800cdd64 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CDE0C 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CDE10: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CDE28: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CDE34: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CDE9C 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CDEA0: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CDEBC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CDEC8: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP2_S00 (weather particles) ==
+A40C9594 800F06DC
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CE314 00000003
+3C028002 3C028002 ; lui v0,0x8002
+8C434D48 0C00315A ; 800CE318: lw v1,0x4d48(v0) -> jal map2_s00_weather_spawn -- the stub does this load instead
+3C02800F 3C02800F ; lui v0,0x800f
+; Landed snow/rain
+AA0CE8B4 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CE8B8: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CF1E4 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CF1E8: bnez v0,0x800cf294 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CF33C 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CF340: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CF358: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CF364: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CF3CC 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CF3D0: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CF3EC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CF3F8: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP2_S02 (weather particles) ==
+A40C9594 800ED444
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CD470 00000003
+3C04800F 3C04800F ; lui a0,0x800f
+A080090A 0C003162 ; 800CD474: sb zero,0x90a(a0) -> jal map2_s02_weather_spawn
+804300A5 804300A5 ; lb v1,0xa5(v0)
+; Landed snow/rain
+AA0CD5CC 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CD5D0: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CDDA4 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CDDA8: bnez v0,0x800cde54 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CDEFC 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CDF00: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CDF18: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CDF24: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CDF8C 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CDF90: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CDFAC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CDFB8: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP3_S00 (weather particles) ==
+A40C9594 800D2260
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CC0AC 00000003
+3C028002 3C028002 ; lui v0,0x8002
+8C434D48 0C003168 ; 800CC0B0: lw v1,0x4d48(v0) -> jal map3_s00_weather_spawn -- the stub does this load instead
+3C02800D 3C02800D ; lui v0,0x800d
+; Landed snow/rain
+AA0CC238 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC23C: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CC9FC 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CCA00: bnez v0,0x800ccaac -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CCB54 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CCB58: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CCB70: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CCB7C: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CCBE4 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CCBE8: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CCC04: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CCC10: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP3_S01 (weather particles) ==
+A40C9594 800D41E8
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CBEB8 00000003
+3C028002 3C028002 ; lui v0,0x8002
+8C434D48 0C003170 ; 800CBEBC: lw v1,0x4d48(v0) -> jal map3_s01_weather_spawn -- the stub does this load instead
+3C02800E 3C02800E ; lui v0,0x800e
+; Landed snow/rain
+AA0CC044 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC048: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CC808 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CC80C: bnez v0,0x800cc8b8 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CC960 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CC964: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CC97C: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CC988: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CC9F0 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CC9F4: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CCA10: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CCA1C: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP3_S06 (weather particles) ==
+A40C9594 800D20BC
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CBF84 00000003
+3C028002 3C028002 ; lui v0,0x8002
+8C434D48 0C003178 ; 800CBF88: lw v1,0x4d48(v0) -> jal map3_s06_weather_spawn -- the stub does this load instead
+3C02800D 3C02800D ; lui v0,0x800d
+; Landed snow/rain
+AA0CC110 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC114: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CC8D4 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CC8D8: bnez v0,0x800cc984 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CCA2C 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CCA30: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CCA48: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CCA54: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CCABC 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CCAC0: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CCADC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CCAE8: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP4_S02 (weather particles) ==
+A40C9594 800ED460
+; See MAP0_S00 and MAP1_S03.
+; Snow/rain spawn rate
+AA0CD328 00000003
+3C04800F 3C04800F ; lui a0,0x800f
+A0801126 0C003180 ; 800CD32C: sb zero,0x1126(a0) -> jal map4_s02_weather_spawn
+804300A5 804300A5 ; lb v1,0xa5(v0)
+; Landed snow/rain
+AA0CD478 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CD47C: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Rain camera correction (X axis)
+; Rain fall acceleration
+AA0CDFE8 00000014
+8D420000 8D420000 ; lw v0,0x0(t2)
+00A42821 00000000 ; 800CDFEC: addu a1,a1,a0 -> nop -- keeps the shift out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9603001A 9603001A ; lhu v1,0x1a(s0)
+3C02800F 3C02800F ; lui v0,0x800f
+94421198 94421198 ; lhu v0,0x1198(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CE014: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A603001A A603001A ; sh v1,0x1a(s0)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E020000 8E020000 ; lw v0,0x0(s0)
+00052FC3 00000000 ; 800CE024: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00007010 00007010 ; mfhi t6
+000E2183 000E7183 ; 800CE02C: sra a0,t6,0x6 -> sra t6,t6,0x6 -- don't clobber a0 (the shift), it's added below
+00852023 01C42021 ; 800CE030: subu a0,a0,a1 -> addu a0,t6,a0 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Rain streak
+AA0CE06C 00000003
+00832023 00832023 ; subu a0,a0,v1
+00441021 0C0030B2 ; 800CE070: addu v0,v0,a0 -> jal rain_streak_length_s0
+AE020004 AE020004 ; sw v0,0x4(s0)
+; Rain camera correction (Z axis)
+AA0CE080 0000000D
+8D430000 8D430000 ; lw v1,0x0(t2)
+00481021 00000000 ; 800CE084: addu v0,v0,t0 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+3C04800F 3C04800F ; lui a0,0x800f
+000217C3 00000000 ; 800CE0A0: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00681821 ; 800CE0AC: subu v1,v1,v0 -> addu v1,v1,t0 -- replaces the rounding fixup (off by <=1/4096)
+8E020008 8E020008 ; lw v0,0x8(s0)
+; Rain beneath grates
+AA0CE348 00000008
+8C860008 8C860008 ; lw a2,0x8(a0)
+8563001A 3C018001 ; 800CE34C: lh v1,0x1a(t3) -> lui at,0x8001 -- replace unused loads with tick flag read
+8D620004 8C21CF04 ; 800CE350: lw v0,0x4(t3) -> lw at,-0x30fc(at)
+8D0A0008 8D0A0008 ; lw t2,0x8(t0)
+00431023 00010880 ; 800CE358: subu v0,v0,v1 -> sll at,at,0x2 -- fall acceleration: 4 on ticks, else 0
+AD620010 00000000 ; 800CE35C: sw v0,0x10(t3) -> nop -- remove dead store
+8CE20000 24020088 ; 800CE360: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (X axis)
+00A92823 00A92823 ; subu a1,a1,t1
+AA0CE380 00000003
+00000000 00000000 ; nop
+24630004 00611821 ; 800CE384: addiu v1,v1,4 -> addu v1,v1,at -- add the acceleration only on ticks
+A563001A A563001A ; sh v1,0x1a(t3)
+AA0CE3E8 00000003
+AD620010 AD620010 ; sw v0,0x10(t3)
+8CE20000 24020088 ; 800CE3EC: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (Z axis)
+00CA3023 00CA3023 ; subu a2,a2,t2
+00000000 FFFF
+
+; == MAP4_S03 (weather particles) ==
+A40C9594 800DB464
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CD278 00000003
+3C04800E 3C04800E ; lui a0,0x800e
+A080F4D6 0C003186 ; 800CD27C: sb zero,-0xb2a(a0) -> jal map4_s03_weather_spawn
+804300A5 804300A5 ; lb v1,0xa5(v0)
+; Landed snow/rain
+AA0CD3C4 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CD3C8: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Rain camera correction (X axis)
+; Rain fall acceleration
+AA0CDDE8 00000014
+8D420000 8D420000 ; lw v0,0x0(t2)
+00A42821 00000000 ; 800CDDEC: addu a1,a1,a0 -> nop -- keeps the shift out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9603001A 9603001A ; lhu v1,0x1a(s0)
+3C02800E 3C02800E ; lui v0,0x800e
+9442F548 9442F548 ; lhu v0,-0xab8(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CDE14: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A603001A A603001A ; sh v1,0x1a(s0)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E020000 8E020000 ; lw v0,0x0(s0)
+00052FC3 00000000 ; 800CDE24: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00007010 00007010 ; mfhi t6
+000E2183 000E7183 ; 800CDE2C: sra a0,t6,0x6 -> sra t6,t6,0x6 -- don't clobber a0 (the shift), it's added below
+00852023 01C42021 ; 800CDE30: subu a0,a0,a1 -> addu a0,t6,a0 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Rain streak
+AA0CDE6C 00000003
+00832023 00832023 ; subu a0,a0,v1
+00441021 0C0030B2 ; 800CDE70: addu v0,v0,a0 -> jal rain_streak_length_s0
+AE020004 AE020004 ; sw v0,0x4(s0)
+; Rain camera correction (Z axis)
+AA0CDE80 0000000D
+8D430000 8D430000 ; lw v1,0x0(t2)
+00481021 00000000 ; 800CDE84: addu v0,v0,t0 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+3C04800E 3C04800E ; lui a0,0x800e
+000217C3 00000000 ; 800CDEA0: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00681821 ; 800CDEAC: subu v1,v1,v0 -> addu v1,v1,t0 -- replaces the rounding fixup (off by <=1/4096)
+8E020008 8E020008 ; lw v0,0x8(s0)
+00000000 FFFF
+
+; == MAP5_S00 (weather particles) ==
+A40C9594 800DA5A4
+; Dripping water fixes are new here; for the rest, see MAP0_S00 and MAP1_S03.
+; Snow/rain spawn rate
+AA0CC844 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A040E276 0C00318C ; 800CC848: sb zero,-0x1d8a(v0) -> jal map5_s00_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CC980 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC984: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Dripping water camera correction (X axis): the sewers' dripping water has
+; its own movement code, with a fixed streak length, so only the camera
+; correction and the fall acceleration need fixing. The camera correction has
+; the same problem and fix as for the snowflakes in MAP0_S00.
+; Dripping water fall acceleration: added once per frame, so at 60 fps the
+; drops fall faster. Only add it on 30 Hz ticks.
+AA0CD344 00000014
+8CE20000 8CE20000 ; lw v0,0x0(a3)
+00A62821 00C06021 ; 800CD348: addu a1,a1,a2 -> move t4,a2 -- keeps the shift in t4, out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9603001A 9603001A ; lhu v1,0x1a(s0)
+3C02800E 3C02800E ; lui v0,0x800e
+9442E280 9442E280 ; lhu v0,-0x1d80(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CD370: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A603001A A603001A ; sh v1,0x1a(s0)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E020000 8E020000 ; lw v0,0x0(s0)
+00052FC3 00000000 ; 800CD380: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00004010 00004010 ; mfhi t0
+00082183 00082183 ; sra a0,t0,0x6
+00852023 008C2021 ; 800CD38C: subu a0,a0,a1 -> addu a0,a0,t4 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Dripping water camera correction (Z axis): the same as for the X axis.
+AA0CD3E0 0000000C
+8CE30000 8CE30000 ; lw v1,0x0(a3)
+00491021 00000000 ; 800CD3E4: addu v0,v0,t1 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+000217C3 00000000 ; 800CD3FC: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00892021 ; 800CD408: subu a0,a0,v0 -> addu a0,a0,t1 -- replaces the rounding fixup (off by <=1/4096)
+3C02800E 3C02800E ; lui v0,0x800e
+; Rain beneath grates
+AA0CD69C 00000008
+8C860008 8C860008 ; lw a2,0x8(a0)
+8563001A 3C018001 ; 800CD6A0: lh v1,0x1a(t3) -> lui at,0x8001 -- replace unused loads with tick flag read
+8D620004 8C21CF04 ; 800CD6A4: lw v0,0x4(t3) -> lw at,-0x30fc(at)
+8D0A0008 8D0A0008 ; lw t2,0x8(t0)
+00431023 00010880 ; 800CD6AC: subu v0,v0,v1 -> sll at,at,0x2 -- fall acceleration: 4 on ticks, else 0
+AD620010 00000000 ; 800CD6B0: sw v0,0x10(t3) -> nop -- remove dead store
+8CE20000 24020088 ; 800CD6B4: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (X axis)
+00A92823 00A92823 ; subu a1,a1,t1
+AA0CD6D4 00000003
+00000000 00000000 ; nop
+24630004 00611821 ; 800CD6D8: addiu v1,v1,4 -> addu v1,v1,at -- add the acceleration only on ticks
+A563001A A563001A ; sh v1,0x1a(t3)
+AA0CD73C 00000003
+AD620010 AD620010 ; sw v0,0x10(t3)
+8CE20000 24020088 ; 800CD740: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (Z axis)
+00CA3023 00CA3023 ; subu a2,a2,t2
+00000000 FFFF
+
+; == MAP5_S01 (weather particles) ==
+A40C9594 800EFCAC
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CEE50 00000003
+3C04800F 3C04800F ; lui a0,0x800f
+A0403BC6 0C003192 ; 800CEE54: sb zero,0x3bc6(v0) -> jal map5_s01_weather_spawn
+3C02800C 3C02800C ; lui v0,0x800c
+; Landed snow/rain
+AA0CF100 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CF104: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CF8D8 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CF8DC: bnez v0,0x800cf988 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CFA30 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CFA34: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CFA4C: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CFA58: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CFAC0 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CFAC4: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CFAE0: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CFAEC: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP5_S03 (weather particles) ==
+A40C9594 800D3688
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CC468 00000003
+3C04800D 3C04800D ; lui a0,0x800d
+A0406E9E 0C003198 ; 800CC46C: sb zero,0x6e9e(v0) -> jal map5_s03_weather_spawn
+3C028002 3C028002 ; lui v0,0x8002
+; Landed snow/rain
+AA0CC63C 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CC640: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CCDBC 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CCDC0: bnez v0,0x800cce6c -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CCF14 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CCF18: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CCF30: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CCF3C: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CCFA4 0000000D
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CCFA8: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CCFC4: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00761821 ; 800CCFD0: subu v1,v1,v0 -> addu v1,v1,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+00000000 FFFF
+
+; == MAP6_S00 (weather particles) ==
+A40C9594 800EFD60
+; See MAP0_S00 and MAP1_S03.
+; Snow-to-rain transition
+AA0CCC9C 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CCCA0: addiu v0,v0,1 -> jal inc_v0_on_tick
+AC62D65C AC62D65C ; sw v0,-0x29a4(v1)
+; Snow/rain spawn rate
+AA0CD6EC 00000003
+3C02800F 3C02800F ; lui v0,0x800f
+A0403D7E 0C00319E ; 800CD6F0: sb zero,0x3d7e(v0) -> jal map6_s00_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CD85C 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CD860: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Rain brightness
+AA0CD90C 00000004
+8EE33D84 8EE33D84 ; lw v1,0x3d84(s7)
+8E020000 0C00302C ; 800CD910: lw v0,0x0(s0) -> jal zero_v0_unless_tick
+00000000 8E020000 ; 800CD914: nop -> lw v0,0x0(s0) -- load the raindrop count (delay slot)
+00621821 00621821 ; addu v1,v1,v0
+; Snow velocity
+AA0CE6D8 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CE6DC: bnez v0,0x800ce788 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CE830 0000000C
+8E630000 8E630000 ; lw v1,0x0(s3)
+00551021 00000000 ; 800CE834: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CE84C: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CE858: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CE8C0 0000000D
+8E630000 8E630000 ; lw v1,0x0(s3)
+00571021 00000000 ; 800CE8C4: addu v0,v0,s7 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+8E440000 8E440000 ; lw a0,0x0(s2)
+000217C3 00000000 ; 800CE8E0: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00771821 ; 800CE8EC: subu v1,v1,v0 -> addu v1,v1,s7 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+; Rain camera correction (X axis)
+; Rain fall acceleration
+AA0CEA50 00000014
+8E620000 8E620000 ; lw v0,0x0(s3)
+00A42821 00000000 ; 800CEA54: addu a1,a1,a0 -> nop -- keeps the shift out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9643001A 9643001A ; lhu v1,0x1a(s2)
+3C02800F 3C02800F ; lui v0,0x800f
+94423D88 94423D88 ; lhu v0,0x3d88(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CEA7C: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A643001A A643001A ; sh v1,0x1a(s2)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E420000 8E420000 ; lw v0,0x0(s2)
+00052FC3 00000000 ; 800CEA8C: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00005810 00005810 ; mfhi t3
+000B2183 000B5983 ; 800CEA94: sra a0,t3,0x6 -> sra t3,t3,0x6 -- don't clobber a0 (the shift), it's added below
+00852023 01642021 ; 800CEA98: subu a0,a0,a1 -> addu a0,t3,a0 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Rain streak
+AA0CEAD4 00000003
+00832023 00832023 ; subu a0,a0,v1
+00441021 0C0030A8 ; 800CEAD8: addu v0,v0,a0 -> jal rain_streak_length_s2
+AE420004 AE420004 ; sw v0,0x4(s2)
+; Rain camera correction (Z axis)
+AA0CEAE8 0000000D
+8E630000 8E630000 ; lw v1,0x0(s3)
+00481021 00000000 ; 800CEAEC: addu v0,v0,t0 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+3C04800F 3C04800F ; lui a0,0x800f
+000217C3 00000000 ; 800CEB08: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00031983 00031983 ; sra v1,v1,0x6
+00621823 00681821 ; 800CEB14: subu v1,v1,v0 -> addu v1,v1,t0 -- replaces the rounding fixup (off by <=1/4096)
+8E420008 8E420008 ; lw v0,0x8(s2)
+; Rain beneath grates
+AA0CEE0C 00000008
+8C860008 8C860008 ; lw a2,0x8(a0)
+8563001A 3C018001 ; 800CEE10: lh v1,0x1a(t3) -> lui at,0x8001 -- replace unused loads with tick flag read
+8D620004 8C21CF04 ; 800CEE14: lw v0,0x4(t3) -> lw at,-0x30fc(at)
+8D0A0008 8D0A0008 ; lw t2,0x8(t0)
+00431023 00010880 ; 800CEE1C: subu v0,v0,v1 -> sll at,at,0x2 -- fall acceleration: 4 on ticks, else 0
+AD620010 00000000 ; 800CEE20: sw v0,0x10(t3) -> nop -- remove dead store
+8CE20000 24020088 ; 800CEE24: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (X axis)
+00A92823 00A92823 ; subu a1,a1,t1
+AA0CEE44 00000003
+00000000 00000000 ; nop
+24630004 00611821 ; 800CEE48: addiu v1,v1,4 -> addu v1,v1,at -- add the acceleration only on ticks
+A563001A A563001A ; sh v1,0x1a(t3)
+AA0CEEAC 00000003
+AD620010 AD620010 ; sw v0,0x10(t3)
+8CE20000 24020088 ; 800CEEB0: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (Z axis)
+00CA3023 00CA3023 ; subu a2,a2,t2
+00000000 FFFF
+
+; == MAP6_S03 (weather particles) ==
+A40C9594 800DBD1C
+; See MAP0_S00, MAP1_S03, and MAP5_S00.
+; Snow/rain spawn rate
+AA0CBD84 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+A040FDF6 0C0031A4 ; 800CBD88: sb zero,-0x20a(v0) -> jal map6_s03_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CBEC0 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CBEC4: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Dripping water camera correction (X axis)
+; Dripping water fall acceleration
+AA0CC884 00000014
+8CE20000 8CE20000 ; lw v0,0x0(a3)
+00A62821 00C06021 ; 800CC888: addu a1,a1,a2 -> move t4,a2 -- keeps the shift in t4, out of the scaling
+00A20018 00A20018 ; mult a1,v0 -- multiply by delta time
+00002812 00002812 ; mflo a1
+3C067878 3C067878 ; lui a2,0x7878
+34C67879 34C67879 ; ori a2,a2,0x7879
+00A60018 00A60018 ; mult a1,a2 -- divide by 1/30 s
+9603001A 9603001A ; lhu v1,0x1a(s0)
+3C02800E 3C02800E ; lui v0,0x800e
+9442FE00 9442FE00 ; lhu v0,-0x200(v0)
+00000000 00000000 ; nop
+00621821 0C00301C ; 800CC8B0: addu v1,v1,v0 -> jal add_v0_to_v1_on_tick
+A603001A A603001A ; sh v1,0x1a(s0)
+00031C00 00031C00 ; sll v1,v1,0x10
+8E020000 8E020000 ; lw v0,0x0(s0)
+00052FC3 00000000 ; 800CC8C0: sra a1,a1,0x1f -> nop -- first half of the rounding fixup
+00004010 00004010 ; mfhi t0
+00082183 00082183 ; sra a0,t0,0x6
+00852023 008C2021 ; 800CC8CC: subu a0,a0,a1 -> addu a0,a0,t4 -- replaces the rounding fixup (off by <=1/4096)
+00441021 00441021 ; addu v0,v0,a0
+; Dripping water camera correction (Z axis)
+AA0CC920 0000000C
+8CE30000 8CE30000 ; lw v1,0x0(a3)
+00491021 00000000 ; 800CC924: addu v0,v0,t1 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00460018 00460018 ; mult v0,a2 -- divide by 1/30 s
+000217C3 00000000 ; 800CC93C: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00892021 ; 800CC948: subu a0,a0,v0 -> addu a0,a0,t1 -- replaces the rounding fixup (off by <=1/4096)
+3C02800E 3C02800E ; lui v0,0x800e
+; Rain beneath grates
+AA0CCBDC 00000008
+8C860008 8C860008 ; lw a2,0x8(a0)
+8563001A 3C018001 ; 800CCBE0: lh v1,0x1a(t3) -> lui at,0x8001 -- replace unused loads with tick flag read
+8D620004 8C21CF04 ; 800CCBE4: lw v0,0x4(t3) -> lw at,-0x30fc(at)
+8D0A0008 8D0A0008 ; lw t2,0x8(t0)
+00431023 00010880 ; 800CCBEC: subu v0,v0,v1 -> sll at,at,0x2 -- fall acceleration: 4 on ticks, else 0
+AD620010 00000000 ; 800CCBF0: sw v0,0x10(t3) -> nop -- remove dead store
+8CE20000 24020088 ; 800CCBF4: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (X axis)
+00A92823 00A92823 ; subu a1,a1,t1
+AA0CCC14 00000003
+00000000 00000000 ; nop
+24630004 00611821 ; 800CCC18: addiu v1,v1,4 -> addu v1,v1,at -- add the acceleration only on ticks
+A563001A A563001A ; sh v1,0x1a(t3)
+AA0CCC7C 00000003
+AD620010 AD620010 ; sw v0,0x10(t3)
+8CE20000 24020088 ; 800CCC80: lw v0,0x0(a3) -> li v0,136 -- 1/30 s instead of delta time (Z axis)
+00CA3023 00CA3023 ; subu a2,a2,t2
+00000000 FFFF
+
+; == MAP7_S03 (weather particles) ==
+A40C9594 800ECFAC
+; See MAP0_S00.
+; Snow/rain spawn rate
+AA0CDCE0 00000003
+3C02800F 3C02800F ; lui v0,0x800f
+A04023CE 0C0031AA ; 800CDCE4: sb zero,0x23ce(v0) -> jal map7_s03_weather_spawn
+00008821 00008821 ; move s1,zero
+; Landed snow/rain
+AA0CDE5C 00000003
+00000000 00000000 ; nop
+24420001 0C003010 ; 800CDE60: addiu v0,v0,1 -> jal inc_v0_on_tick
+A2020000 A2020000 ; sb v0,0x0(s0)
+; Snow velocity
+AA0CE510 00000003
+00000000 00000000 ; nop
+1440002A 0C00309C ; 800CE514: bnez v0,0x800ce5c0 -> jal snow_velocity_on_tick
+3411FFF9 3411FFF9 ; li s1,0xfff9
+; Snow camera correction (X axis)
+AA0CE668 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00561021 00000000 ; 800CE66C: addu v0,v0,s6 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+3C057878 3C057878 ; lui a1,0x7878
+34A57879 34A57879 ; ori a1,a1,0x7879
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CE684: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00962021 ; 800CE690: subu a0,a0,v0 -> addu a0,a0,s6 -- replaces the rounding fixup (off by <=1/4096)
+8E430000 8E430000 ; lw v1,0x0(s2)
+; Snow camera correction (Z axis)
+AA0CE6F8 0000000C
+8E830000 8E830000 ; lw v1,0x0(s4)
+00551021 00000000 ; 800CE6FC: addu v0,v0,s5 -> nop -- keeps the shift out of the scaling
+00430018 00430018 ; mult v0,v1 -- multiply by delta time
+00001012 00001012 ; mflo v0
+00000000 00000000 ; nop
+00000000 00000000 ; nop
+00450018 00450018 ; mult v0,a1 -- divide by 1/30 s
+000217C3 00000000 ; 800CE714: sra v0,v0,0x1f -> nop -- first half of the rounding fixup
+00001810 00001810 ; mfhi v1
+00032183 00032183 ; sra a0,v1,0x6
+00822023 00952021 ; 800CE720: subu a0,a0,v0 -> addu a0,a0,s5 -- replaces the rounding fixup (off by <=1/4096)
+3C03800F 3C03800F ; lui v1,0x800f
+00000000 FFFF
+
+; === Bosses ===
+
+; == MAP1_S05 (Split Head) ==
+A40C9594 800D5C44
+; While Split Head stands idle, a random check once per frame decides whether
+; it starts walking again (a 1/32 chance after an attack, 1/64 while circling
+; Harry), so at 60 fps its pauses are about half as long. Only check on 30 Hz
+; ticks, by routing the random number calls (800120E4) through rng_on_tick.
+AA0D04F4 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D04F8: jal 0x800120e4 -> jal rng_on_tick -- after an attack
+00000000 00000000 ; nop
+AA0D155C 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D1560: jal 0x800120e4 -> jal rng_on_tick -- circling Harry
+00000000 00000000 ; nop
+; When Harry is inside Split Head's body, the game pushes him out and hurts him
+; based on the square of his depth inside the body. At 60 fps he only gets half
+; as deep each frame, so he takes half the damage and is never knocked back. To
+; fix this, Harry is still pushed out every frame, but the damage is only
+; applied on 30 Hz ticks, based on the depth scaled to 1/30 s.
+AA0D3E78 00000003
+00E42021 00E42021 ; addu a0,a3,a0
+0C033D0B 0C0030BC ; 800D3E7C: jal 0x800cf42c -> jal splithead_contact_on_tick
+00452821 00452821 ; addu a1,v0,a1
+; Split Head's drool spawn is decided once per frame, so at 60 fps it drools
+; twice as much. Only spawn on 30 Hz ticks.
+AA0D409C 00000003
+AFB10054 AFB10054 ; sw s1,0x54(sp)
+10400078 0C0030F6 ; 800D40A0: beqz v0,0x800d4284 -> jal splithead_drool_on_tick
+AFB00050 AFB00050 ; sw s0,0x50(sp)
+00000000 FFFF
+
+; == MAP4_S03 (Twinfeeler) ==
+A40C9594 800DB464
+; Twinfeeler's dust clouds (when it bursts out of the ground) advance their
+; animation once per frame, inside a check that the delta time isn't 0, so at
+; 60 fps they rise and flicker twice as fast. To fix this, force the delta time
+; to 0 for that check, except on 30 Hz ticks (their 1 s lifetime still counts
+; down every frame).
+AA0D1710 00000004
+305400FF 305400FF ; andi s4,v0,0xff
+8EE25CC0 0C00302C ; 800D1714: lw v0,0x5cc0(s7) -> jal zero_v0_unless_tick
+00000000 8EE25CC0 ; 800D1718: nop -> lw v0,0x5cc0(s7) -- load the delta time (delay slot)
+10400009 10400009 ; beqz v0,0x800d1744
+00000000 FFFF
+
+; == MAP4_S05 (Floatstinger) ==
+A40C9594 800D7B34
+; Floatstinger decides each frame whether to attack, with these random checks:
+; (A) Harry within 1.5 m and at its height, on the upper area: 3/4 chance of a
+;     sting check, else an acid check.
+; (B) The same with Harry in the lower area. On the stairs, or when Harry isn't
+;     that close, there is no roll: always an acid check.
+; (C) Sting check, with Harry in front of it: 1/8 chance to sting.
+; (D) Acid check, with Harry within 6.5 m and in front: 1/4 chance to spit acid.
+; At 60 fps it gets twice the chances, and stings a walking Harry more often.
+; Fix this by routing the random number calls (800120E4) through rng_on_tick,
+; so they only run on 30 Hz ticks.
+AA0D2070 00000003
+24020002 24020002 ; li v0,2
+0C004839 0C003032 ; 800D2074: jal 0x800120e4 -> jal rng_on_tick -- check A
+00000000 00000000 ; nop
+AA0D2090 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D2094: jal 0x800120e4 -> jal rng_on_tick -- check B
+00000000 00000000 ; nop
+AA0D21D8 00000003
+24110006 24110006 ; li s1,6
+0C004839 0C003032 ; 800D21DC: jal 0x800120e4 -> jal rng_on_tick -- check C
+00000000 00000000 ; nop
+AA0D23AC 00000003
+3C02800E 3C02800E ; lui v0,0x800e
+0C004839 0C003032 ; 800D23B0: jal 0x800120e4 -> jal rng_on_tick -- check D
+00000000 00000000 ; nop
+; Near its target height, Floatstinger reduces its vertical speed once per
+; frame, so at 60 fps it takes about 1.5 times as long to reach the height
+; where it can sting. Fix this by updating its vertical speed only on 30 Hz
+; ticks, with the tick's time step. On other frames, the speed stays constant.
+AA0D5680 00000003
+00625023 00625023 ; subu t2,v1,v0
+05410061 0C003102 ; 800D5684: bgez t2,0x800d580c -> jal floatstinger_vertical_on_tick
+00000000 00000000 ; nop
+; The vertical speed update reads the delta time in four places (climbing or
+; descending, each with a normal and a fast variant). All four now use the
+; tick's time step, the larger of the delta time and 1/30 s.
+AA0D56A0 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+8C425CC0 0C00310E ; 800D56A4: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+00000000 00000000 ; nop
+AA0D5780 00000003
+2403B000 2403B000 ; li v1,-20480
+8C425CC0 0C00310E ; 800D5784: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+00000000 00000000 ; nop
+AA0D5820 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+8C425CC0 0C00310E ; 800D5824: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+00000000 00000000 ; nop
+AA0D5954 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+8C425CC0 0C00310E ; 800D5958: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP6_S04 (Monster Cybil) ==
+A40C9594 800EB75C
+; Monster Cybil's AI counts frames: while she is off-screen she charges at
+; Harry or moves next to him every 60 frames, and up close she may grab Harry
+; once the count passes 30. At 60 fps that happens twice as soon (after 1 s
+; and 0.5 s instead of 2 s and 1 s). Fix this by counting 30 Hz ticks instead
+; of frames.
+AA0D8E30 00000003
+8C440288 8C440288 ; lw a0,0x288(v0)
+24630001 0C003016 ; 800D8E34: addiu v1,v1,1 -> jal inc_v1_on_tick -- the delay slot stores v1
+A44302A6 A44302A6 ; sh v1,0x2a6(v0)
+; Monster Cybil turns toward Harry by a fixed 11.25 degrees per frame, also
+; while aiming and shooting, so at 60 fps she tracks Harry twice as fast. Turn
+; at 337.5 degrees per second instead, as at 30 fps, but never more than
+; 11.25 degrees per frame (as the original, below 30 fps).
+AA0DB7E0 00000006
+00000000 00000000 ; nop
+18400004 0C003116 ; 800DB7E4: blez v0,0x800db7f8 -> jal cybil_turn_to_harry
+00000000 00000000 ; nop
+96020026 08036E02 ; 800DB7EC: lhu v0,0x26(s0) -> j 0x800db808 -- skip the game's own turn and store
+08036E01 00000000 ; 800DB7F0: j 0x800db804 -> nop
+24420080 24420080 ; addiu v0,v0,128
+; In her wandering mode, Monster Cybil turns 5.6 degrees toward a random side
+; of a fixed point and adds a random wobble of up to 5.6 degrees, once per
+; frame, so at 60 fps she turns and wobbles twice as much. Fix this by turning
+; and wobbling only on 30 Hz ticks (her walking speed is already time-based).
+AA0DBF24 00000004
+02202821 02202821 ; move a1,s1
+86040026 0C003126 ; 800DBF28: lh a0,0x26(s0) -> jal cybil_wander_turn_on_tick
+0C01FECD 00000000 ; 800DBF2C: jal 0x8007fb34 -> nop -- the helper makes this call on ticks
+27A60010 27A60010 ; addiu a2,sp,16
+00000000 FFFF
+
+; == MAP7_S03 (final bosses) ==
+A40C9594 800ECFAC
+; Both final bosses spawn lightning arcs after random checks made once per
+; frame (e.g., a 1/4 chance), so at 60 fps there are twice as many, and every
+; arc can hit Harry. Fix this by routing the random number calls (800120E4)
+; through rng_on_tick, so they only run on 30 Hz ticks.
+; Incubus: 8 random checks
+AA0DE368 00000001
+0C004839 0C003032 ; 800DE368: jal 0x800120e4 -> jal rng_on_tick
+AA0DE3F0 00000001
+0C004839 0C003032 ; 800DE3F0: jal 0x800120e4 -> jal rng_on_tick
+AA0DE40C 00000001
+0C004839 0C003032 ; 800DE40C: jal 0x800120e4 -> jal rng_on_tick
+AA0DE440 00000001
+0C004839 0C003032 ; 800DE440: jal 0x800120e4 -> jal rng_on_tick
+AA0DE510 00000001
+0C004839 0C003032 ; 800DE510: jal 0x800120e4 -> jal rng_on_tick
+AA0DE53C 00000001
+0C004839 0C003032 ; 800DE53C: jal 0x800120e4 -> jal rng_on_tick
+AA0DE5D8 00000001
+0C004839 0C003032 ; 800DE5D8: jal 0x800120e4 -> jal rng_on_tick
+AA0DE604 00000001
+0C004839 0C003032 ; 800DE604: jal 0x800120e4 -> jal rng_on_tick
+; Incubator: 15 random checks
+AA0E0020 00000001
+0C004839 0C003032 ; 800E0020: jal 0x800120e4 -> jal rng_on_tick
+AA0E006C 00000001
+0C004839 0C003032 ; 800E006C: jal 0x800120e4 -> jal rng_on_tick
+AA0E00F4 00000001
+0C004839 0C003032 ; 800E00F4: jal 0x800120e4 -> jal rng_on_tick
+AA0E0110 00000001
+0C004839 0C003032 ; 800E0110: jal 0x800120e4 -> jal rng_on_tick
+AA0E015C 00000001
+0C004839 0C003032 ; 800E015C: jal 0x800120e4 -> jal rng_on_tick
+AA0E0178 00000001
+0C004839 0C003032 ; 800E0178: jal 0x800120e4 -> jal rng_on_tick
+AA0E0194 00000001
+0C004839 0C003032 ; 800E0194: jal 0x800120e4 -> jal rng_on_tick
+AA0E0264 00000001
+0C004839 0C003032 ; 800E0264: jal 0x800120e4 -> jal rng_on_tick
+AA0E0280 00000001
+0C004839 0C003032 ; 800E0280: jal 0x800120e4 -> jal rng_on_tick
+AA0E02DC 00000001
+0C004839 0C003032 ; 800E02DC: jal 0x800120e4 -> jal rng_on_tick
+AA0E02F8 00000001
+0C004839 0C003032 ; 800E02F8: jal 0x800120e4 -> jal rng_on_tick
+AA0E0324 00000001
+0C004839 0C003032 ; 800E0324: jal 0x800120e4 -> jal rng_on_tick
+AA0E03B4 00000001
+0C004839 0C003032 ; 800E03B4: jal 0x800120e4 -> jal rng_on_tick
+AA0E0410 00000001
+0C004839 0C003032 ; 800E0410: jal 0x800120e4 -> jal rng_on_tick
+AA0E043C 00000001
+0C004839 0C003032 ; 800E043C: jal 0x800120e4 -> jal rng_on_tick
+00000000 FFFF
+
+; === Enemies ===
+
+; == MAP2_S00 (Groaner) ==
+A40C9594 800F06DC
+; A Groaner running after Harry gives up the chase on a 1/128 chance, checked
+; once per frame while it is farther than 6 m away (and always beyond 12 m), so
+; at 60 fps it is more likely to give up. To fix this, route the random number
+; call (800120E4) through rng_on_tick, so it only runs on 30 Hz ticks.
+; Wormheads use the same code.
+AA0E47C8 00000003
+24020001 24020001 ; li v0,1
+0C004839 0C003032 ; 800E47CC: jal 0x800120e4 -> jal rng_on_tick
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP2_S02 (Groaner) ==
+A40C9594 800ED444
+; See MAP2_S00 (Groaner).
+AA0E2E48 00000003
+24020001 24020001 ; li v0,1
+0C004839 0C003032 ; 800E2E4C: jal 0x800120e4 -> jal rng_on_tick
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP5_S01 (Groaner) ==
+A40C9594 800EFCAC
+; See MAP2_S00 (Groaner).
+AA0E497C 00000003
+24020001 24020001 ; li v0,1
+0C004839 0C003032 ; 800E4980: jal 0x800120e4 -> jal rng_on_tick
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP4_S02 (Wormhead) ==
+A40C9594 800ED460
+; See MAP2_S00 (Groaner).
+AA0E3244 00000003
+24020001 24020001 ; li v0,1
+0C004839 0C003032 ; 800E3248: jal 0x800120e4 -> jal rng_on_tick
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP6_S00 (Wormhead) ==
+A40C9594 800EFD60
+; See MAP2_S00 (Groaner).
+AA0E401C 00000003
+24020001 24020001 ; li v0,1
+0C004839 0C003032 ; 800E4020: jal 0x800120e4 -> jal rng_on_tick
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP2_S02 (Romper) ==
+A40C9594 800ED444
+; The Romper's walk and run add an acceleration to its speed once per frame
+; (the acceleration follows the animation). At 60 fps, a walking Romper builds
+; up speed twice as fast and walks 1.8 times as fast, and a running Romper
+; covers more ground on its leaps. Fix this by updating its walk and run speed
+; only on 30 Hz ticks, keeping it constant on other frames.
+AA0E6B3C 00000003
+00031C03 00031C03 ; sra v1,v1,0x10
+00431021 0C003024 ; 800E6B40: addu v0,v0,v1 -> jal add_v1_to_v0_on_tick -- walk
+AE420038 AE420038 ; sw v0,0x38(s2)
+AA0E6C5C 00000003
+AFB20020 AFB20020 ; sw s2,0x20(sp)
+0C03A52D 0C0031B0 ; 800E6C60: jal 0x800e94b4 -> jal map2_s02_romper_run_on_tick -- run
+AFB00018 AFB00018 ; sw s0,0x18(sp)
+00000000 FFFF
+
+; == MAP4_S02 (Romper) ==
+A40C9594 800ED460
+; See MAP2_S02 (Romper).
+AA0E6F38 00000003
+00031C03 00031C03 ; sra v1,v1,0x10
+00431021 0C003024 ; 800E6F3C: addu v0,v0,v1 -> jal add_v1_to_v0_on_tick -- walk
+AE420038 AE420038 ; sw v0,0x38(s2)
+AA0E7058 00000003
+AFB20020 AFB20020 ; sw s2,0x20(sp)
+0C03A62C 0C0031BA ; 800E705C: jal 0x800e98b0 -> jal map4_s02_romper_run_on_tick -- run
+AFB00018 AFB00018 ; sw s0,0x18(sp)
+00000000 FFFF
+
+; == MAP5_S01 (Romper) ==
+A40C9594 800EFCAC
+; See MAP2_S02 (Romper).
+AA0E8670 00000003
+00031C03 00031C03 ; sra v1,v1,0x10
+00431021 0C003024 ; 800E8674: addu v0,v0,v1 -> jal add_v1_to_v0_on_tick -- walk
+AE420038 AE420038 ; sw v0,0x38(s2)
+AA0E8790 00000003
+AFB20020 AFB20020 ; sw s2,0x20(sp)
+0C03ABFA 0C0031C4 ; 800E8794: jal 0x800eafe8 -> jal map5_s01_romper_run_on_tick -- run
+AFB00018 AFB00018 ; sw s0,0x18(sp)
+00000000 FFFF
+
+; == MAP6_S00 (Romper) ==
+A40C9594 800EFD60
+; See MAP2_S02 (Romper).
+AA0E7D10 00000003
+00031C03 00031C03 ; sra v1,v1,0x10
+00431021 0C003024 ; 800E7D14: addu v0,v0,v1 -> jal add_v1_to_v0_on_tick -- walk
+AE420038 AE420038 ; sw v0,0x38(s2)
+AA0E7E30 00000003
+AFB20020 AFB20020 ; sw s2,0x20(sp)
+0C03A9A2 0C0031CE ; 800E7E34: jal 0x800ea688 -> jal map6_s00_romper_run_on_tick -- run
+AFB00018 AFB00018 ; sw s0,0x18(sp)
+00000000 FFFF
+
+; == MAP5_S00 (Hanged Scratcher) ==
+A40C9594 800DA5A4
+; The Hanged Scratcher decides when to act with random checks made once per
+; frame, so at 60 fps it decides twice as fast. To fix this, route the random
+; number calls (800120E4) through rng_on_tick, so they only run on 30 Hz ticks.
+AA0D060C 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D0610: jal 0x800120e4 -> jal rng_on_tick -- stopped: 1/65536 to run at Harry if within 20 m
+00000000 00000000 ; nop
+AA0D0C04 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D0C08: jal 0x800120e4 -> jal rng_on_tick -- running: 1/32 to stop if farther than 20 m
+00000000 00000000 ; nop
+AA0D0E54 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+0C004839 0C003032 ; 800D0E58: jal 0x800120e4 -> jal rng_on_tick -- after an attack: 1/16 to run if farther than 6 m
+00000000 00000000 ; nop
+AA0D0EB4 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D0EB8: jal 0x800120e4 -> jal rng_on_tick -- 3+ s after an attack: 1/8 to stop
+00000000 00000000 ; nop
+AA0D11C0 00000003
+2A226000 2A226000 ; slti v0,s1,24576
+0C004839 0C003032 ; 800D11C4: jal 0x800120e4 -> jal rng_on_tick -- idle: 1/128 to walk at Harry if within 12 m
+00000000 00000000 ; nop
+AA0D11DC 00000003
+3C02800D 3C02800D ; lui v0,0x800d
+0C004839 0C003032 ; 800D11E0: jal 0x800120e4 -> jal rng_on_tick -- idle: another 1/16 if within 6 m
+00000000 00000000 ; nop
+AA0D16AC 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D16B0: jal 0x800120e4 -> jal rng_on_tick -- walking: 1/8 to re-aim at Harry
+00000000 00000000 ; nop
+AA0D1BCC 00000003
+24020020 24020020 ; li v0,32
+0C004839 0C003032 ; 800D1BD0: jal 0x800120e4 -> jal rng_on_tick -- after a hit: 1/8 to run
+00000000 00000000 ; nop
+AA0D1CB0 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D1CB4: jal 0x800120e4 -> jal rng_on_tick -- stopped: 1/8 to walk
+00000000 00000000 ; nop
+AA0D2694 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D2698: jal 0x800120e4 -> jal rng_on_tick -- 0.8+ s after a close attack: 1/32 to walk
+00000000 00000000 ; nop
+AA0D33FC 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+0C004839 0C003032 ; 800D3400: jal 0x800120e4 -> jal rng_on_tick -- growl sound: 1/512 while lying in wait
+00000000 00000000 ; nop
+AA0D34C8 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+0C004839 0C003032 ; 800D34CC: jal 0x800120e4 -> jal rng_on_tick -- growl sound: 1/256 while active
+00000000 00000000 ; nop
+00000000 FFFF
+
+; == MAP6_S03 (Hanged Scratcher) ==
+A40C9594 800DBD1C
+; See MAP5_S00 (Hanged Scratcher).
+AA0D4C4C 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D4C50: jal 0x800120e4 -> jal rng_on_tick -- stopped: 1/65536 to run at Harry if within 20 m
+00000000 00000000 ; nop
+AA0D5244 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D5248: jal 0x800120e4 -> jal rng_on_tick -- running: 1/32 to stop if farther than 20 m
+00000000 00000000 ; nop
+AA0D5494 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+0C004839 0C003032 ; 800D5498: jal 0x800120e4 -> jal rng_on_tick -- after an attack: 1/16 to run if farther than 6 m
+00000000 00000000 ; nop
+AA0D54F4 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D54F8: jal 0x800120e4 -> jal rng_on_tick -- 3+ s after an attack: 1/8 to stop
+00000000 00000000 ; nop
+AA0D5800 00000003
+2A226000 2A226000 ; slti v0,s1,24576
+0C004839 0C003032 ; 800D5804: jal 0x800120e4 -> jal rng_on_tick -- idle: 1/128 to walk at Harry if within 12 m
+00000000 00000000 ; nop
+AA0D581C 00000003
+3C02800D 3C02800D ; lui v0,0x800d
+0C004839 0C003032 ; 800D5820: jal 0x800120e4 -> jal rng_on_tick -- idle: another 1/16 if within 6 m
+00000000 00000000 ; nop
+AA0D5CEC 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D5CF0: jal 0x800120e4 -> jal rng_on_tick -- walking: 1/8 to re-aim at Harry
+00000000 00000000 ; nop
+AA0D620C 00000003
+24020020 24020020 ; li v0,32
+0C004839 0C003032 ; 800D6210: jal 0x800120e4 -> jal rng_on_tick -- after a hit: 1/8 to run
+00000000 00000000 ; nop
+AA0D62F0 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D62F4: jal 0x800120e4 -> jal rng_on_tick -- stopped: 1/8 to walk
+00000000 00000000 ; nop
+AA0D6CD4 00000003
+00000000 00000000 ; nop
+0C004839 0C003032 ; 800D6CD8: jal 0x800120e4 -> jal rng_on_tick -- 0.8+ s after a close attack: 1/32 to walk
+00000000 00000000 ; nop
+AA0D7A94 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+0C004839 0C003032 ; 800D7A98: jal 0x800120e4 -> jal rng_on_tick -- growl sound: 1/512 while lying in wait
+00000000 00000000 ; nop
+AA0D7B60 00000003
+3C02800B 3C02800B ; lui v0,0x800b
+0C004839 0C003032 ; 800D7B64: jal 0x800120e4 -> jal rng_on_tick -- growl sound: 1/256 while active
+00000000 00000000 ; nop
+00000000 FFFF

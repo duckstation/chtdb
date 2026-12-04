@@ -3,7 +3,7 @@
 Type = Gameshark
 Activation = EndFrame
 Author = Stenzek
-Description = Runs battles at 60fps instead of 30fps.
+Description = Runs battles at 60 fps instead of 30 fps.
 OverrideCPUOverclock = 300
 # Battle main loop: VSync(2) -> VSync(0), wait for the next vblank instead of two.
 AA046964 00000002 ; battle overlay only
