@@ -8,3 +8,543 @@ DisableWidescreenRendering = True
 Description = Patches the game to use 16:9 widescreen rendering, instead of 4:3.
 A707AE6C 12000D80
 A70AED50 0E3812F5
+
+[60 FPS (Experimental)]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws an extra frame between game updates in field, battle and cutscenes, with interpolated camera and character poses.
+OverrideRAMSize = 8MB
+# Needs 8 MB RAM: transform history at 80700000-8071FFFF. Code at 8000C000-8000D9FF, variables at 8000DE80-8000DEC3.
+# Runs at the normal 30 fps interval only (the game's deliberate 15 fps moments stay as they are). Menus stay at 30 fps.
+# Overclock the CPU (200%) so the extra picture fits in each frame.
+A447629C 00000000 ; check 8047629C == 0: 8 MB RAM present (with 2 MB it mirrors the code word at 8007629C)
+# Code cave in free BIOS RAM (zero before install).
+AA00C000 000001BA
+# mid: field (mode 1) and cutscene (mode 3) entry. Replaces "jal 0x80069D78" at 0x8007A3E8
+# Runs after the tick's game logic (scripts 0x800BF850, world update 0x8006EBF8) and before the camera.
+# Only when the scene is drawn (0x800F190C) and the frame interval (0x8005E24C) is 2 (30 fps). Calls the shared
+# body, which draws and shows the in-between picture, then continues with the replaced call. The main loop then
+# draws the final picture as usual. RA1 keeps the hook's return address across the body call.
+00000000 3C08800F ; 8000C000: lui t0, 0x800f
+00000000 8D09196C ; 8000C004: lw t1, 0x196c(t0)
+00000000 240A0001 ; 8000C008: addiu t2, zero, 0x1
+00000000 112A0002 ; 8000C00C: beq t1, t2, 0x8000c018
+00000000 240A0003 ; 8000C010: addiu t2, zero, 0x3
+00000000 152A00FA ; 8000C014: bne t1, t2, 0x8000c400
+00000000 8D09190C ; 8000C018: lw t1, 0x190c(t0)
+00000000 00000000 ; 8000C01C: nop
+00000000 112000F7 ; 8000C020: beqz t1, 0x8000c400
+00000000 3C098006 ; 8000C024: lui t1, 0x8006
+00000000 8D29E24C ; 8000C028: lw t1, -0x1db4(t1)
+00000000 240A0002 ; 8000C02C: addiu t2, zero, 0x2
+00000000 152A00F3 ; 8000C030: bne t1, t2, 0x8000c400
+00000000 3C018001 ; 8000C034: lui at, 0x8001
+00000000 AC3FDEC0 ; 8000C038: sw ra, -0x2140(at)
+00000000 0C003030 ; 8000C03C: jal 0x8000c0c0
+00000000 00000000 ; 8000C040: nop
+00000000 3C018001 ; 8000C044: lui at, 0x8001
+00000000 8C3FDEC0 ; 8000C048: lw ra, -0x2140(at)
+00000000 08003100 ; 8000C04C: j 0x8000c400
+00000000 00000000 ; 8000C050: nop
+# mid2: battle (mode 2) entry. Replaces "lw v0,0x190C(s0); nop" at 0x8007A5E4
+# Battle runs more logic after 0x8007A3E8 (the menu/command jump table at 0x8007A4A0, which starts actions such as
+# turn tweens), so the in-between pass must come later: here, right before the scene draw. The targeting sphere
+# (0x800C0D78) was already drawn into this tick's ordering table, so it ended up in the in-between picture;
+# it is drawn again (it changes no game state) so the final picture has it too. Then the replaced instruction runs.
+00000000 3C08800F ; 8000C054: lui t0, 0x800f
+00000000 8D09196C ; 8000C058: lw t1, 0x196c(t0)
+00000000 240A0002 ; 8000C05C: addiu t2, zero, 0x2
+00000000 152A0013 ; 8000C060: bne t1, t2, 0x8000c0b0
+00000000 8D09190C ; 8000C064: lw t1, 0x190c(t0)
+00000000 00000000 ; 8000C068: nop
+00000000 11200010 ; 8000C06C: beqz t1, 0x8000c0b0
+00000000 3C098006 ; 8000C070: lui t1, 0x8006
+00000000 8D29E24C ; 8000C074: lw t1, -0x1db4(t1)
+00000000 240A0002 ; 8000C078: addiu t2, zero, 0x2
+00000000 152A000C ; 8000C07C: bne t1, t2, 0x8000c0b0
+00000000 00000000 ; 8000C080: nop
+00000000 0C003030 ; 8000C084: jal 0x8000c0c0
+00000000 00000000 ; 8000C088: nop
+00000000 3C08800F ; 8000C08C: lui t0, 0x800f
+00000000 8D0918F0 ; 8000C090: lw t1, 0x18f0(t0)
+00000000 00000000 ; 8000C094: nop
+00000000 2529FFFF ; 8000C098: addiu t1, t1, -0x1
+00000000 2D290003 ; 8000C09C: sltiu t1, t1, 0x3
+00000000 11200003 ; 8000C0A0: beqz t1, 0x8000c0b0
+00000000 00000000 ; 8000C0A4: nop
+00000000 0C03035E ; 8000C0A8: jal 0x800c0d78
+00000000 00000000 ; 8000C0AC: nop
+00000000 3C10800F ; 8000C0B0: lui s0, 0x800f
+00000000 8E02190C ; 8000C0B4: lw v0, 0x190c(s0)
+00000000 0801E97B ; 8000C0B8: j 0x8007a5ec
+00000000 00000000 ; 8000C0BC: nop
+# body: draws and shows the in-between picture. $20 = this tick's ordering table; on return $20 = the next
+# Mirrors the main loop's draw path (0x8007A5E4..0x8007A794) with interpolated transforms, then a reduced
+# buffer flip. Anything that only exists to count draws is saved first and restored afterwards, and the
+# actor update gate is armed so the final pass draws without advancing game state again.
+00000000 27BDFFE0 ; 8000C0C0: addiu sp, sp, -0x20
+00000000 AFBF0010 ; 8000C0C4: sw ra, 0x10(sp)
+00000000 AFB00014 ; 8000C0C8: sw s0, 0x14(sp)
+00000000 AFB10018 ; 8000C0CC: sw s1, 0x18(sp)
+# Save per-draw counters: values the draw code advances on every draw (HUD blink 0x800EBD64, room and
+# effect animation 0x800F1CDC/0x800F2278/0x800F1BA0, actor draw 0x800E9308, timing 0x800F4580). They are
+# restored after this pass so the final pass advances them exactly once per tick, as in the original.
+00000000 3C018001 ; 8000C0D0: lui at, 0x8001
+00000000 3C08800F ; 8000C0D4: lui t0, 0x800f
+00000000 8D09BD64 ; 8000C0D8: lw t1, -0x429c(t0)
+00000000 8D0A1CDC ; 8000C0DC: lw t2, 0x1cdc(t0)
+00000000 8D0B2278 ; 8000C0E0: lw t3, 0x2278(t0)
+00000000 8D0C4580 ; 8000C0E4: lw t4, 0x4580(t0)
+00000000 AC29DE84 ; 8000C0E8: sw t1, -0x217c(at)
+00000000 AC2ADE88 ; 8000C0EC: sw t2, -0x2178(at)
+00000000 AC2BDE8C ; 8000C0F0: sw t3, -0x2174(at)
+00000000 AC2CDE90 ; 8000C0F4: sw t4, -0x2170(at)
+00000000 8D099308 ; 8000C0F8: lw t1, -0x6cf8(t0)
+00000000 8D0A1BA0 ; 8000C0FC: lw t2, 0x1ba0(t0)
+00000000 AC29DE94 ; 8000C100: sw t1, -0x216c(at)
+00000000 AC2ADE98 ; 8000C104: sw t2, -0x2168(at)
+# Camera: run the game's camera update (0x80069D78, 0x8007ACB0) to get this tick's camera matrix in
+# scratchpad 0x1F800014. The counter restore above/below cancels its side effects for this pass.
+00000000 0C01A75E ; 8000C108: jal 0x80069d78
+00000000 00000000 ; 8000C10C: nop
+00000000 0C01EB2C ; 8000C110: jal 0x8007acb0
+00000000 00000000 ; 8000C114: nop
+# Camera blend: copy the current camera to CAM_CUR. If CAM_PREV was saved on the previous tick and the
+# camera did not cut (cutcheck), overwrite 0x1F800014 with the half-way matrix and set MID, which also
+# turns on bone blending in the bones wrapper.
+00000000 3C081F80 ; 8000C118: lui t0, 0x1f80
+00000000 3C098070 ; 8000C11C: lui t1, 0x8070
+00000000 240A0000 ; 8000C120: addiu t2, zero, 0x0
+00000000 010A5821 ; 8000C124: addu t3, t0, t2
+00000000 8D6C0014 ; 8000C128: lw t4, 0x14(t3)
+00000000 012A6821 ; 8000C12C: addu t5, t1, t2
+00000000 ADAC6020 ; 8000C130: sw t4, 0x6020(t5)
+00000000 254A0004 ; 8000C134: addiu t2, t2, 0x4
+00000000 29410020 ; 8000C138: slti at, t2, 0x20
+00000000 1420FFF9 ; 8000C13C: bnez at, 0x8000c124
+00000000 00000000 ; 8000C140: nop
+00000000 3C018001 ; 8000C144: lui at, 0x8001
+00000000 8C28DEA4 ; 8000C148: lw t0, -0x215c(at)
+00000000 8C29DEA0 ; 8000C14C: lw t1, -0x2160(at)
+00000000 00000000 ; 8000C150: nop
+00000000 2529FFFF ; 8000C154: addiu t1, t1, -0x1
+00000000 15090011 ; 8000C158: bne t0, t1, 0x8000c1a0
+00000000 AC20DE9C ; 8000C15C: sw zero, -0x2164(at)
+00000000 3C048070 ; 8000C160: lui a0, 0x8070
+00000000 34846000 ; 8000C164: ori a0, a0, 0x6000
+00000000 24850020 ; 8000C168: addiu a1, a0, 0x20
+00000000 0C003196 ; 8000C16C: jal 0x8000c658
+00000000 00000000 ; 8000C170: nop
+00000000 1440000A ; 8000C174: bnez v0, 0x8000c1a0
+00000000 3C048070 ; 8000C178: lui a0, 0x8070
+00000000 34846000 ; 8000C17C: ori a0, a0, 0x6000
+00000000 24850020 ; 8000C180: addiu a1, a0, 0x20
+00000000 3C061F80 ; 8000C184: lui a2, 0x1f80
+00000000 34C60014 ; 8000C188: ori a2, a2, 0x14
+00000000 0C003177 ; 8000C18C: jal 0x8000c5dc
+00000000 24070001 ; 8000C190: addiu a3, zero, 0x1
+00000000 24080001 ; 8000C194: addiu t0, zero, 0x1
+00000000 3C018001 ; 8000C198: lui at, 0x8001
+00000000 AC28DE9C ; 8000C19C: sw t0, -0x2164(at)
+00000000 3C041F80 ; 8000C1A0: lui a0, 0x1f80
+00000000 0C010566 ; 8000C1A4: jal 0x80041598
+00000000 34840014 ; 8000C1A8: ori a0, a0, 0x14
+00000000 3C041F80 ; 8000C1AC: lui a0, 0x1f80
+00000000 0C01055E ; 8000C1B0: jal 0x80041578
+00000000 34840014 ; 8000C1B4: ori a0, a0, 0x14
+# Scene: room (0x8008EC48, 0x8008AC78, 0x8008B28C), actors (0x800AEF94 with the unblended current camera,
+# because it composes per-actor matrices itself and the bones wrapper blends the results), effects
+# (0x8009967C, 0x800941FC), HUD (0x800CA2DC), speech bubbles (0x800CB83C), screen fades/overlays
+# (0x8006D0A4, 0x8007D734). Afterwards clear MID, save CAM_PREV and put the current camera back.
+00000000 0C023B12 ; 8000C1B8: jal 0x8008ec48
+00000000 00002025 ; 8000C1BC: move a0, zero
+00000000 0C022B1E ; 8000C1C0: jal 0x8008ac78
+00000000 00000000 ; 8000C1C4: nop
+00000000 0C022CA3 ; 8000C1C8: jal 0x8008b28c
+00000000 00000000 ; 8000C1CC: nop
+00000000 240400A0 ; 8000C1D0: addiu a0, zero, 0xa0
+00000000 0C010550 ; 8000C1D4: jal 0x80041540
+00000000 24050070 ; 8000C1D8: addiu a1, zero, 0x70
+00000000 3C048070 ; 8000C1DC: lui a0, 0x8070
+00000000 0C02BBE5 ; 8000C1E0: jal 0x800aef94
+00000000 34846020 ; 8000C1E4: ori a0, a0, 0x6020
+00000000 0C02659F ; 8000C1E8: jal 0x8009967c
+00000000 00000000 ; 8000C1EC: nop
+00000000 3C041F80 ; 8000C1F0: lui a0, 0x1f80
+00000000 0C010566 ; 8000C1F4: jal 0x80041598
+00000000 34840014 ; 8000C1F8: ori a0, a0, 0x14
+00000000 3C041F80 ; 8000C1FC: lui a0, 0x1f80
+00000000 0C01055E ; 8000C200: jal 0x80041578
+00000000 34840014 ; 8000C204: ori a0, a0, 0x14
+00000000 0C02507F ; 8000C208: jal 0x800941fc
+00000000 00000000 ; 8000C20C: nop
+00000000 3C018001 ; 8000C210: lui at, 0x8001
+00000000 AC20DE9C ; 8000C214: sw zero, -0x2164(at)
+00000000 8C29DEA0 ; 8000C218: lw t1, -0x2160(at)
+00000000 3C081F80 ; 8000C21C: lui t0, 0x1f80
+00000000 AC29DEA4 ; 8000C220: sw t1, -0x215c(at)
+00000000 3C098070 ; 8000C224: lui t1, 0x8070
+00000000 240A0000 ; 8000C228: addiu t2, zero, 0x0
+00000000 012A6821 ; 8000C22C: addu t5, t1, t2
+00000000 8DAC6020 ; 8000C230: lw t4, 0x6020(t5)
+00000000 010A5821 ; 8000C234: addu t3, t0, t2
+00000000 ADAC6000 ; 8000C238: sw t4, 0x6000(t5)
+00000000 AD6C0014 ; 8000C23C: sw t4, 0x14(t3)
+00000000 254A0004 ; 8000C240: addiu t2, t2, 0x4
+00000000 29410020 ; 8000C244: slti at, t2, 0x20
+00000000 1420FFF8 ; 8000C248: bnez at, 0x8000c22c
+00000000 00000000 ; 8000C24C: nop
+00000000 3C041F80 ; 8000C250: lui a0, 0x1f80
+00000000 0C010566 ; 8000C254: jal 0x80041598
+00000000 34840014 ; 8000C258: ori a0, a0, 0x14
+00000000 3C041F80 ; 8000C25C: lui a0, 0x1f80
+00000000 0C01055E ; 8000C260: jal 0x80041578
+00000000 34840014 ; 8000C264: ori a0, a0, 0x14
+00000000 0C0328B7 ; 8000C268: jal 0x800ca2dc
+00000000 00000000 ; 8000C26C: nop
+00000000 0C032E0F ; 8000C270: jal 0x800cb83c
+00000000 00000000 ; 8000C274: nop
+00000000 0C01B429 ; 8000C278: jal 0x8006d0a4
+00000000 02802025 ; 8000C27C: move a0, s4
+00000000 0C01F5CD ; 8000C280: jal 0x8007d734
+00000000 02802025 ; 8000C284: move a0, s4
+# Draw-mode packet, as at 0x8007A718: SetDrawMode(0x800F1988 + db*12, dither flag) and link it first.
+00000000 3C08800F ; 8000C288: lui t0, 0x800f
+00000000 8D091B98 ; 8000C28C: lw t1, 0x1b98(t0)
+00000000 3C0A8006 ; 8000C290: lui t2, 0x8006
+00000000 8D4AE210 ; 8000C294: lw t2, -0x1df0(t2)
+00000000 2529FFFF ; 8000C298: addiu t1, t1, -0x1
+00000000 2D250002 ; 8000C29C: sltiu a1, t1, 0x2
+00000000 000A5840 ; 8000C2A0: sll t3, t2, 0x1
+00000000 016A5821 ; 8000C2A4: addu t3, t3, t2
+00000000 000B5880 ; 8000C2A8: sll t3, t3, 0x2
+00000000 25101988 ; 8000C2AC: addiu s0, t0, 0x1988
+00000000 020B8021 ; 8000C2B0: addu s0, s0, t3
+00000000 0C00ADC5 ; 8000C2B4: jal 0x8002b714
+00000000 02002025 ; 8000C2B8: move a0, s0
+00000000 26842080 ; 8000C2BC: addiu a0, s4, 0x2080
+00000000 0C00AD35 ; 8000C2C0: jal 0x8002b4d4
+00000000 02002825 ; 8000C2C4: move a1, s0
+# Reduced flip, the display part of the swap at 0x8007629C: toggle db (0x8005E210), wait for the GPU and
+# the next vblank (VSync(0)), show the finished buffer (PutDispEnv/PutDrawEnv) and start DrawOTag on the
+# in-between ordering table. Skipped on purpose: pad reads, RNG, VRAM uploads and FntFlush.
+00000000 3C088006 ; 8000C2C8: lui t0, 0x8006
+00000000 8D11E210 ; 8000C2CC: lw s1, -0x1df0(t0)
+00000000 00000000 ; 8000C2D0: nop
+00000000 2E310001 ; 8000C2D4: sltiu s1, s1, 0x1
+00000000 AD11E210 ; 8000C2D8: sw s1, -0x1df0(t0)
+00000000 240400A0 ; 8000C2DC: addiu a0, zero, 0xa0
+00000000 0C010550 ; 8000C2E0: jal 0x80041540
+00000000 24050070 ; 8000C2E4: addiu a1, zero, 0x70
+00000000 0C00A194 ; 8000C2E8: jal 0x80028650
+00000000 00002025 ; 8000C2EC: move a0, zero
+00000000 0C007DB1 ; 8000C2F0: jal 0x8001f6c4
+00000000 00002025 ; 8000C2F4: move a0, zero
+00000000 00112080 ; 8000C2F8: sll a0, s1, 0x2
+00000000 00912021 ; 8000C2FC: addu a0, a0, s1
+00000000 00042080 ; 8000C300: sll a0, a0, 0x2
+00000000 3C088006 ; 8000C304: lui t0, 0x8006
+00000000 2508E188 ; 8000C308: addiu t0, t0, -0x1e78
+00000000 0C00A3A0 ; 8000C30C: jal 0x80028e80
+00000000 00882021 ; 8000C310: addu a0, a0, t0
+00000000 00112040 ; 8000C314: sll a0, s1, 0x1
+00000000 00912021 ; 8000C318: addu a0, a0, s1
+00000000 000420C0 ; 8000C31C: sll a0, a0, 0x3
+00000000 00912023 ; 8000C320: subu a0, a0, s1
+00000000 00042080 ; 8000C324: sll a0, a0, 0x2
+00000000 3C088006 ; 8000C328: lui t0, 0x8006
+00000000 2508E0D0 ; 8000C32C: addiu t0, t0, -0x1f30
+00000000 0C00A32D ; 8000C330: jal 0x80028cb4
+00000000 00882021 ; 8000C334: addu a0, a0, t0
+00000000 0C00A311 ; 8000C338: jal 0x80028c44
+00000000 26842084 ; 8000C33C: addiu a0, s4, 0x2084
+# Next buffer, as at 0x80079930: point $20, 0x800F1870 and the scratchpad packet pointers at the other
+# double buffer, clear its ordering table and link its draw-environment packet. The final pass draws here.
+00000000 00118080 ; 8000C340: sll s0, s1, 0x2
+00000000 3C088005 ; 8000C344: lui t0, 0x8005
+00000000 01104021 ; 8000C348: addu t0, t0, s0
+00000000 8D145C80 ; 8000C34C: lw s4, 0x5c80(t0)
+00000000 3C08800F ; 8000C350: lui t0, 0x800f
+00000000 AD141870 ; 8000C354: sw s4, 0x1870(t0)
+00000000 3C091F80 ; 8000C358: lui t1, 0x1f80
+00000000 268A0008 ; 8000C35C: addiu t2, s4, 0x8
+00000000 AD2A0008 ; 8000C360: sw t2, 0x8(t1)
+00000000 268A0048 ; 8000C364: addiu t2, s4, 0x48
+00000000 AD2A0004 ; 8000C368: sw t2, 0x4(t1)
+00000000 02802025 ; 8000C36C: move a0, s4
+00000000 0C00A2CF ; 8000C370: jal 0x80028b3c
+00000000 24050822 ; 8000C374: addiu a1, zero, 0x822
+00000000 3C088006 ; 8000C378: lui t0, 0x8006
+00000000 01104021 ; 8000C37C: addu t0, t0, s0
+00000000 8D09E0C0 ; 8000C380: lw t1, -0x1f40(t0)
+00000000 3C0A1F80 ; 8000C384: lui t2, 0x1f80
+00000000 AD490000 ; 8000C388: sw t1, 0x0(t2)
+00000000 00112840 ; 8000C38C: sll a1, s1, 0x1
+00000000 00B12821 ; 8000C390: addu a1, a1, s1
+00000000 00052880 ; 8000C394: sll a1, a1, 0x2
+00000000 3C08800F ; 8000C398: lui t0, 0x800f
+00000000 25081970 ; 8000C39C: addiu t0, t0, 0x1970
+00000000 00A82821 ; 8000C3A0: addu a1, a1, t0
+00000000 0C00AD35 ; 8000C3A4: jal 0x8002b4d4
+00000000 02802025 ; 8000C3A8: move a0, s4
+# Restore the per-draw counters and arm GATE: the final pass skips actor updates (gate1/gate2) and the
+# frame wait shows the final picture on the next vblank.
+00000000 3C018001 ; 8000C3AC: lui at, 0x8001
+00000000 8C29DE84 ; 8000C3B0: lw t1, -0x217c(at)
+00000000 8C2ADE88 ; 8000C3B4: lw t2, -0x2178(at)
+00000000 8C2BDE8C ; 8000C3B8: lw t3, -0x2174(at)
+00000000 8C2CDE90 ; 8000C3BC: lw t4, -0x2170(at)
+00000000 3C08800F ; 8000C3C0: lui t0, 0x800f
+00000000 AD09BD64 ; 8000C3C4: sw t1, -0x429c(t0)
+00000000 AD0A1CDC ; 8000C3C8: sw t2, 0x1cdc(t0)
+00000000 AD0B2278 ; 8000C3CC: sw t3, 0x2278(t0)
+00000000 AD0C4580 ; 8000C3D0: sw t4, 0x4580(t0)
+00000000 8C29DE94 ; 8000C3D4: lw t1, -0x216c(at)
+00000000 8C2ADE98 ; 8000C3D8: lw t2, -0x2168(at)
+00000000 AD099308 ; 8000C3DC: sw t1, -0x6cf8(t0)
+00000000 AD0A1BA0 ; 8000C3E0: sw t2, 0x1ba0(t0)
+00000000 24090001 ; 8000C3E4: addiu t1, zero, 0x1
+00000000 AC29DE80 ; 8000C3E8: sw t1, -0x2180(at)
+00000000 8FBF0010 ; 8000C3EC: lw ra, 0x10(sp)
+00000000 8FB00014 ; 8000C3F0: lw s0, 0x14(sp)
+00000000 8FB10018 ; 8000C3F4: lw s1, 0x18(sp)
+00000000 03E00008 ; 8000C3F8: jr ra
+00000000 27BD0020 ; 8000C3FC: addiu sp, sp, 0x20
+00000000 0801A75E ; 8000C400: j 0x80069d78
+00000000 00000000 ; 8000C404: nop
+# wait: the tick's frame wait. Replaces "lui v0,0x8006; lw a0,-0x1DB4(v0)" at 0x800762F4
+# Normally the swap waits VSync(interval). After an in-between picture the final one must appear one vblank later,
+# so wait VSync(0) instead and clear GATE. Also counts ticks (TICK), which the history stamps use.
+00000000 3C018001 ; 8000C408: lui at, 0x8001
+00000000 8C23DEA0 ; 8000C40C: lw v1, -0x2160(at)
+00000000 00000000 ; 8000C410: nop
+00000000 24630001 ; 8000C414: addiu v1, v1, 0x1
+00000000 AC23DEA0 ; 8000C418: sw v1, -0x2160(at)
+00000000 8C23DE80 ; 8000C41C: lw v1, -0x2180(at)
+00000000 3C028006 ; 8000C420: lui v0, 0x8006
+00000000 10600003 ; 8000C424: beqz v1, 0x8000c434
+00000000 8C44E24C ; 8000C428: lw a0, -0x1db4(v0)
+00000000 00002025 ; 8000C42C: move a0, zero
+00000000 AC20DE80 ; 8000C430: sw zero, -0x2180(at)
+00000000 0801D8BF ; 8000C434: j 0x800762fc
+00000000 00000000 ; 8000C438: nop
+# gate1/gate2: actor update gates inside the actor loop 0x800AEF94
+# 0x800AEF94 both updates actors (movement, animation, AI: 0x800AAE9C and the calls after it) and draws them.
+# The in-between pass runs it normally. In the final pass (GATE set) the update block is skipped, so each actor
+# advances once per tick. gate1 still rebuilds the drawable pose (0x800B002C with a1 = 0), because the game
+# keeps a render copy per buffer and the final pass draws from the other buffer's copy.
+00000000 3C018001 ; 8000C43C: lui at, 0x8001
+00000000 8C21DE80 ; 8000C440: lw at, -0x2180(at)
+00000000 00000000 ; 8000C444: nop
+00000000 14200003 ; 8000C448: bnez at, 0x8000c458
+00000000 3C1F800B ; 8000C44C: lui ra, 0x800b
+00000000 0802ABA7 ; 8000C450: j 0x800aae9c
+00000000 27FFF01C ; 8000C454: addiu ra, ra, -0xfe4
+# Final pass: rebuild the pose. 0x800B002C also steps a turn tween while actor+0x18 is non-zero; zero the
+# counter around the call so the tween the update already stepped is not stepped twice.
+00000000 3C018001 ; 8000C458: lui at, 0x8001
+00000000 94820018 ; 8000C45C: lhu v0, 0x18(a0)
+00000000 AC24DEB8 ; 8000C460: sw a0, -0x2148(at)
+00000000 AC22DEBC ; 8000C464: sw v0, -0x2144(at)
+00000000 A4800018 ; 8000C468: sh zero, 0x18(a0)
+00000000 0C02C00B ; 8000C46C: jal 0x800b002c
+00000000 00002825 ; 8000C470: move a1, zero
+00000000 3C018001 ; 8000C474: lui at, 0x8001
+00000000 8C24DEB8 ; 8000C478: lw a0, -0x2148(at)
+00000000 8C22DEBC ; 8000C47C: lw v0, -0x2144(at)
+00000000 00000000 ; 8000C480: nop
+00000000 0802BC79 ; 8000C484: j 0x800af1e4
+00000000 A4820018 ; 8000C488: sh v0, 0x18(a0)
+00000000 3C018001 ; 8000C48C: lui at, 0x8001
+00000000 8C21DE80 ; 8000C490: lw at, -0x2180(at)
+00000000 00000000 ; 8000C494: nop
+00000000 14200003 ; 8000C498: bnez at, 0x8000c4a8
+00000000 3C1F800B ; 8000C49C: lui ra, 0x800b
+00000000 0802ABA7 ; 8000C4A0: j 0x800aae9c
+00000000 27FFF268 ; 8000C4A4: addiu ra, ra, -0xd98
+00000000 0802BCED ; 8000C4A8: j 0x800af3b4
+00000000 00000000 ; 8000C4AC: nop
+# bones: wrapper for the skinned draw 0x800B3A68 (a1 = array of 32-byte camera*world*bone matrices)
+# Final pass: save the array in this array's history slot, stamped with TICK. In-between pass (MID set): if the
+# slot was saved on the previous tick, draw from a blended copy at 0x80705000 instead. History slots are keyed
+# by array address (16 slots, NMAT matrices each; the arrays are drawn once per picture).
+00000000 3C088070 ; 8000C4B0: lui t0, 0x8070
+00000000 00004825 ; 8000C4B4: move t1, zero
+00000000 240AFFFF ; 8000C4B8: addiu t2, zero, -0x1
+# Find the slot whose key is this array; remember the first free slot on the way.
+00000000 000958C0 ; 8000C4BC: sll t3, t1, 0x3
+00000000 01685821 ; 8000C4C0: addu t3, t3, t0
+00000000 8D6C0000 ; 8000C4C4: lw t4, 0x0(t3)
+00000000 00000000 ; 8000C4C8: nop
+00000000 11850019 ; 8000C4CC: beq t4, a1, 0x8000c534
+00000000 00000000 ; 8000C4D0: nop
+00000000 15800005 ; 8000C4D4: bnez t4, 0x8000c4ec
+00000000 00000000 ; 8000C4D8: nop
+00000000 05400003 ; 8000C4DC: bltz t2, 0x8000c4ec
+00000000 00000000 ; 8000C4E0: nop
+00000000 10000001 ; 8000C4E4: b 0x8000c4ec
+00000000 00000000 ; 8000C4E8: nop
+00000000 15800004 ; 8000C4EC: bnez t4, 0x8000c500
+00000000 00000000 ; 8000C4F0: nop
+00000000 05410002 ; 8000C4F4: bgez t2, 0x8000c500
+00000000 00000000 ; 8000C4F8: nop
+00000000 01205025 ; 8000C4FC: move t2, t1
+00000000 25290001 ; 8000C500: addiu t1, t1, 0x1
+00000000 29210010 ; 8000C504: slti at, t1, 0x10
+00000000 1420FFEC ; 8000C508: bnez at, 0x8000c4bc
+00000000 00000000 ; 8000C50C: nop
+00000000 05410003 ; 8000C510: bgez t2, 0x8000c520
+00000000 01404825 ; 8000C514: move t1, t2
+00000000 00054942 ; 8000C518: srl t1, a1, 0x5
+00000000 3129000F ; 8000C51C: andi t1, t1, 0xf
+00000000 000958C0 ; 8000C520: sll t3, t1, 0x3
+00000000 01685821 ; 8000C524: addu t3, t3, t0
+00000000 AD650000 ; 8000C528: sw a1, 0x0(t3)
+00000000 240CFFFF ; 8000C52C: addiu t4, zero, -0x1
+00000000 AD6C0004 ; 8000C530: sw t4, 0x4(t3)
+# Slot found or claimed: t1 = slot index, t3 = key/stamp entry, t5 = slot data.
+00000000 00096B00 ; 8000C534: sll t5, t1, 0xc
+00000000 01A86821 ; 8000C538: addu t5, t5, t0
+00000000 3C010001 ; 8000C53C: lui at, 0x1
+00000000 01A16821 ; 8000C540: addu t5, t5, at
+00000000 3C018001 ; 8000C544: lui at, 0x8001
+00000000 8C2CDE9C ; 8000C548: lw t4, -0x2164(at)
+00000000 8C2EDEA0 ; 8000C54C: lw t6, -0x2160(at)
+00000000 1580000C ; 8000C550: bnez t4, 0x8000c584
+00000000 00000000 ; 8000C554: nop
+# Final pass (or blending off): stamp the slot and copy the current array into it, then draw normally.
+00000000 AD6E0004 ; 8000C558: sw t6, 0x4(t3)
+00000000 00004825 ; 8000C55C: move t1, zero
+00000000 00A96021 ; 8000C560: addu t4, a1, t1
+00000000 8D980000 ; 8000C564: lw t8, 0x0(t4)
+00000000 01A96021 ; 8000C568: addu t4, t5, t1
+00000000 25290004 ; 8000C56C: addiu t1, t1, 0x4
+00000000 29211000 ; 8000C570: slti at, t1, 0x1000
+00000000 1420FFFA ; 8000C574: bnez at, 0x8000c560
+00000000 AD980000 ; 8000C578: sw t8, 0x0(t4)
+00000000 0802CE9A ; 8000C57C: j 0x800b3a68
+00000000 00000000 ; 8000C580: nop
+# In-between pass: blend history and current into 0x80705000 if the history is from the previous tick,
+# then call the draw with a1 pointing at the blend (other arguments preserved).
+00000000 8D6C0004 ; 8000C584: lw t4, 0x4(t3)
+00000000 25CEFFFF ; 8000C588: addiu t6, t6, -0x1
+00000000 158E0011 ; 8000C58C: bne t4, t6, 0x8000c5d4
+00000000 00000000 ; 8000C590: nop
+00000000 AC24DEA8 ; 8000C594: sw a0, -0x2158(at)
+00000000 AC26DEAC ; 8000C598: sw a2, -0x2154(at)
+00000000 AC27DEB0 ; 8000C59C: sw a3, -0x2150(at)
+00000000 AC3FDEB4 ; 8000C5A0: sw ra, -0x214c(at)
+00000000 01A02025 ; 8000C5A4: move a0, t5
+00000000 3C068070 ; 8000C5A8: lui a2, 0x8070
+00000000 34C65000 ; 8000C5AC: ori a2, a2, 0x5000
+00000000 0C003177 ; 8000C5B0: jal 0x8000c5dc
+00000000 24070080 ; 8000C5B4: addiu a3, zero, 0x80
+00000000 3C018001 ; 8000C5B8: lui at, 0x8001
+00000000 8C24DEA8 ; 8000C5BC: lw a0, -0x2158(at)
+00000000 8C26DEAC ; 8000C5C0: lw a2, -0x2154(at)
+00000000 8C27DEB0 ; 8000C5C4: lw a3, -0x2150(at)
+00000000 8C3FDEB4 ; 8000C5C8: lw ra, -0x214c(at)
+00000000 3C058070 ; 8000C5CC: lui a1, 0x8070
+00000000 34A55000 ; 8000C5D0: ori a1, a1, 0x5000
+00000000 0802CE9A ; 8000C5D4: j 0x800b3a68
+00000000 00000000 ; 8000C5D8: nop
+# blend(a0 prev, a1 cur, a2 dst, a3 count): 32-byte matrices, dst = (prev + cur) / 2. Uses t0-t3 only.
+00000000 00004025 ; 8000C5DC: move t0, zero
+00000000 00884821 ; 8000C5E0: addu t1, a0, t0
+00000000 852A0000 ; 8000C5E4: lh t2, 0x0(t1)
+00000000 00A84821 ; 8000C5E8: addu t1, a1, t0
+00000000 852B0000 ; 8000C5EC: lh t3, 0x0(t1)
+00000000 00C84821 ; 8000C5F0: addu t1, a2, t0
+00000000 014B5021 ; 8000C5F4: addu t2, t2, t3
+00000000 000A5043 ; 8000C5F8: sra t2, t2, 0x1
+00000000 25080002 ; 8000C5FC: addiu t0, t0, 0x2
+00000000 29010014 ; 8000C600: slti at, t0, 0x14
+00000000 1420FFF6 ; 8000C604: bnez at, 0x8000c5e0
+00000000 A52A0000 ; 8000C608: sh t2, 0x0(t1)
+00000000 00884821 ; 8000C60C: addu t1, a0, t0
+00000000 8D2A0000 ; 8000C610: lw t2, 0x0(t1)
+00000000 00A84821 ; 8000C614: addu t1, a1, t0
+00000000 8D2B0000 ; 8000C618: lw t3, 0x0(t1)
+00000000 00C84821 ; 8000C61C: addu t1, a2, t0
+00000000 014B5021 ; 8000C620: addu t2, t2, t3
+00000000 000A5043 ; 8000C624: sra t2, t2, 0x1
+00000000 25080004 ; 8000C628: addiu t0, t0, 0x4
+00000000 29010020 ; 8000C62C: slti at, t0, 0x20
+00000000 1420FFF6 ; 8000C630: bnez at, 0x8000c60c
+00000000 AD2A0000 ; 8000C634: sw t2, 0x0(t1)
+00000000 24840020 ; 8000C638: addiu a0, a0, 0x20
+00000000 24A50020 ; 8000C63C: addiu a1, a1, 0x20
+00000000 24C60020 ; 8000C640: addiu a2, a2, 0x20
+00000000 24E7FFFF ; 8000C644: addiu a3, a3, -0x1
+00000000 1CE0FFE4 ; 8000C648: bgtz a3, 0x8000c5dc
+00000000 00000000 ; 8000C64C: nop
+00000000 03E00008 ; 8000C650: jr ra
+00000000 00000000 ; 8000C654: nop
+# cutcheck(a0 prev, a1 cur): v0 = 1 if any rotation or translation term moved by more than 0x800.
+00000000 00004025 ; 8000C658: move t0, zero
+00000000 00884821 ; 8000C65C: addu t1, a0, t0
+00000000 852A0000 ; 8000C660: lh t2, 0x0(t1)
+00000000 00A84821 ; 8000C664: addu t1, a1, t0
+00000000 852B0000 ; 8000C668: lh t3, 0x0(t1)
+00000000 00000000 ; 8000C66C: nop
+00000000 014B5023 ; 8000C670: subu t2, t2, t3
+00000000 05410002 ; 8000C674: bgez t2, 0x8000c680
+00000000 00000000 ; 8000C678: nop
+00000000 000A5023 ; 8000C67C: negu t2, t2
+00000000 29410801 ; 8000C680: slti at, t2, 0x801
+00000000 10200016 ; 8000C684: beqz at, 0x8000c6e0
+00000000 25080002 ; 8000C688: addiu t0, t0, 0x2
+00000000 29010012 ; 8000C68C: slti at, t0, 0x12
+00000000 1420FFF2 ; 8000C690: bnez at, 0x8000c65c
+00000000 00000000 ; 8000C694: nop
+00000000 24080014 ; 8000C698: addiu t0, zero, 0x14
+00000000 00884821 ; 8000C69C: addu t1, a0, t0
+00000000 8D2A0000 ; 8000C6A0: lw t2, 0x0(t1)
+00000000 00A84821 ; 8000C6A4: addu t1, a1, t0
+00000000 8D2B0000 ; 8000C6A8: lw t3, 0x0(t1)
+00000000 00000000 ; 8000C6AC: nop
+00000000 014B5023 ; 8000C6B0: subu t2, t2, t3
+00000000 05410002 ; 8000C6B4: bgez t2, 0x8000c6c0
+00000000 00000000 ; 8000C6B8: nop
+00000000 000A5023 ; 8000C6BC: negu t2, t2
+00000000 29410801 ; 8000C6C0: slti at, t2, 0x801
+00000000 10200006 ; 8000C6C4: beqz at, 0x8000c6e0
+00000000 25080004 ; 8000C6C8: addiu t0, t0, 0x4
+00000000 29010020 ; 8000C6CC: slti at, t0, 0x20
+00000000 1420FFF2 ; 8000C6D0: bnez at, 0x8000c69c
+00000000 00000000 ; 8000C6D4: nop
+00000000 03E00008 ; 8000C6D8: jr ra
+00000000 00001025 ; 8000C6DC: move v0, zero
+00000000 03E00008 ; 8000C6E0: jr ra
+00000000 24020001 ; 8000C6E4: addiu v0, zero, 0x1
+# Hooks in the game executable. Each block installs only if the original instructions match.
+# Main loop, before the camera: field/cutscene in-between pass (mid), then the original 0x80069D78
+AA07A3E8 00000001
+0C01A75E 0C003000 ; 8007A3E8: jal 0x80069d78 -> jal 0x8000c000
+# Main loop, before the scene draw: battle in-between pass (mid2), after the battle logic and targeting sphere
+AA07A5E4 00000002
+8E02190C 08003015 ; 8007A5E4: lw v0, 0x190c(s0) -> j 0x8000c054
+00000000 00000000 ; 8007A5E8: nop -> nop
+# Skinned model draw: bone matrix history and blend (bones)
+AA0B2074 00000001
+0C02CE9A 0C00312C ; 800B2074: jal 0x800b3a68 -> jal 0x8000c4b0
+# Skinned model draw: bone matrix history and blend (bones)
+AA0B2580 00000001
+0C02CE9A 0C00312C ; 800B2580: jal 0x800b3a68 -> jal 0x8000c4b0
+# Skinned model draw: bone matrix history and blend (bones)
+AA0B362C 00000001
+0C02CE9A 0C00312C ; 800B362C: jal 0x800b3a68 -> jal 0x8000c4b0
+# Frame wait: VSync(0) after an in-between picture, else VSync(interval); counts ticks (wait)
+AA0762F4 00000002
+3C028006 08003102 ; 800762F4: lui v0, 0x8006 -> j 0x8000c408
+8C44E24C 00000000 ; 800762F8: lw a0, -0x1db4(v0) -> nop
+# Actor update in 0x800AEF94: run only on the in-between pass; final pass rebuilds the pose (gate1)
+AA0AF014 00000001
+0C02ABA7 0800310F ; 800AF014: jal 0x800aae9c -> j 0x8000c43c
+# Attached-actor update in 0x800AEF94: run only on the in-between pass (gate2)
+AA0AF260 00000001
+0C02ABA7 08003123 ; 800AF260: jal 0x800aae9c -> j 0x8000c48c
+# libetc v_wait timeout: n << 15 -> n << 20 polls, so overclocking does not cut vblank waits short (the unpatched game runs too fast above 100% otherwise)
+AA01F840 00000001
+00052BC0 00052D00 ; 8001F840: sll a1, a1, 0xf -> sll a1, a1, 0x14
