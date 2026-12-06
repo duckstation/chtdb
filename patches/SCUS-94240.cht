@@ -1907,3 +1907,90 @@ AA036850 00000002
 28420DDC 081E40C9
 00401821 00000000
 00000000 FFFF
+
+[Fix Sky Depth With PGXP Depth Buffer]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Pushes the sky dome behind the world so it no longer covers distant buildings with the PGXP depth buffer. The picture is otherwise unchanged.
+EnableWithPGXPDepth = true
+# Wait for the room renderer before installing into unused, zero-filled low RAM.
+A40D4244 AFA60060 ; check 800D4244: sw a2, 0x60(sp) (hook 1 delay slot)
+AA00BF00 00000041 ; compare and replace the whole routine, restore on disable
+00000000 3C0C1F80 ; 8000BF00: nop -> lui t4, 0x1f80
+00000000 818803F7 ; 8000BF04: nop -> lb t0, 0x3f7(t4)
+00000000 2409FFF0 ; 8000BF08: nop -> addiu t1, zero, -0x10
+00000000 15090029 ; 8000BF0C: nop -> bne t0, t1, 0x8000BFB4
+00000000 AFA4004C ; 8000BF10: nop -> sw a0, 0x4c(sp)
+00000000 3C0D8001 ; 8000BF14: nop -> lui t5, 0x8001
+00000000 4848D000 ; 8000BF18: nop -> cfc2 t0, c26
+00000000 48493800 ; 8000BF1C: nop -> cfc2 t1, c7
+00000000 ADA8C0F0 ; 8000BF20: nop -> sw t0, -0x3f10(t5)
+00000000 ADA9C0FC ; 8000BF24: nop -> sw t1, -0x3f04(t5)
+00000000 00084080 ; 8000BF28: nop -> sll t0, t0, 0x2
+00000000 48C8D000 ; 8000BF2C: nop -> ctc2 t0, c26
+00000000 00094880 ; 8000BF30: nop -> sll t1, t1, 0x2
+00000000 48C93800 ; 8000BF34: nop -> ctc2 t1, c7
+00000000 48481800 ; 8000BF38: nop -> cfc2 t0, c3
+00000000 48492000 ; 8000BF3C: nop -> cfc2 t1, c4
+00000000 ADA8C0F4 ; 8000BF40: nop -> sw t0, -0x3f0c(t5)
+00000000 ADA9C0F8 ; 8000BF44: nop -> sw t1, -0x3f08(t5)
+00000000 00087480 ; 8000BF48: nop -> sll t6, t0, 0x12
+00000000 000E7402 ; 8000BF4C: nop -> srl t6, t6, 0x10
+00000000 00084402 ; 8000BF50: nop -> srl t0, t0, 0x10
+00000000 00084480 ; 8000BF54: nop -> sll t0, t0, 0x12
+00000000 010E4025 ; 8000BF58: nop -> or t0, t0, t6
+00000000 48C81800 ; 8000BF5C: nop -> ctc2 t0, c3
+00000000 00094880 ; 8000BF60: nop -> sll t1, t1, 0x2
+00000000 48C92000 ; 8000BF64: nop -> ctc2 t1, c4
+00000000 8D8803A8 ; 8000BF68: nop -> lw t0, 0x3a8(t4)
+00000000 240907FF ; 8000BF6C: nop -> addiu t1, zero, 0x7ff
+00000000 11000008 ; 8000BF70: nop -> beqz t0, 0x8000BF94
+00000000 00007025 ; 8000BF74: nop -> move t6, zero
+00000000 3109FFFF ; 8000BF78: nop -> andi t1, t0, 0xffff
+00000000 00087402 ; 8000BF7C: nop -> srl t6, t0, 0x10
+00000000 25CEFFFE ; 8000BF80: nop -> addiu t6, t6, -0x2
+00000000 05C00003 ; 8000BF84: nop -> bltz t6, 0x8000BF94
+00000000 00000000 ; 8000BF88: nop -> nop
+00000000 10000002 ; 8000BF8C: nop -> b 0xc, 0x8000BF98
+00000000 00000000 ; 8000BF90: nop -> nop
+00000000 00007025 ; 8000BF94: nop -> move t6, zero
+00000000 00094880 ; 8000BF98: nop -> sll t1, t1, 0x2
+00000000 00094402 ; 8000BF9C: nop -> srl t0, t1, 0x10
+00000000 11000002 ; 8000BFA0: nop -> beqz t0, 0x8000BFAC
+00000000 000E7400 ; 8000BFA4: nop -> sll t6, t6, 0x10
+00000000 3409FFFF ; 8000BFA8: nop -> ori t1, zero, 0xffff
+00000000 012E4825 ; 8000BFAC: nop -> or t1, t1, t6
+00000000 AD8903A8 ; 8000BFB0: nop -> sw t1, 0x3a8(t4)
+00000000 08035092 ; 8000BFB4: nop -> j 0x800D4248
+00000000 00000000 ; 8000BFB8: nop -> nop
+00000000 3C018001 ; 8000BFBC: nop -> lui at, 0x8001
+00000000 8C28C0F0 ; 8000BFC0: nop -> lw t0, -0x3f10(at)
+00000000 00000000 ; 8000BFC4: nop -> nop
+00000000 1100000B ; 8000BFC8: nop -> beqz t0, 0x8000BFF8
+00000000 00000000 ; 8000BFCC: nop -> nop
+00000000 48C8D000 ; 8000BFD0: nop -> ctc2 t0, c26
+00000000 8C28C0F4 ; 8000BFD4: nop -> lw t0, -0x3f0c(at)
+00000000 AC20C0F0 ; 8000BFD8: nop -> sw zero, -0x3f10(at)
+00000000 48C81800 ; 8000BFDC: nop -> ctc2 t0, c3
+00000000 8C28C0F8 ; 8000BFE0: nop -> lw t0, -0x3f08(at)
+00000000 00000000 ; 8000BFE4: nop -> nop
+00000000 48C82000 ; 8000BFE8: nop -> ctc2 t0, c4
+00000000 8C28C0FC ; 8000BFEC: nop -> lw t0, -0x3f04(at)
+00000000 00000000 ; 8000BFF0: nop -> nop
+00000000 48C83800 ; 8000BFF4: nop -> ctc2 t0, c7
+00000000 8FA800A0 ; 8000BFF8: nop -> lw t0, 0xa0(sp)
+00000000 08034DB1 ; 8000BFFC: nop -> j 0x800D36C4
+00000000 3C018014 ; 8000C000: nop -> lui at, 0x8014
+00000000 FFFF
+# Enable only when the room renderer and the routine are present.
+A40D4244 AFA60060 ; check 800D4244: sw a2, 0x60(sp)
+A000BF00 3C0C1F80 ; check 8000BF00: lui t4, 0x1f80
+AA0D4240 00000002
+AFA4004C 08002FC0 ; 800D4240: sw a0, 0x4c(sp) -> j 0x8000BF00
+AFA60060 AFA60060 ; 800D4244: sw a2, 0x60(sp) (delay slot, check)
+A000BF00 3C0C1F80 ; check 8000BF00: lui t4, 0x1f80
+AA0D36BC 00000002
+8FA800A0 08002FEF ; 800D36BC: lw t0, 0xa0(sp) -> j 0x8000BFBC
+3C018014 3C018014 ; 800D36C0: lui at, 0x8014 (delay slot, check)
+00000000 FFFF
