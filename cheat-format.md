@@ -83,6 +83,7 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | `ForceFullRAMMapping` | Legacy key that applies the `Forced` variant to a preceding expanded RAM override. |
 | `DisallowForAchievements` | Prevents use in RetroAchievements hardcore mode. |
 | `EnableWithPGXP` | Enables the patch automatically whenever PGXP is enabled. |
+| `EnableWithPGXPDepth` | Enables the patch automatically whenever PGXP and the PGXP depth buffer are enabled. |
 
 ## Code Types
 
@@ -208,6 +209,7 @@ code body (e.g. `OverrideCPUOverclock = 200`).
 | `ForceFullRAMMapping` | `true`/`false` | When set to `true`, applies the `Forced` variant to the expanded RAM size already requested in this patch. Place it after the size setting when using the legacy syntax. |
 | `DisallowForAchievements` | `true`/`false` | Prevents the patch being used in [RetroAchievements](https://retroachievements.org/) hardcore mode. |
 | `EnableWithPGXP` | `true`/`false` | Enables the patch automatically whenever PGXP is enabled, without the user selecting it. For patches that fix or improve the game under PGXP; games that need CPU mode should still enable it through the GameDB. |
+| `EnableWithPGXPDepth` | `true`/`false` | Enables the patch automatically whenever PGXP and the PGXP depth buffer are enabled, without the user selecting it. For patches that only matter with the depth buffer, such as moving backgrounds that would otherwise cover nearer geometry. Like `EnableWithPGXP`, it is not applied when PGXP patches are disabled. |
 
 Memory size values are case-sensitive. Use `2MB` for standard RAM in place of the old `Default` value.
 With a retail BIOS, the RAM window is normally 8MB. Use `OverrideRAMSize = 16MBForced` for a patch that needs
