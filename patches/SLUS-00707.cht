@@ -2199,3 +2199,23 @@ AA0D7B60 00000003
 0C004839 0C003032 ; 800D7B64: jal 0x800120e4 -> jal rng_on_tick -- growl sound: 1/256 while active
 00000000 00000000 ; nop
 00000000 FFFF
+
+[Use Larger Geometry Buffers for PGXP]
+Type = Gameshark
+Activation = EndFrame
+Description = Fixes freezes and corrupted graphics with PGXP in busy scenes, such as the church cutscene, by moving the game's geometry buffers to expanded RAM.
+Author = Pesa
+OverrideRAMSize = 4MB
+EnableWithPGXP = true
+
+; PGXP's culling correction lets more polygons through, and in busy scenes the
+; game's geometry buffers (2 x 128 KiB at 801A2600) overflow, since the game
+; never checks whether a buffer is full. The overflow corrupts what the GPU is
+; drawing, and the game freezes or draws garbage. This patch expands the RAM
+; to 4 MB and moves the in-game buffers to 2 x 512 KiB at 80300000, in the
+; upper 2 MB.
+AA032FD0 00000004
+3C03801A 3C038030 ; lui v1,0x801a -> lui v1,0x8030 -- base address of the buffers
+34632600 00000000 ; ori v1,v1,0x2600 -> nop
+0800CC06 0800CC06 ; j 0x80033018 -- jump to code that selects the frame's buffer
+00041440 000414C0 ; sll v0,a0,0x11 -> sll v0,a0,0x13 -- buffer size: 128 KiB -> 512 KiB
