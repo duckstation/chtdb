@@ -1596,6 +1596,9 @@ AA0E84F4 00000002
 8E02001C 081C382F ; 800E84F4: lw v0, 0x1c(s0) -> j 0x8070E0BC
 34631000 00000000 ; 800E84F8: ori v1, v1, 0x1000 -> nop
 00000000 FFFF
+# FMV overlay: StGetNext poll loop (8013DC40) gives up after 300000 tries and restarts the stream; at 400% that is too short for the seek.
+A013DBFC 369493E0 ; ori s4, s4, 0x93e0
+A713DBE8 00040012 ; 8013DBE8: lui s4, 0x4 -> lui s4, 0x12
 
 [Widescreen 16:9]
 Type = Gameshark
