@@ -196,7 +196,7 @@ Activation = EndFrame
 Description = Force a higher level of detail for track chunks and Split-Screen mode, increase the LOD distance and the geometry buffer for cars, and limit the framerate in the menu during a 600% CPU overclock.
 Author = Hypercycle
 OverrideCPUOverclock = 600
-Enable8MBRAM = True
+OverrideRAMSize = 8MB
 # Use the additional RAM space for Platform memory
 300DCEB4 21
 300DCEBC 61
@@ -262,7 +262,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Scale all menus to the screen center for a 16:9 aspect ratio. Set the Crop feature to Overscan before enabling this patch.
 Author = Hypercycle
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 # 0x80052EF6 checks for FrontEnd overlay availability (gHelpShapes).
 # Adjust SetDefDispEnv: Display on W, and Screen on X and W.
 D1052EF6 00000000
@@ -294,7 +294,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Widescreen patch for in-game render (16:10). Flares, smoke, and sun effects are not scaled.
 Author = Hypercycle
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 OverrideAspectRatio = 16:10
 # X axis value, tweak it for custom aspect ratios.
 80085C80 0000EE00
@@ -324,7 +324,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Widescreen patch for in-game render (16:9). Flares, smoke, and sun effects are not scaled.
 Author = Hypercycle
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 OverrideAspectRatio = 16:9
 # X axis value, tweak it for custom aspect ratios.
 80085C80 0000D200
@@ -354,7 +354,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Widescreen patch for in-game render (19:9). Flares, smoke, and sun effects are not scaled.
 Author = Hypercycle
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 OverrideAspectRatio = 19:9
 # X axis value, tweak it for custom aspect ratios.
 80085C80 0000B200
@@ -384,7 +384,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Widescreen patch for in-game render (21:9). Flares, smoke, and sun effects are not scaled.
 Author = Hypercycle
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 OverrideAspectRatio = 21:9
 # X axis value, tweak it for custom aspect ratios.
 80085C80 0000A200
@@ -414,7 +414,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Widescreen patch for in-game render (32:9). Flares, smoke, and sun effects are not scaled.
 Author = Hypercycle
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 OverrideAspectRatio = 32:9
 # X axis value, tweak it for custom aspect ratios.
 80085C80 00006D00

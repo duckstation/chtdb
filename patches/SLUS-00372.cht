@@ -4,7 +4,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Unknown
 OverrideAspectRatio = 16:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 Description = Patches the game to use 16:9 widescreen rendering, instead of 4:3.
 A71D8628 10000C00
 
@@ -13,7 +13,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Unknown
 OverrideAspectRatio = 20:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 Description = Patches the game to use 20:9 widescreen rendering, instead of 4:3.
 A71D8628 10000900
 
@@ -21,5 +21,5 @@ A71D8628 10000900
 Type = Gameshark
 Activation = EndFrame
 Author = Unknown
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 A71D8628 10000400
