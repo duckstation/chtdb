@@ -6,57 +6,67 @@ Activation = EndFrame
 300BA0BD 0040
 800BA0BE 0006
 
-[Infinite Ammo All Weapons/No Reload]
+[Infinite Items]
+Type = Gameshark
+Activation = EndFrame
+50002804 0000
+300BCA35 00FF
+
+[Infinite Ammo (No Reload)]
 Type = Gameshark
 Activation = EndFrame
 800BA008 0001
 
-[Have Map]
+[All Weapons]
 Type = Gameshark
 Activation = EndFrame
-800BCB98 0002
+Description = Adds every weapon, including the special ones that are normally only available after clearing the game. They appear after the inventory is closed or an item is picked up.
+Author = Pesa
+C40BCAA0 00FE ; only while slot 27 is empty, so that the lines below don't overwrite real items
+300BCAA4 00A0 ; guns: the ID only, because their count holds the loaded rounds
+300BCAA8 00A2
+300BCAAC 00A1
+300BCAB0 00A3
+800BCAB4 0180 ; melee weapons: the ID and a count of 1, because the game deletes them at a count of 0
+800BCAB8 0181
+800BCABC 0184
+800BCAC0 0187
+800BCAC4 0185
+800BCAC8 0182
+800BCACC 0186
+00000000 FFFF
 
-[Have Max Slots]
+[Save Anywhere (Press R3)]
 Type = Gameshark
 Activation = EndFrame
-300BCADF 0028
-
-[Save Anywhere (Press L1+Circle)]
-Type = Gameshark
-Activation = EndFrame
-D00BC76C 2400
+Author = Pesa
+C00BCCBC 000B ; only in game (not on the loading screen)
+C00B9FC8 0000 ; and only during gameplay (not paused or in a cutscene)
+D00BC76C 0004
 800B9FC8 0009
+00000000 FFFF
 
 [Always First Save]
 Type = Gameshark
 Activation = EndFrame
 800BCADA 0000
 
-[Maxium Brightness In Options]
-Type = Gameshark
-Activation = EndFrame
-300BC74B 001F
-
 [Roller Skate Mode]
 Type = Gameshark
 Activation = EndFrame
 800BA132 3800
-
-[Infinite All Items 1]
-Type = Gameshark
-Activation = EndFrame
-50002804 0000
-300BCA35 00FF
 
 [Game Time 0.0.0]
 Type = Gameshark
 Activation = EndFrame
 900BCC84 00000000
 
-[Radio Always On]
+[Have All Maps]
 Type = Gameshark
 Activation = EndFrame
-800BCAE0 0001
+Author = Pesa
+; One bit per map, except bit 0, which stands for areas that have no map.
+910BCB98 00FFFFFE
 
 [Completed Map]
 Type = Gameshark
@@ -65,45 +75,41 @@ Activation = EndFrame
 900BCC0C FFFFFFFF
 800BCC10 FFFF
 
-[Flashlight Always On]
-Type = Gameshark
-Activation = EndFrame
-800BC35C 0100
-
-[All Weapons This will overwrite other items unless you start a new game!!]
-Type = Gameshark
-Activation = EndFrame
-50000404 0001
-300BCA34 00A0
-50000304 0001
-300BCA44 0080
-50000404 0001
-300BCA50 0084
-300BCA60 00E2
-
 [Have A Ten Star Ranking At End Of Game]
 Type = Gameshark
 Activation = EndFrame
 300C48B5 0064
 
-[How Many Games Cleared Max]
+[Maximum Games Cleared]
 Type = Gameshark
 Activation = EndFrame
-300BCC7E 00FF
+Author = Pesa
+; 99 (0x63) is the highest count the game allows.
+300BCC7E 0063
 
-[Kill Mostly All Enemies Near You (Press L3)]
+[Kill Most Enemies Near You (Press L3)]
 Type = Gameshark
 Activation = EndFrame
 D7010001 01000200
 53000006 01280000
 800BA222 00000FFF
 
-[Quick Turn (Down + Square)]
+[Flashlight Always On Everywhere]
 Type = Gameshark
 Activation = EndFrame
-E00BC76E 0004
-E00BC771 0080
-100BA032 03E8
+Description = Works even in areas where the game normally doesn't allow the flashlight.
+Author = Pesa
+300BC35D 0001
+E00BC402 0002
+300BC402 0000
+C30BC402 0001
+300BC35E 0000
+310BC400 0002
+300BC402 0001
+800BC404 14CC
+800BC42C 1000
+800BC494 1000
+00000000 FFFF
 
 [Solid Snow]
 Type = Gameshark
@@ -125,7 +131,7 @@ Type = Gameshark
 Activation = EndFrame
 A70CEDF2 10401000
 
-[Turbo fire "Hold R2+X"]
+[Turbo Fire (Hold R2 + X)]
 Type = Gameshark
 Activation = EndFrame
 A7044A92 10001040
@@ -151,14 +157,7 @@ Activation = EndFrame
 A70C6FE0 10000400
 A70C6FF0 10000400
 
-[60 FPS]
-Type = Gameshark
-Activation = EndFrame
-A70A8FF0 00020001
-A70AB38C 00020001
-
 [FPS Unlock]
 Type = Gameshark
 Activation = EndFrame
 A70132A2 10401000
-
