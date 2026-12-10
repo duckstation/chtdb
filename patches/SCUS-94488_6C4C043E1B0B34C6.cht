@@ -5,7 +5,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Silent
 OverrideAspectRatio = 16:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 # "Help" the game unload segments that normally are left unwritten to,
 # so further cheat detection is more reliable. This is safe as it overwrites dead code.
 A4052A64 801EF8EF # Reset the race overlay for Arcade
@@ -81,7 +81,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Silent
 OverrideAspectRatio = 21:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 # "Help" the game unload segments that normally are left unwritten to,
 # so further cheat detection is more reliable. This is safe as it overwrites dead code.
 A4052A64 801EF8EF # Reset the race overlay for Arcade
@@ -158,7 +158,7 @@ Activation = EndFrame
 Author = Silent, asasega
 Description = When this patch is in use, existing replays and AI ghost in Rally events will break. Consider switching back to 30 FPS for those events.
 OverrideCPUOverclock = 325
-DisallowForAchievements = True
+DisallowForAchievements = true
 E01D5634 0002
 301D5634 0001
 A401F888 AEB40008
@@ -463,7 +463,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Silent
 Description = A patch code moving the polygon buffers to the dev RAM area and doubling their size. Required by other patches that make the game render more geometry on screen at once.
-Enable8MBRAM = True
+OverrideRAMSize = 8MB
 A401F888 AEB40008
 # Codes will be skipped if RAM mirroring is in place (8MB mode disabled)
 D121F88A AEB4

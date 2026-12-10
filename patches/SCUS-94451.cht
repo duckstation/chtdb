@@ -1575,7 +1575,7 @@ Activation = EndFrame
 Author = Stenzek
 Description = Widens the horizontal field of view to 16:9 and keeps the auto-aim reticle on its target.
 OverrideAspectRatio = 16:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 # View scale matrices (diagonal 1.0, 0.833, 1.0): X 1.0 -> 0.75. Views at 80120900 + n*1E0, and 8011FB84.
 A7120968 10000C00
 A7120B48 10000C00

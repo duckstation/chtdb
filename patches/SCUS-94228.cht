@@ -22,14 +22,12 @@ A701F0F8 00020001
 Type = Gameshark
 Activation = EndFrame
 OverrideAspectRatio = 16:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 Description = Patches the game to use 16:9 widescreen rendering, instead of 4:3.
-
 A701EDDE 0000241B
 A701EDDC 00000C00
 A7033C92 A7B1A7BB
 A7033274 00010000
-
 
 [Fix PGXP Stretched Polygons]
 Description = Fixes stretched polygons close to the camera.
@@ -74,13 +72,11 @@ A7028CA2 00020000
 A7028CD4 21020000
 A7028CD6 00040000
 
-
 [Disable Distance-Based Terrain Subdivision]
 Description = Disables distance-based world subdivision while retaining the very-near-camera path.
 Author = Stenzek
 Type = Gameshark
 Activation = EndFrame
-
 # Keep the existing tests for a vertex depth below 320, then select the unsplit path.
 # 80026D34: bgtz t3, 80026DB8 -> beq zero, zero, 80026DB8 (quads).
 # 80027284: bgtz t3, 80027310 -> beq zero, zero, 80027310 (triangles).
