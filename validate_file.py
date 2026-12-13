@@ -27,7 +27,7 @@ VALID_ACTIVATIONS = frozenset({"Manual", "EndFrame", "StartFrame"})
 VALID_METADATA_KEYS = frozenset({
     "Author", "Description", "Type", "Activation",
     "Option", "OptionRange",
-    "OverrideAspectRatio", "OverrideCPUOverclock",
+    "OverrideAspectRatio", "OverrideCPUOverclock", "OverrideVideoTiming",
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
     "ForceVSyncTimeoutScaling",
     "OverrideRAMSize", "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
