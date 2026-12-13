@@ -1,0 +1,2637 @@
+# Crash Bandicoot 2 - Cortex Strikes Back (USA) [SCUS-94154]
+[120 FPS]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Runs the game at 120 FPS with normal game speed and music. Do not enable together with 60 FPS.
+OverrideVideoTiming = NTSC120
+OverrideCPUOverclock = 400
+; AA blocks only write when the original instructions are present, and restore them when disabled.
+; this is the VSync JAL when a frame took less than 25ms to do
+AA016868 00000001
+0C012921 00000000 ; 80016868: jal 0x8004A484 -> nop
+; some camera modes follow Crash by moving a distance along the camera path (a1) every frame. There are 4x as many frames,
+; so divide that distance by 4 in each of the three modes.
+; 80022918: the distance was passed on unscaled (move a1, v0), shift it right by 2 as it is copied
+AA022918 00000001
+00402821 00022883 ; 80022918: move $a1, $v0 -> sra $a1, $v0, 0x2
+; 80021D24/80022110: the distance is already scaled down by a right shift, shift by 2 more (8 -> 10, 4 -> 6)
+AA021D24 00000001
+00022A03 00022A83 ; 80021D24: sra $a1, $v0, 0x8 -> sra $a1, $v0, 0xa
+AA022110 00000001
+00052903 00052983 ; 80022110: sra $a1, $a1, 0x4 -> sra $a1, $a1, 0x6
+; frame step quantizer (80016F04) rounds frame times under 19 ticks up to 17 (1/60s), doubling movement at 120fps
+; nop the "ori a0, zero, 0x11" so those are used as-is
+AA016F18 00000001
+34040011 00000000 ; 80016F18: ori $a0, $zero, 0x11 -> nop
+; the per-frame counter at 80060944 drives cyclic object timers (pistons, fan, orbiting enemies; via GOOL's copy at
+; 1F800050) and animated textures. Cave at 8000D120 increments it only when the 30fps-unit time counter (8006CB64) changes
+AA00D120 0000000A
+00000000 3C188007 ; 8000D120: lui $t8, 0x8007
+00000000 8F18CB64 ; 8000D124: lw $t8, -0x349c($t8) [8006CB64]
+00000000 3C198001 ; 8000D128: lui $t9, 0x8001
+00000000 8F24D04C ; 8000D12C: lw $a0, -0x2fb4($t9) [8000D04C]
+00000000 AF38D04C ; 8000D130: sw $t8, -0x2fb4($t9) [8000D04C]
+00000000 10980002 ; 8000D134: beq $a0, $t8, 0x8000D140
+00000000 00000000 ; 8000D138: nop
+00000000 AC620000 ; 8000D13C: sw $v0, 0x0($v1)
+00000000 08005931 ; 8000D140: j 0x800164C4
+00000000 00000000 ; 8000D144: nop
+AA0164B8 00000001
+00000000 08003448 ; 800164B8: nop -> j 0x8000D120
+; terrain collision (8002C0F0) truncates Crash's x/z move to whole 2048-unit cells every frame, losing a third of it at
+; 120fps and dropping small sideways moves entirely (wedged on angled walls). Cave at 8000D080 carries the remainder
+; over, resetting it when the 30fps-unit time counter (8006CB64) changes to match the original 30fps losses
+AA00D080 00000025
+00000000 3C088001 ; 8000D080: lui $t0, 0x8001
+00000000 3C038007 ; 8000D084: lui $v1, 0x8007
+00000000 8C63CB64 ; 8000D088: lw $v1, -0x349c($v1) [8006CB64]
+00000000 8D04D048 ; 8000D08C: lw $a0, -0x2fb8($t0) [8000D048]
+00000000 00000000 ; 8000D090: nop
+00000000 10640003 ; 8000D094: beq $v1, $a0, 0x8000D0A4
+00000000 AD03D048 ; 8000D098: sw $v1, -0x2fb8($t0) [8000D048]
+00000000 AD00D040 ; 8000D09C: sw $zero, -0x2fc0($t0) [8000D040]
+00000000 AD00D044 ; 8000D0A0: sw $zero, -0x2fbc($t0) [8000D044]
+00000000 8E030000 ; 8000D0A4: lw $v1, 0x0($s0)
+00000000 8D05D040 ; 8000D0A8: lw $a1, -0x2fc0($t0) [8000D040]
+00000000 00431023 ; 8000D0AC: subu $v0, $v0, $v1
+00000000 00451021 ; 8000D0B0: addu $v0, $v0, $a1
+00000000 04410002 ; 8000D0B4: bgez $v0, 0x8000D0C0
+00000000 00402025 ; 8000D0B8: move $a0, $v0
+00000000 244407FF ; 8000D0BC: addiu $a0, $v0, 0x7ff
+00000000 000422C3 ; 8000D0C0: sra $a0, $a0, 0xb
+00000000 00042AC0 ; 8000D0C4: sll $a1, $a0, 0xb
+00000000 00452823 ; 8000D0C8: subu $a1, $v0, $a1
+00000000 AD05D040 ; 8000D0CC: sw $a1, -0x2fc0($t0) [8000D040]
+00000000 8FA20028 ; 8000D0D0: lw $v0, 0x28($sp)
+00000000 8E030008 ; 8000D0D4: lw $v1, 0x8($s0)
+00000000 8D05D044 ; 8000D0D8: lw $a1, -0x2fbc($t0) [8000D044]
+00000000 00431023 ; 8000D0DC: subu $v0, $v0, $v1
+00000000 00451021 ; 8000D0E0: addu $v0, $v0, $a1
+00000000 04410002 ; 8000D0E4: bgez $v0, 0x8000D0F0
+00000000 00401825 ; 8000D0E8: move $v1, $v0
+00000000 244307FF ; 8000D0EC: addiu $v1, $v0, 0x7ff
+00000000 00031AC3 ; 8000D0F0: sra $v1, $v1, 0xb
+00000000 00032AC0 ; 8000D0F4: sll $a1, $v1, 0xb
+00000000 00452823 ; 8000D0F8: subu $a1, $v0, $a1
+00000000 AD05D044 ; 8000D0FC: sw $a1, -0x2fbc($t0) [8000D044]
+00000000 24920010 ; 8000D100: addiu $s2, $a0, 0x10
+00000000 24730010 ; 8000D104: addiu $s3, $v1, 0x10
+00000000 02002025 ; 8000D108: move $a0, $s0
+00000000 0800B07C ; 8000D10C: j 0x8002C1F0
+00000000 02402825 ; 8000D110: move $a1, $s2
+AA02C19C 00000002
+8FA20020 08003420 ; 8002C19C: lw $v0, 0x20($sp) -> j 0x8000D080
+8E030000 8FA20020 ; 8002C1A0: lw $v1, 0x0($s0) -> lw $v0, 0x20($sp)
+; position is integrated with the velocity from before gravity is applied, so jumps were ~9% lower with 120fps-sized steps
+; Cave at 8000D150 adds (34 - step) * 2000 to Crash's Y velocity once on takeoff/bounce, giving the 30fps jump height
+AA00D150 00000016
+00000000 3C188006 ; 8000D150: lui $t8, 0x8006
+00000000 8F18F38C ; 8000D154: lw $t8, -0xc74($t8) [8005F38C]
+00000000 3C198001 ; 8000D158: lui $t9, 0x8001
+00000000 17110010 ; 8000D15C: bne $t8, $s1, 0x8000D1A0
+00000000 00000000 ; 8000D160: nop
+00000000 8F38D050 ; 8000D164: lw $t8, -0x2fb0($t9) [8000D050]
+00000000 AF22D050 ; 8000D168: sw $v0, -0x2fb0($t9) [8000D050]
+00000000 1840000C ; 8000D16C: blez $v0, 0x8000D1A0
+00000000 0058C023 ; 8000D170: subu $t8, $v0, $t8
+00000000 3C190004 ; 8000D174: lui $t9, 0x4
+00000000 0319C02A ; 8000D178: slt $t8, $t8, $t9
+00000000 17000008 ; 8000D17C: bnez $t8, 0x8000D1A0
+00000000 34180022 ; 8000D180: ori $t8, $zero, 0x22
+00000000 0303C023 ; 8000D184: subu $t8, $t8, $v1
+00000000 1B000005 ; 8000D188: blez $t8, 0x8000D1A0
+00000000 341907D0 ; 8000D18C: ori $t9, $zero, 0x7d0
+00000000 03190018 ; 8000D190: mult $t8, $t9
+00000000 0000C012 ; 8000D194: mflo $t8
+00000000 00581021 ; 8000D198: addu $v0, $v0, $t8
+00000000 AE220088 ; 8000D19C: sw $v0, 0x88($s1)
+00000000 080077A0 ; 8000D1A0: j 0x8001DE80
+00000000 00000000 ; 8000D1A4: nop
+AA01DE78 00000002
+8E220088 08003454 ; 8001DE78: lw $v0, 0x88($s1) -> j 0x8000D150
+00000000 8E220088 ; 8001DE7C: nop -> lw $v0, 0x88($s1)
+; camera easing moves by a fixed amount per frame: quarter the path step, angle/yaw ratios and caps, side offset
+; speed/acceleration tables (8005BB0C..), and make the direction change delay 64 frames instead of 16
+AA024058 00000001
+00000000 00108083 ; 80024058: nop -> sra $s0, $s0, 0x2
+AA0234D4 00000001
+34060080 34060029 ; 800234D4: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x29
+AA0234DC 00000001
+3407002D 34070025 ; 800234DC: ori $a3, $zero, 0x2d -> ori $a3, $zero, 0x25
+AA0234F0 00000001
+34060080 34060029 ; 800234F0: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x29
+AA0234F8 00000001
+3407002D 34070025 ; 800234F8: ori $a3, $zero, 0x2d -> ori $a3, $zero, 0x25
+AA02350C 00000001
+34060080 34060029 ; 8002350C: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x29
+AA023514 00000001
+3407002D 34070025 ; 80023514: ori $a3, $zero, 0x2d -> ori $a3, $zero, 0x25
+AA021C40 00000001
+34060080 34060029 ; 80021C40: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x29
+AA022008 00000001
+34060080 34060029 ; 80022008: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x29
+AA0238F0 00000001
+28420010 28420040 ; 800238F0: slti $v0, $v0, 0x10 -> slti $v0, $v0, 0x40
+AA0238F8 00000001
+3402000F 3402003F ; 800238F8: ori $v0, $zero, 0xf -> ori $v0, $zero, 0x3f
+AA05BB10 00000003
+00000040 00000010 ; 8005BB10: max speed 64 -> 16
+00000020 00000002 ; 8005BB14: acceleration 32 -> 2
+00000003 00000005 ; 8005BB18: slowdown shift 3 -> 5
+AA05BB20 00000003
+00000018 00000006 ; 8005BB20: max speed 24 -> 6
+00000008 00000001 ; 8005BB24: acceleration 8 -> 1
+00000001 00000003 ; 8005BB28: slowdown shift 1 -> 3
+AA05BB30 00000003
+00000018 00000006 ; 8005BB30: max speed 24 -> 6
+00000008 00000001 ; 8005BB34: acceleration 8 -> 1
+00000001 00000003 ; 8005BB38: slowdown shift 1 -> 3
+AA05BB4C 00000003
+0000000C 00000003 ; 8005BB4C: max speed 12 -> 3
+00000003 00000001 ; 8005BB50: acceleration 3 -> 1
+00000003 00000005 ; 8005BB54: slowdown shift 3 -> 5
+AA05BB5C 00000003
+0000003C 0000000F ; 8005BB5C: max speed 60 -> 15
+0000000D 00000001 ; 8005BB60: acceleration 13 -> 1
+00000003 00000005 ; 8005BB64: slowdown shift 3 -> 5
+; object scripts run a block every frame, so effects emitted 4x the particles (overflowing the packet buffer and hanging
+; when entering a stage) and per-frame animation ran 4x. Cave at 8000D1B0 runs it only when the 30fps-unit time counter
+; (8006CB64) changes, or on the first frame of a state, with the time step accumulated since. Crash stays per frame while
+; the player controls him. The hit freeze countdown and background scroll (menu stars) are limited the same way
+AA00D1B0 00000042
+00000000 3C181F80 ; 8000D1B0: lui $t8, 0x1f80
+00000000 8F030054 ; 8000D1B4: lw $v1, 0x54($t8) [1F800054]
+00000000 3C188001 ; 8000D1B8: lui $t8, 0x8001
+00000000 3C198007 ; 8000D1BC: lui $t9, 0x8007
+00000000 8F39CB64 ; 8000D1C0: lw $t9, -0x349c($t9) [8006CB64]
+00000000 8F01D054 ; 8000D1C4: lw $at, -0x2fac($t8) [8000D054]
+00000000 AF03D064 ; 8000D1C8: sw $v1, -0x2f9c($t8) [8000D064]
+00000000 00611821 ; 8000D1CC: addu $v1, $v1, $at
+00000000 8F01D060 ; 8000D1D0: lw $at, -0x2fa0($t8) [8000D060]
+00000000 00000000 ; 8000D1D4: nop
+00000000 1039000B ; 8000D1D8: beq $at, $t9, 0x8000D208
+00000000 AF03D054 ; 8000D1DC: sw $v1, -0x2fac($t8) [8000D054]
+00000000 2C610067 ; 8000D1E0: sltiu $at, $v1, 0x67
+00000000 14200002 ; 8000D1E4: bnez $at, 0x8000D1F0
+00000000 AF00D054 ; 8000D1E8: sw $zero, -0x2fac($t8) [8000D054]
+00000000 34030066 ; 8000D1EC: ori $v1, $zero, 0x66
+00000000 AF03D058 ; 8000D1F0: sw $v1, -0x2fa8($t8) [8000D058]
+00000000 AF19D060 ; 8000D1F4: sw $t9, -0x2fa0($t8) [8000D060]
+00000000 34030001 ; 8000D1F8: ori $v1, $zero, 0x1
+00000000 AF03D05C ; 8000D1FC: sw $v1, -0x2fa4($t8) [8000D05C]
+00000000 080070BE ; 8000D200: j 0x8001C2F8
+00000000 8C42F38C ; 8000D204: lw $v0, -0xc74($v0)
+00000000 AF00D05C ; 8000D208: sw $zero, -0x2fa4($t8) [8000D05C]
+00000000 080070BE ; 8000D20C: j 0x8001C2F8
+00000000 8C42F38C ; 8000D210: lw $v0, -0xc74($v0)
+00000000 3C188006 ; 8000D214: lui $t8, 0x8006
+00000000 8F18F38C ; 8000D218: lw $t8, -0xc74($t8) [8005F38C]
+00000000 3C198001 ; 8000D21C: lui $t9, 0x8001
+00000000 17100009 ; 8000D220: bne $t8, $s0, 0x8000D248
+00000000 3C011F80 ; 8000D224: lui $at, 0x1f80
+00000000 8E180100 ; 8000D228: lw $t8, 0x100($s0)
+00000000 00000000 ; 8000D22C: nop
+00000000 3318000C ; 8000D230: andi $t8, $t8, 0xc
+00000000 13000004 ; 8000D234: beqz $t8, 0x8000D248
+00000000 8F38D064 ; 8000D238: lw $t8, -0x2f9c($t9) [8000D064]
+00000000 00000000 ; 8000D23C: nop
+00000000 0800724E ; 8000D240: j 0x8001C938
+00000000 AC380054 ; 8000D244: sw $t8, 0x54($at) [1F800054]
+00000000 8F38D058 ; 8000D248: lw $t8, -0x2fa8($t9) [8000D058]
+00000000 8F39D05C ; 8000D24C: lw $t9, -0x2fa4($t9) [8000D05C]
+00000000 AC380054 ; 8000D250: sw $t8, 0x54($at) [1F800054]
+00000000 8E0100A8 ; 8000D254: lw $at, 0xa8($s0)
+00000000 00000000 ; 8000D258: nop
+00000000 30210020 ; 8000D25C: andi $at, $at, 0x20
+00000000 0321C825 ; 8000D260: or $t9, $t9, $at
+00000000 13200003 ; 8000D264: beqz $t9, 0x8000D274
+00000000 00000000 ; 8000D268: nop
+00000000 08003508 ; 8000D26C: j 0x8000D420
+00000000 00000000 ; 8000D270: nop
+00000000 0800725D ; 8000D274: j 0x8001C974
+00000000 02002025 ; 8000D278: move $a0, $s0
+00000000 3C188001 ; 8000D27C: lui $t8, 0x8001
+00000000 8F18D05C ; 8000D280: lw $t8, -0x2fa4($t8) [8000D05C]
+00000000 10400003 ; 8000D284: beqz $v0, 0x8000D294
+00000000 00000000 ; 8000D288: nop
+00000000 08007232 ; 8000D28C: j 0x8001C8C8
+00000000 00581023 ; 8000D290: subu $v0, $v0, $t8
+00000000 0800723A ; 8000D294: j 0x8001C8E8
+00000000 00000000 ; 8000D298: nop
+00000000 8C42F180 ; 8000D29C: lw $v0, -0xe80($v0)
+00000000 3C188001 ; 8000D2A0: lui $t8, 0x8001
+00000000 8F18D05C ; 8000D2A4: lw $t8, -0x2fa4($t8) [8000D05C]
+00000000 00000000 ; 8000D2A8: nop
+00000000 3B180001 ; 8000D2AC: xori $t8, $t8, 0x1
+00000000 08008364 ; 8000D2B0: j 0x80020D90
+00000000 00581025 ; 8000D2B4: or $v0, $v0, $t8
+AA01C2F0 00000002
+3C028006 0800346C ; 8001C2F0: lui $v0, 0x8006 -> j 0x8000D1B0
+8C42F38C 3C028006 ; 8001C2F4: lw $v0, -0xc74($v0) -> lui $v0, 0x8006
+AA01C930 00000002
+8E0200C8 08003485 ; 8001C930: lw $v0, 0xc8($s0) -> j 0x8000D214
+00000000 8E0200C8 ; 8001C934: nop -> lw $v0, 0xc8($s0)
+AA01C8B8 00000002
+8E0200E4 0800349F ; 8001C8B8: lw $v0, 0xe4($s0) -> j 0x8000D27C
+00000000 8E0200E4 ; 8001C8BC: nop -> lw $v0, 0xe4($s0)
+AA020D84 00000002
+3C028006 080034A7 ; 80020D84: lui $v0, 0x8006 -> j 0x8000D29C
+8C42F180 3C028006 ; 80020D88: lw $v0, -0xe80($v0) -> lui $v0, 0x8006
+; scripts run on every 4th frame, but a button press is only reported for one frame, so menus missed most short presses. Give
+; scripts their own copy of the pad state (8000D3E0), updated when they run. Crash's per-frame blocks still use the real one.
+; Cave at 8000D2C0 also has the code for the next two fixes
+AA00D2C0 0000003A
+00000000 24848CAC ; 8000D2C0: addiu $a0, $a0, -0x7354
+00000000 3C188001 ; 8000D2C4: lui $t8, 0x8001
+00000000 8F03D05C ; 8000D2C8: lw $v1, -0x2fa4($t8) [8000D05C]
+00000000 8F01D408 ; 8000D2CC: lw $at, -0x2bf8($t8) [8000D408]
+00000000 8F19D414 ; 8000D2D0: lw $t9, -0x2bec($t8) [8000D414]
+00000000 AF01D40C ; 8000D2D4: sw $at, -0x2bf4($t8) [8000D40C]
+00000000 1060000A ; 8000D2D8: beqz $v1, 0x8000D304
+00000000 AF19D410 ; 8000D2DC: sw $t9, -0x2bf0($t8) [8000D410]
+00000000 3C198007 ; 8000D2E0: lui $t9, 0x8007
+00000000 8F399948 ; 8000D2E4: lw $t9, -0x66b8($t9) [80069948]
+00000000 00200827 ; 8000D2E8: not $at, $at
+00000000 03210824 ; 8000D2EC: and $at, $t9, $at
+00000000 3021FFFF ; 8000D2F0: andi $at, $at, 0xffff
+00000000 AF19D408 ; 8000D2F4: sw $t9, -0x2bf8($t8) [8000D408]
+00000000 AF01D414 ; 8000D2F8: sw $at, -0x2bec($t8) [8000D414]
+00000000 080070C3 ; 8000D2FC: j 0x8001C30C
+00000000 AF01D404 ; 8000D300: sw $at, -0x2bfc($t8) [8000D404]
+00000000 080070C3 ; 8000D304: j 0x8001C30C
+00000000 AF00D404 ; 8000D308: sw $zero, -0x2bfc($t8) [8000D404]
+00000000 3C018006 ; 8000D30C: lui $at, 0x8006
+00000000 8C21F38C ; 8000D310: lw $at, -0xc74($at) [8005F38C]
+00000000 24180004 ; 8000D314: addiu $t8, $zero, 0x4
+00000000 14300008 ; 8000D318: bne $at, $s0, 0x8000D33C
+00000000 2405EC90 ; 8000D31C: addiu $a1, $zero, -0x1370
+00000000 12380006 ; 8000D320: beq $s1, $t8, 0x8000D33C
+00000000 8E010100 ; 8000D324: lw $at, 0x100($s0)
+00000000 00000000 ; 8000D328: nop
+00000000 3021000C ; 8000D32C: andi $at, $at, 0xc
+00000000 10200002 ; 8000D330: beqz $at, 0x8000D33C
+00000000 00000000 ; 8000D334: nop
+00000000 00002821 ; 8000D338: move $a1, $zero
+00000000 0800DBEB ; 8000D33C: j 0x80036FAC
+00000000 00000000 ; 8000D340: nop
+00000000 3C188006 ; 8000D344: lui $t8, 0x8006
+00000000 8F18DC98 ; 8000D348: lw $t8, -0x2368($t8) [8005DC98]
+00000000 3C198001 ; 8000D34C: lui $t9, 0x8001
+00000000 00181900 ; 8000D350: sll $v1, $t8, 0x4
+00000000 0303C021 ; 8000D354: addu $t8, $t8, $v1
+00000000 0018C082 ; 8000D358: srl $t8, $t8, 0x2
+00000000 8F23D068 ; 8000D35C: lw $v1, -0x2f98($t9) [8000D068]
+00000000 AF38D068 ; 8000D360: sw $t8, -0x2f98($t9) [8000D068]
+00000000 0303C023 ; 8000D364: subu $t8, $t8, $v1
+00000000 2F030023 ; 8000D368: sltiu $v1, $t8, 0x23
+00000000 14600002 ; 8000D36C: bnez $v1, 0x8000D378
+00000000 00000000 ; 8000D370: nop
+00000000 34180022 ; 8000D374: ori $t8, $zero, 0x22
+00000000 08005A36 ; 8000D378: j 0x800168D8
+00000000 00581021 ; 8000D37C: addu $v0, $v0, $t8
+00000000 3C038006 ; 8000D380: lui $v1, 0x8006
+00000000 3C188001 ; 8000D384: lui $t8, 0x8001
+00000000 8F19D06C ; 8000D388: lw $t9, -0x2f94($t8) [8000D06C]
+00000000 00000000 ; 8000D38C: nop
+00000000 27390001 ; 8000D390: addiu $t9, $t9, 0x1
+00000000 33390003 ; 8000D394: andi $t9, $t9, 0x3
+00000000 AF19D06C ; 8000D398: sw $t9, -0x2f94($t8) [8000D06C]
+00000000 00F93821 ; 8000D39C: addu $a3, $a3, $t9
+00000000 0800BEFE ; 8000D3A0: j 0x8002FBF8
+00000000 00073883 ; 8000D3A4: sra $a3, $a3, 0x2
+AA01C304 00000002
+3C048002 080034B0 ; 8001C304: lui $a0, 0x8002 -> j 0x8000D2C0
+24848CAC 3C048002 ; 8001C308: addiu $a0, $a0, -0x7354 -> lui $a0, 0x8002
+AA03A51C 00000002
+0C00DBEB 0C0034C3 ; 8003A51C: jal 0x80036FAC -> jal 0x8000D30C
+24050000 00000000 ; 8003A520: addiu $a1, $zero, 0x0 -> nop
+; the memory card screen stops the timer and advances the clock by 34 ticks (1/30s) every frame, however long it took. Use the
+; VBlank count (8005DC98) instead, with 34 ticks every 8 VBlanks to match the 15 FPS this screen normally runs at
+AA0168D0 00000001
+24420022 080034D1 ; 800168D0: addiu $v0, $v0, 0x22 -> j 0x8000D344
+; water waves move a fixed step (gp+0x94) every frame, split it over 4 frames
+AA02FBF0 00000002
+8F870094 080034E0 ; 8002FBF0: lw $a3, 0x94($gp) -> j 0x8000D380
+3C038006 8F870094 ; 8002FBF4: lui $v1, 0x8006 -> lw $a3, 0x94($gp)
+; some objects (e.g. the rat that traps Crash) set their speed every time their script runs, and the game limits it to the object's
+; maximum after every movement step. Scripts run on every 4th frame, so these only moved on 1 of 4 frames, and got stuck if
+; they never saw themselves reach the end of their path. Cave at 8000D420 limits it just before the next script run instead
+AA00D420 00000022
+00000000 8E0100AC ; 8000D420: lw $at, 0xac($s0)
+00000000 8E030098 ; 8000D424: lw $v1, 0x98($s0)
+00000000 30211000 ; 8000D428: andi $at, $at, 0x1000
+00000000 1020000F ; 8000D42C: beqz $at, 0x8000D46C
+00000000 26050084 ; 8000D430: addiu $a1, $s0, 0x84
+00000000 26060090 ; 8000D434: addiu $a2, $s0, 0x90
+00000000 8CB80000 ; 8000D438: lw $t8, 0x0($a1)
+00000000 00000000 ; 8000D43C: nop
+00000000 0303082A ; 8000D440: slt $at, $t8, $v1
+00000000 10200006 ; 8000D444: beqz $at, 0x8000D460
+00000000 00602025 ; 8000D448: move $a0, $v1
+00000000 00032023 ; 8000D44C: negu $a0, $v1
+00000000 0304082A ; 8000D450: slt $at, $t8, $a0
+00000000 14200002 ; 8000D454: bnez $at, 0x8000D460
+00000000 00000000 ; 8000D458: nop
+00000000 03002025 ; 8000D45C: move $a0, $t8
+00000000 24A50004 ; 8000D460: addiu $a1, $a1, 0x4
+00000000 14A6FFF4 ; 8000D464: bne $a1, $a2, 0x8000D438
+00000000 ACA4FFFC ; 8000D468: sw $a0, -0x4($a1)
+00000000 0800724E ; 8000D46C: j 0x8001C938
+00000000 00000000 ; 8000D470: nop
+00000000 3C188006 ; 8000D474: lui $t8, 0x8006
+00000000 8F18F38C ; 8000D478: lw $t8, -0xc74($t8) [8005F38C]
+00000000 8E390100 ; 8000D47C: lw $t9, 0x100($s1)
+00000000 17110007 ; 8000D480: bne $t8, $s1, 0x8000D4A0
+00000000 3339000C ; 8000D484: andi $t9, $t9, 0xc
+00000000 13200005 ; 8000D488: beqz $t9, 0x8000D4A0
+00000000 30421000 ; 8000D48C: andi $v0, $v0, 0x1000
+00000000 10400003 ; 8000D490: beqz $v0, 0x8000D4A0
+00000000 00000000 ; 8000D494: nop
+00000000 0800780B ; 8000D498: j 0x8001E02C
+00000000 00000000 ; 8000D49C: nop
+00000000 08007833 ; 8000D4A0: j 0x8001E0CC
+00000000 00000000 ; 8000D4A4: nop
+AA01E018 00000002
+8E2200AC 0800351D ; 8001E018: lw $v0, 0xac($s1) -> j 0x8000D474
+00000000 8E2200AC ; 8001E01C: nop -> lw $v0, 0xac($s1)
+; the music sequencer (80054F04) is called every VBlank, so music would play at double speed. Cave at 8000D000 calls it on
+; every other VBlank, using a toggle at 8000D030
+AA00D000 0000000A
+00000000 3C088001 ; 8000D000: lui $t0, 0x8001
+00000000 9109D030 ; 8000D004: lbu $t1, -0x2fd0($t0) [8000D030]
+00000000 00000000 ; 8000D008: nop
+00000000 39290001 ; 8000D00C: xori $t1, $t1, 0x1
+00000000 11200003 ; 8000D010: beqz $t1, 0x8000D020
+00000000 A109D030 ; 8000D014: sb $t1, -0x2fd0($t0) [8000D030]
+00000000 080153C1 ; 8000D018: j 0x80054F04
+00000000 00000000 ; 8000D01C: nop
+00000000 03E00008 ; 8000D020: jr $ra
+00000000 00000000 ; 8000D024: nop
+; point the VBlank-chained sequencer callback at the cave
+AA05EFE0 00000001
+80054F04 8000D000 ; 8005EFE0: 0x80054F04 -> 0x8000D000
+
+[60 FPS]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Runs the game at 60 FPS with normal game speed. Do not enable together with 120 FPS.
+OverrideCPUOverclock = 200
+; AA blocks only write when the original instructions are present, and restore them when disabled.
+; this is the VSync JAL when a frame took less than 25ms to do
+AA016868 00000001
+0C012921 00000000 ; 80016868: jal 0x8004A484 -> nop
+; some camera modes follow Crash by moving a distance along the camera path (a1) every frame. There are 2x as many frames,
+; so divide that distance by 2 in each of the three modes.
+; 80022918: the distance was passed on unscaled (move a1, v0), shift it right by 1 as it is copied
+AA022918 00000001
+00402821 00022843 ; 80022918: move $a1, $v0 -> sra $a1, $v0, 0x1
+; 80021D24/80022110: the distance is already scaled down by a right shift, shift by 1 more (8 -> 9, 4 -> 5)
+AA021D24 00000001
+00022A03 00022A43 ; 80021D24: sra $a1, $v0, 0x8 -> sra $a1, $v0, 0x9
+AA022110 00000001
+00052903 00052943 ; 80022110: sra $a1, $a1, 0x4 -> sra $a1, $a1, 0x5
+; the per-frame counter at 80060944 drives cyclic object timers (pistons, fan, orbiting enemies; via GOOL's copy at
+; 1F800050) and animated textures. Cave at 8000D120 increments it only when the 30fps-unit time counter (8006CB64) changes
+AA00D120 0000000A
+00000000 3C188007 ; 8000D120: lui $t8, 0x8007
+00000000 8F18CB64 ; 8000D124: lw $t8, -0x349c($t8) [8006CB64]
+00000000 3C198001 ; 8000D128: lui $t9, 0x8001
+00000000 8F24D04C ; 8000D12C: lw $a0, -0x2fb4($t9) [8000D04C]
+00000000 AF38D04C ; 8000D130: sw $t8, -0x2fb4($t9) [8000D04C]
+00000000 10980002 ; 8000D134: beq $a0, $t8, 0x8000D140
+00000000 00000000 ; 8000D138: nop
+00000000 AC620000 ; 8000D13C: sw $v0, 0x0($v1)
+00000000 08005931 ; 8000D140: j 0x800164C4
+00000000 00000000 ; 8000D144: nop
+AA0164B8 00000001
+00000000 08003448 ; 800164B8: nop -> j 0x8000D120
+; terrain collision (8002C0F0) truncates Crash's x/z move to whole 2048-unit cells every frame, losing part of it at
+; 60fps and dropping small sideways moves entirely (wedged on angled walls). Cave at 8000D080 carries the remainder
+; over, resetting it when the 30fps-unit time counter (8006CB64) changes to match the original 30fps losses
+AA00D080 00000025
+00000000 3C088001 ; 8000D080: lui $t0, 0x8001
+00000000 3C038007 ; 8000D084: lui $v1, 0x8007
+00000000 8C63CB64 ; 8000D088: lw $v1, -0x349c($v1) [8006CB64]
+00000000 8D04D048 ; 8000D08C: lw $a0, -0x2fb8($t0) [8000D048]
+00000000 00000000 ; 8000D090: nop
+00000000 10640003 ; 8000D094: beq $v1, $a0, 0x8000D0A4
+00000000 AD03D048 ; 8000D098: sw $v1, -0x2fb8($t0) [8000D048]
+00000000 AD00D040 ; 8000D09C: sw $zero, -0x2fc0($t0) [8000D040]
+00000000 AD00D044 ; 8000D0A0: sw $zero, -0x2fbc($t0) [8000D044]
+00000000 8E030000 ; 8000D0A4: lw $v1, 0x0($s0)
+00000000 8D05D040 ; 8000D0A8: lw $a1, -0x2fc0($t0) [8000D040]
+00000000 00431023 ; 8000D0AC: subu $v0, $v0, $v1
+00000000 00451021 ; 8000D0B0: addu $v0, $v0, $a1
+00000000 04410002 ; 8000D0B4: bgez $v0, 0x8000D0C0
+00000000 00402025 ; 8000D0B8: move $a0, $v0
+00000000 244407FF ; 8000D0BC: addiu $a0, $v0, 0x7ff
+00000000 000422C3 ; 8000D0C0: sra $a0, $a0, 0xb
+00000000 00042AC0 ; 8000D0C4: sll $a1, $a0, 0xb
+00000000 00452823 ; 8000D0C8: subu $a1, $v0, $a1
+00000000 AD05D040 ; 8000D0CC: sw $a1, -0x2fc0($t0) [8000D040]
+00000000 8FA20028 ; 8000D0D0: lw $v0, 0x28($sp)
+00000000 8E030008 ; 8000D0D4: lw $v1, 0x8($s0)
+00000000 8D05D044 ; 8000D0D8: lw $a1, -0x2fbc($t0) [8000D044]
+00000000 00431023 ; 8000D0DC: subu $v0, $v0, $v1
+00000000 00451021 ; 8000D0E0: addu $v0, $v0, $a1
+00000000 04410002 ; 8000D0E4: bgez $v0, 0x8000D0F0
+00000000 00401825 ; 8000D0E8: move $v1, $v0
+00000000 244307FF ; 8000D0EC: addiu $v1, $v0, 0x7ff
+00000000 00031AC3 ; 8000D0F0: sra $v1, $v1, 0xb
+00000000 00032AC0 ; 8000D0F4: sll $a1, $v1, 0xb
+00000000 00452823 ; 8000D0F8: subu $a1, $v0, $a1
+00000000 AD05D044 ; 8000D0FC: sw $a1, -0x2fbc($t0) [8000D044]
+00000000 24920010 ; 8000D100: addiu $s2, $a0, 0x10
+00000000 24730010 ; 8000D104: addiu $s3, $v1, 0x10
+00000000 02002025 ; 8000D108: move $a0, $s0
+00000000 0800B07C ; 8000D10C: j 0x8002C1F0
+00000000 02402825 ; 8000D110: move $a1, $s2
+AA02C19C 00000002
+8FA20020 08003420 ; 8002C19C: lw $v0, 0x20($sp) -> j 0x8000D080
+8E030000 8FA20020 ; 8002C1A0: lw $v1, 0x0($s0) -> lw $v0, 0x20($sp)
+; position is integrated with the velocity from before gravity is applied, so jumps were lower with 60fps-sized steps
+; Cave at 8000D150 adds (34 - step) * 2000 to Crash's Y velocity once on takeoff/bounce, giving the 30fps jump height
+AA00D150 00000016
+00000000 3C188006 ; 8000D150: lui $t8, 0x8006
+00000000 8F18F38C ; 8000D154: lw $t8, -0xc74($t8) [8005F38C]
+00000000 3C198001 ; 8000D158: lui $t9, 0x8001
+00000000 17110010 ; 8000D15C: bne $t8, $s1, 0x8000D1A0
+00000000 00000000 ; 8000D160: nop
+00000000 8F38D050 ; 8000D164: lw $t8, -0x2fb0($t9) [8000D050]
+00000000 AF22D050 ; 8000D168: sw $v0, -0x2fb0($t9) [8000D050]
+00000000 1840000C ; 8000D16C: blez $v0, 0x8000D1A0
+00000000 0058C023 ; 8000D170: subu $t8, $v0, $t8
+00000000 3C190004 ; 8000D174: lui $t9, 0x4
+00000000 0319C02A ; 8000D178: slt $t8, $t8, $t9
+00000000 17000008 ; 8000D17C: bnez $t8, 0x8000D1A0
+00000000 34180022 ; 8000D180: ori $t8, $zero, 0x22
+00000000 0303C023 ; 8000D184: subu $t8, $t8, $v1
+00000000 1B000005 ; 8000D188: blez $t8, 0x8000D1A0
+00000000 341907D0 ; 8000D18C: ori $t9, $zero, 0x7d0
+00000000 03190018 ; 8000D190: mult $t8, $t9
+00000000 0000C012 ; 8000D194: mflo $t8
+00000000 00581021 ; 8000D198: addu $v0, $v0, $t8
+00000000 AE220088 ; 8000D19C: sw $v0, 0x88($s1)
+00000000 080077A0 ; 8000D1A0: j 0x8001DE80
+00000000 00000000 ; 8000D1A4: nop
+AA01DE78 00000002
+8E220088 08003454 ; 8001DE78: lw $v0, 0x88($s1) -> j 0x8000D150
+00000000 8E220088 ; 8001DE7C: nop -> lw $v0, 0x88($s1)
+; camera easing moves by a fixed amount per frame: halve the path step, angle/yaw ratios and caps, side offset
+; speed/acceleration tables (8005BB0C..), and make the direction change delay 32 frames instead of 16
+AA024058 00000001
+00000000 00108043 ; 80024058: nop -> sra $s0, $s0, 0x1
+AA0234D4 00000001
+34060080 3406004B ; 800234D4: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x4b
+AA0234DC 00000001
+3407002D 34070026 ; 800234DC: ori $a3, $zero, 0x2d -> ori $a3, $zero, 0x26
+AA0234F0 00000001
+34060080 3406004B ; 800234F0: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x4b
+AA0234F8 00000001
+3407002D 34070026 ; 800234F8: ori $a3, $zero, 0x2d -> ori $a3, $zero, 0x26
+AA02350C 00000001
+34060080 3406004B ; 8002350C: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x4b
+AA023514 00000001
+3407002D 34070026 ; 80023514: ori $a3, $zero, 0x2d -> ori $a3, $zero, 0x26
+AA021C40 00000001
+34060080 3406004B ; 80021C40: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x4b
+AA022008 00000001
+34060080 3406004B ; 80022008: ori $a2, $zero, 0x80 -> ori $a2, $zero, 0x4b
+AA0238F0 00000001
+28420010 28420020 ; 800238F0: slti $v0, $v0, 0x10 -> slti $v0, $v0, 0x20
+AA0238F8 00000001
+3402000F 3402001F ; 800238F8: ori $v0, $zero, 0xf -> ori $v0, $zero, 0x1f
+AA05BB10 00000003
+00000040 00000020 ; 8005BB10: max speed 64 -> 32
+00000020 00000008 ; 8005BB14: acceleration 32 -> 8
+00000003 00000004 ; 8005BB18: slowdown shift 3 -> 4
+AA05BB20 00000003
+00000018 0000000C ; 8005BB20: max speed 24 -> 12
+00000008 00000002 ; 8005BB24: acceleration 8 -> 2
+00000001 00000002 ; 8005BB28: slowdown shift 1 -> 2
+AA05BB30 00000003
+00000018 0000000C ; 8005BB30: max speed 24 -> 12
+00000008 00000002 ; 8005BB34: acceleration 8 -> 2
+00000001 00000002 ; 8005BB38: slowdown shift 1 -> 2
+AA05BB4C 00000003
+0000000C 00000006 ; 8005BB4C: max speed 12 -> 6
+00000003 00000001 ; 8005BB50: acceleration 3 -> 1
+00000003 00000004 ; 8005BB54: slowdown shift 3 -> 4
+AA05BB5C 00000003
+0000003C 0000001E ; 8005BB5C: max speed 60 -> 30
+0000000D 00000003 ; 8005BB60: acceleration 13 -> 3
+00000003 00000004 ; 8005BB64: slowdown shift 3 -> 4
+; object scripts run a block every frame, so effects emitted 2x the particles (which can overflow the packet buffer and hang
+; when entering a stage) and per-frame animation ran 2x. Cave at 8000D1B0 runs it only when the 30fps-unit time counter
+; (8006CB64) changes, or on the first frame of a state, with the time step accumulated since. Crash stays per frame while
+; the player controls him. The hit freeze countdown and background scroll (menu stars) are limited the same way
+AA00D1B0 00000042
+00000000 3C181F80 ; 8000D1B0: lui $t8, 0x1f80
+00000000 8F030054 ; 8000D1B4: lw $v1, 0x54($t8) [1F800054]
+00000000 3C188001 ; 8000D1B8: lui $t8, 0x8001
+00000000 3C198007 ; 8000D1BC: lui $t9, 0x8007
+00000000 8F39CB64 ; 8000D1C0: lw $t9, -0x349c($t9) [8006CB64]
+00000000 8F01D054 ; 8000D1C4: lw $at, -0x2fac($t8) [8000D054]
+00000000 AF03D064 ; 8000D1C8: sw $v1, -0x2f9c($t8) [8000D064]
+00000000 00611821 ; 8000D1CC: addu $v1, $v1, $at
+00000000 8F01D060 ; 8000D1D0: lw $at, -0x2fa0($t8) [8000D060]
+00000000 00000000 ; 8000D1D4: nop
+00000000 1039000B ; 8000D1D8: beq $at, $t9, 0x8000D208
+00000000 AF03D054 ; 8000D1DC: sw $v1, -0x2fac($t8) [8000D054]
+00000000 2C610067 ; 8000D1E0: sltiu $at, $v1, 0x67
+00000000 14200002 ; 8000D1E4: bnez $at, 0x8000D1F0
+00000000 AF00D054 ; 8000D1E8: sw $zero, -0x2fac($t8) [8000D054]
+00000000 34030066 ; 8000D1EC: ori $v1, $zero, 0x66
+00000000 AF03D058 ; 8000D1F0: sw $v1, -0x2fa8($t8) [8000D058]
+00000000 AF19D060 ; 8000D1F4: sw $t9, -0x2fa0($t8) [8000D060]
+00000000 34030001 ; 8000D1F8: ori $v1, $zero, 0x1
+00000000 AF03D05C ; 8000D1FC: sw $v1, -0x2fa4($t8) [8000D05C]
+00000000 080070BE ; 8000D200: j 0x8001C2F8
+00000000 8C42F38C ; 8000D204: lw $v0, -0xc74($v0)
+00000000 AF00D05C ; 8000D208: sw $zero, -0x2fa4($t8) [8000D05C]
+00000000 080070BE ; 8000D20C: j 0x8001C2F8
+00000000 8C42F38C ; 8000D210: lw $v0, -0xc74($v0)
+00000000 3C188006 ; 8000D214: lui $t8, 0x8006
+00000000 8F18F38C ; 8000D218: lw $t8, -0xc74($t8) [8005F38C]
+00000000 3C198001 ; 8000D21C: lui $t9, 0x8001
+00000000 17100009 ; 8000D220: bne $t8, $s0, 0x8000D248
+00000000 3C011F80 ; 8000D224: lui $at, 0x1f80
+00000000 8E180100 ; 8000D228: lw $t8, 0x100($s0)
+00000000 00000000 ; 8000D22C: nop
+00000000 3318000C ; 8000D230: andi $t8, $t8, 0xc
+00000000 13000004 ; 8000D234: beqz $t8, 0x8000D248
+00000000 8F38D064 ; 8000D238: lw $t8, -0x2f9c($t9) [8000D064]
+00000000 00000000 ; 8000D23C: nop
+00000000 0800724E ; 8000D240: j 0x8001C938
+00000000 AC380054 ; 8000D244: sw $t8, 0x54($at) [1F800054]
+00000000 8F38D058 ; 8000D248: lw $t8, -0x2fa8($t9) [8000D058]
+00000000 8F39D05C ; 8000D24C: lw $t9, -0x2fa4($t9) [8000D05C]
+00000000 AC380054 ; 8000D250: sw $t8, 0x54($at) [1F800054]
+00000000 8E0100A8 ; 8000D254: lw $at, 0xa8($s0)
+00000000 00000000 ; 8000D258: nop
+00000000 30210020 ; 8000D25C: andi $at, $at, 0x20
+00000000 0321C825 ; 8000D260: or $t9, $t9, $at
+00000000 13200003 ; 8000D264: beqz $t9, 0x8000D274
+00000000 00000000 ; 8000D268: nop
+00000000 08003508 ; 8000D26C: j 0x8000D420
+00000000 00000000 ; 8000D270: nop
+00000000 0800725D ; 8000D274: j 0x8001C974
+00000000 02002025 ; 8000D278: move $a0, $s0
+00000000 3C188001 ; 8000D27C: lui $t8, 0x8001
+00000000 8F18D05C ; 8000D280: lw $t8, -0x2fa4($t8) [8000D05C]
+00000000 10400003 ; 8000D284: beqz $v0, 0x8000D294
+00000000 00000000 ; 8000D288: nop
+00000000 08007232 ; 8000D28C: j 0x8001C8C8
+00000000 00581023 ; 8000D290: subu $v0, $v0, $t8
+00000000 0800723A ; 8000D294: j 0x8001C8E8
+00000000 00000000 ; 8000D298: nop
+00000000 8C42F180 ; 8000D29C: lw $v0, -0xe80($v0)
+00000000 3C188001 ; 8000D2A0: lui $t8, 0x8001
+00000000 8F18D05C ; 8000D2A4: lw $t8, -0x2fa4($t8) [8000D05C]
+00000000 00000000 ; 8000D2A8: nop
+00000000 3B180001 ; 8000D2AC: xori $t8, $t8, 0x1
+00000000 08008364 ; 8000D2B0: j 0x80020D90
+00000000 00581025 ; 8000D2B4: or $v0, $v0, $t8
+AA01C2F0 00000002
+3C028006 0800346C ; 8001C2F0: lui $v0, 0x8006 -> j 0x8000D1B0
+8C42F38C 3C028006 ; 8001C2F4: lw $v0, -0xc74($v0) -> lui $v0, 0x8006
+AA01C930 00000002
+8E0200C8 08003485 ; 8001C930: lw $v0, 0xc8($s0) -> j 0x8000D214
+00000000 8E0200C8 ; 8001C934: nop -> lw $v0, 0xc8($s0)
+AA01C8B8 00000002
+8E0200E4 0800349F ; 8001C8B8: lw $v0, 0xe4($s0) -> j 0x8000D27C
+00000000 8E0200E4 ; 8001C8BC: nop -> lw $v0, 0xe4($s0)
+AA020D84 00000002
+3C028006 080034A7 ; 80020D84: lui $v0, 0x8006 -> j 0x8000D29C
+8C42F180 3C028006 ; 80020D88: lw $v0, -0xe80($v0) -> lui $v0, 0x8006
+; scripts run on every other frame, but a button press is only reported for one frame, so menus missed short presses. Give
+; scripts their own copy of the pad state (8000D3E0), updated when they run. Crash's per-frame blocks still use the real one.
+; Cave at 8000D2C0 also has the code for the next two fixes
+AA00D2C0 0000003A
+00000000 24848CAC ; 8000D2C0: addiu $a0, $a0, -0x7354
+00000000 3C188001 ; 8000D2C4: lui $t8, 0x8001
+00000000 8F03D05C ; 8000D2C8: lw $v1, -0x2fa4($t8) [8000D05C]
+00000000 8F01D408 ; 8000D2CC: lw $at, -0x2bf8($t8) [8000D408]
+00000000 8F19D414 ; 8000D2D0: lw $t9, -0x2bec($t8) [8000D414]
+00000000 AF01D40C ; 8000D2D4: sw $at, -0x2bf4($t8) [8000D40C]
+00000000 1060000A ; 8000D2D8: beqz $v1, 0x8000D304
+00000000 AF19D410 ; 8000D2DC: sw $t9, -0x2bf0($t8) [8000D410]
+00000000 3C198007 ; 8000D2E0: lui $t9, 0x8007
+00000000 8F399948 ; 8000D2E4: lw $t9, -0x66b8($t9) [80069948]
+00000000 00200827 ; 8000D2E8: not $at, $at
+00000000 03210824 ; 8000D2EC: and $at, $t9, $at
+00000000 3021FFFF ; 8000D2F0: andi $at, $at, 0xffff
+00000000 AF19D408 ; 8000D2F4: sw $t9, -0x2bf8($t8) [8000D408]
+00000000 AF01D414 ; 8000D2F8: sw $at, -0x2bec($t8) [8000D414]
+00000000 080070C3 ; 8000D2FC: j 0x8001C30C
+00000000 AF01D404 ; 8000D300: sw $at, -0x2bfc($t8) [8000D404]
+00000000 080070C3 ; 8000D304: j 0x8001C30C
+00000000 AF00D404 ; 8000D308: sw $zero, -0x2bfc($t8) [8000D404]
+00000000 3C018006 ; 8000D30C: lui $at, 0x8006
+00000000 8C21F38C ; 8000D310: lw $at, -0xc74($at) [8005F38C]
+00000000 24180004 ; 8000D314: addiu $t8, $zero, 0x4
+00000000 14300008 ; 8000D318: bne $at, $s0, 0x8000D33C
+00000000 2405EC90 ; 8000D31C: addiu $a1, $zero, -0x1370
+00000000 12380006 ; 8000D320: beq $s1, $t8, 0x8000D33C
+00000000 8E010100 ; 8000D324: lw $at, 0x100($s0)
+00000000 00000000 ; 8000D328: nop
+00000000 3021000C ; 8000D32C: andi $at, $at, 0xc
+00000000 10200002 ; 8000D330: beqz $at, 0x8000D33C
+00000000 00000000 ; 8000D334: nop
+00000000 00002821 ; 8000D338: move $a1, $zero
+00000000 0800DBEB ; 8000D33C: j 0x80036FAC
+00000000 00000000 ; 8000D340: nop
+00000000 3C188006 ; 8000D344: lui $t8, 0x8006
+00000000 8F18DC98 ; 8000D348: lw $t8, -0x2368($t8) [8005DC98]
+00000000 3C198001 ; 8000D34C: lui $t9, 0x8001
+00000000 00181900 ; 8000D350: sll $v1, $t8, 0x4
+00000000 0303C021 ; 8000D354: addu $t8, $t8, $v1
+00000000 0018C042 ; 8000D358: srl $t8, $t8, 0x1
+00000000 8F23D068 ; 8000D35C: lw $v1, -0x2f98($t9) [8000D068]
+00000000 AF38D068 ; 8000D360: sw $t8, -0x2f98($t9) [8000D068]
+00000000 0303C023 ; 8000D364: subu $t8, $t8, $v1
+00000000 2F030023 ; 8000D368: sltiu $v1, $t8, 0x23
+00000000 14600002 ; 8000D36C: bnez $v1, 0x8000D378
+00000000 00000000 ; 8000D370: nop
+00000000 34180022 ; 8000D374: ori $t8, $zero, 0x22
+00000000 08005A36 ; 8000D378: j 0x800168D8
+00000000 00581021 ; 8000D37C: addu $v0, $v0, $t8
+00000000 3C038006 ; 8000D380: lui $v1, 0x8006
+00000000 3C188001 ; 8000D384: lui $t8, 0x8001
+00000000 8F19D06C ; 8000D388: lw $t9, -0x2f94($t8) [8000D06C]
+00000000 00000000 ; 8000D38C: nop
+00000000 27390001 ; 8000D390: addiu $t9, $t9, 0x1
+00000000 33390001 ; 8000D394: andi $t9, $t9, 0x1
+00000000 AF19D06C ; 8000D398: sw $t9, -0x2f94($t8) [8000D06C]
+00000000 00F93821 ; 8000D39C: addu $a3, $a3, $t9
+00000000 0800BEFE ; 8000D3A0: j 0x8002FBF8
+00000000 00073843 ; 8000D3A4: sra $a3, $a3, 0x1
+AA01C304 00000002
+3C048002 080034B0 ; 8001C304: lui $a0, 0x8002 -> j 0x8000D2C0
+24848CAC 3C048002 ; 8001C308: addiu $a0, $a0, -0x7354 -> lui $a0, 0x8002
+AA03A51C 00000002
+0C00DBEB 0C0034C3 ; 8003A51C: jal 0x80036FAC -> jal 0x8000D30C
+24050000 00000000 ; 8003A520: addiu $a1, $zero, 0x0 -> nop
+; the memory card screen stops the timer and advances the clock by 34 ticks (1/30s) every frame, however long it took. Use the
+; VBlank count (8005DC98) instead, with 34 ticks every 4 VBlanks to match the 15 FPS this screen normally runs at
+AA0168D0 00000001
+24420022 080034D1 ; 800168D0: addiu $v0, $v0, 0x22 -> j 0x8000D344
+; water waves move a fixed step (gp+0x94) every frame, split it over 2 frames
+AA02FBF0 00000002
+8F870094 080034E0 ; 8002FBF0: lw $a3, 0x94($gp) -> j 0x8000D380
+3C038006 8F870094 ; 8002FBF4: lui $v1, 0x8006 -> lw $a3, 0x94($gp)
+; some objects (e.g. the rat that traps Crash) set their speed every time their script runs, and the game limits it to the object's
+; maximum after every movement step. Scripts run on every other frame, so these only moved on half of the frames, and got stuck if
+; they never saw themselves reach the end of their path. Cave at 8000D420 limits it just before the next script run instead
+AA00D420 00000022
+00000000 8E0100AC ; 8000D420: lw $at, 0xac($s0)
+00000000 8E030098 ; 8000D424: lw $v1, 0x98($s0)
+00000000 30211000 ; 8000D428: andi $at, $at, 0x1000
+00000000 1020000F ; 8000D42C: beqz $at, 0x8000D46C
+00000000 26050084 ; 8000D430: addiu $a1, $s0, 0x84
+00000000 26060090 ; 8000D434: addiu $a2, $s0, 0x90
+00000000 8CB80000 ; 8000D438: lw $t8, 0x0($a1)
+00000000 00000000 ; 8000D43C: nop
+00000000 0303082A ; 8000D440: slt $at, $t8, $v1
+00000000 10200006 ; 8000D444: beqz $at, 0x8000D460
+00000000 00602025 ; 8000D448: move $a0, $v1
+00000000 00032023 ; 8000D44C: negu $a0, $v1
+00000000 0304082A ; 8000D450: slt $at, $t8, $a0
+00000000 14200002 ; 8000D454: bnez $at, 0x8000D460
+00000000 00000000 ; 8000D458: nop
+00000000 03002025 ; 8000D45C: move $a0, $t8
+00000000 24A50004 ; 8000D460: addiu $a1, $a1, 0x4
+00000000 14A6FFF4 ; 8000D464: bne $a1, $a2, 0x8000D438
+00000000 ACA4FFFC ; 8000D468: sw $a0, -0x4($a1)
+00000000 0800724E ; 8000D46C: j 0x8001C938
+00000000 00000000 ; 8000D470: nop
+00000000 3C188006 ; 8000D474: lui $t8, 0x8006
+00000000 8F18F38C ; 8000D478: lw $t8, -0xc74($t8) [8005F38C]
+00000000 8E390100 ; 8000D47C: lw $t9, 0x100($s1)
+00000000 17110007 ; 8000D480: bne $t8, $s1, 0x8000D4A0
+00000000 3339000C ; 8000D484: andi $t9, $t9, 0xc
+00000000 13200005 ; 8000D488: beqz $t9, 0x8000D4A0
+00000000 30421000 ; 8000D48C: andi $v0, $v0, 0x1000
+00000000 10400003 ; 8000D490: beqz $v0, 0x8000D4A0
+00000000 00000000 ; 8000D494: nop
+00000000 0800780B ; 8000D498: j 0x8001E02C
+00000000 00000000 ; 8000D49C: nop
+00000000 08007833 ; 8000D4A0: j 0x8001E0CC
+00000000 00000000 ; 8000D4A4: nop
+AA01E018 00000002
+8E2200AC 0800351D ; 8001E018: lw $v0, 0xac($s1) -> j 0x8000D474
+00000000 8E2200AC ; 8001E01C: nop -> lw $v0, 0xac($s1)
+
+
+[Widescreen Fix]
+Type = Gameshark
+Activation = EndFrame
+Description = Experimental. Extends scenery visibility using nearby camera positions. Requires Widescreen Rendering.
+Author = Stenzek
+OverrideRAMSize = 8MB
+OverrideCPUOverclock = 200
+# Generated by crash2-widescreen/build.py. Code at 805FF000, cache at 80601000,
+# decoder buffers at 80604000/6000/8000, polygon index at 80610000-8064FFFF.
+# Check the original JAL and its 2 MB mirror before installing.
+# Generated by crash2-widescreen/build.py. Code at 805FF000, cache at 80601000,
+# decoder buffers at 80604000/6000/8000, polygon index at 80610000-8064FFFF.
+# Check the original JAL and its 2 MB mirror before installing.
+A4011CB0 0C010797
+A4411CB0 00000000
+AA5FF000 00000754
+00000000 27BDFF58 ; 805FF000: addiu $sp, $sp, -0xa8
+00000000 AFBF00A4 ; 805FF004: sw $ra, 0xa4($sp)
+00000000 AFBE00A0 ; 805FF008: sw $fp, 0xa0($sp)
+00000000 AFB7009C ; 805FF00C: sw $s7, 0x9c($sp)
+00000000 AFB60098 ; 805FF010: sw $s6, 0x98($sp)
+00000000 AFB50094 ; 805FF014: sw $s5, 0x94($sp)
+00000000 AFB40090 ; 805FF018: sw $s4, 0x90($sp)
+00000000 AFB3008C ; 805FF01C: sw $s3, 0x8c($sp)
+00000000 AFB20088 ; 805FF020: sw $s2, 0x88($sp)
+00000000 AFB10084 ; 805FF024: sw $s1, 0x84($sp)
+00000000 AFB00080 ; 805FF028: sw $s0, 0x80($sp)
+00000000 03A0F025 ; 805FF02C: move $fp, $sp
+00000000 00E08025 ; 805FF030: move $s0, $a3
+00000000 00C08825 ; 805FF034: move $s1, $a2
+00000000 00A09025 ; 805FF038: move $s2, $a1
+00000000 00809825 ; 805FF03C: move $s3, $a0
+00000000 3C178006 ; 805FF040: lui $s7, 0x8006
+00000000 36E108D4 ; 805FF044: ori $at, $s7, 0x8d4
+00000000 8C360000 ; 805FF048: lw $s6, 0x0($at)
+00000000 36E108CC ; 805FF04C: ori $at, $s7, 0x8cc
+00000000 8C350000 ; 805FF050: lw $s5, 0x0($at)
+00000000 0C180144 ; 805FF054: jal 0x80600510
+00000000 02C02025 ; 805FF058: move $a0, $s6
+00000000 36E108E8 ; 805FF05C: ori $at, $s7, 0x8e8
+00000000 8C2C0000 ; 805FF060: lw $t4, 0x0($at)
+00000000 10400037 ; 805FF064: beqz $v0, 0x805FF144
+00000000 00000000 ; 805FF068: nop
+00000000 0040A025 ; 805FF06C: move $s4, $v0
+00000000 8C41000C ; 805FF070: lw $at, 0xc($v0)
+00000000 00000000 ; 805FF074: nop
+00000000 2421FFE7 ; 805FF078: addiu $at, $at, -0x19
+00000000 2C210002 ; 805FF07C: sltiu $at, $at, 0x2
+00000000 10200015 ; 805FF080: beqz $at, 0x805FF0D8
+00000000 24170000 ; 805FF084: addiu $s7, $zero, 0x0
+00000000 27C7007C ; 805FF088: addiu $a3, $fp, 0x7c
+00000000 02C02025 ; 805FF08C: move $a0, $s6
+00000000 24050109 ; 805FF090: addiu $a1, $zero, 0x109
+00000000 24060004 ; 805FF094: addiu $a2, $zero, 0x4
+00000000 0C180176 ; 805FF098: jal 0x806005D8
+00000000 0180B825 ; 805FF09C: move $s7, $t4
+00000000 02E06025 ; 805FF0A0: move $t4, $s7
+00000000 1040000C ; 805FF0A4: beqz $v0, 0x805FF0D8
+00000000 24170000 ; 805FF0A8: addiu $s7, $zero, 0x0
+00000000 3C010001 ; 805FF0AC: lui $at, 0x1
+00000000 34210423 ; 805FF0B0: ori $at, $at, 0x423
+00000000 8FC2007C ; 805FF0B4: lw $v0, 0x7c($fp)
+00000000 00000000 ; 805FF0B8: nop
+00000000 00410826 ; 805FF0BC: xor $at, $v0, $at
+00000000 2C210001 ; 805FF0C0: sltiu $at, $at, 0x1
+00000000 3C030002 ; 805FF0C4: lui $v1, 0x2
+00000000 34630423 ; 805FF0C8: ori $v1, $v1, 0x423
+00000000 00431026 ; 805FF0CC: xor $v0, $v0, $v1
+00000000 2C420001 ; 805FF0D0: sltiu $v0, $v0, 0x1
+00000000 0041B825 ; 805FF0D4: or $s7, $v0, $at
+00000000 8EC10004 ; 805FF0D8: lw $at, 0x4($s6)
+00000000 00000000 ; 805FF0DC: nop
+00000000 14350018 ; 805FF0E0: bne $at, $s5, 0x805FF144
+00000000 00000000 ; 805FF0E4: nop
+00000000 8E82000C ; 805FF0E8: lw $v0, 0xc($s4)
+00000000 3C018006 ; 805FF0EC: lui $at, 0x8006
+00000000 342108EC ; 805FF0F0: ori $at, $at, 0x8ec
+00000000 8C210000 ; 805FF0F4: lw $at, 0x0($at)
+00000000 00000000 ; 805FF0F8: nop
+00000000 24210001 ; 805FF0FC: addiu $at, $at, 0x1
+00000000 14410010 ; 805FF100: bne $v0, $at, 0x805FF144
+00000000 00000000 ; 805FF104: nop
+00000000 2D811000 ; 805FF108: sltiu $at, $t4, 0x1000
+00000000 1020000D ; 805FF10C: beqz $at, 0x805FF144
+00000000 00000000 ; 805FF110: nop
+00000000 25810002 ; 805FF114: addiu $at, $t4, 0x2
+00000000 0022082B ; 805FF118: sltu $at, $at, $v0
+00000000 10200009 ; 805FF11C: beqz $at, 0x805FF144
+00000000 00000000 ; 805FF120: nop
+00000000 96620000 ; 805FF124: lhu $v0, 0x0($s3)
+00000000 00000000 ; 805FF128: nop
+00000000 2441FA10 ; 805FF12C: addiu $at, $v0, -0x5f0
+00000000 3021FFFF ; 805FF130: andi $at, $at, 0xffff
+00000000 3403FA11 ; 805FF134: ori $v1, $zero, 0xfa11
+00000000 0023082B ; 805FF138: sltu $at, $at, $v1
+00000000 10200016 ; 805FF13C: beqz $at, 0x805FF198
+00000000 00000000 ; 805FF140: nop
+00000000 3C018004 ; 805FF144: lui $at, 0x8004
+00000000 34391E5C ; 805FF148: ori $t9, $at, 0x1e5c
+00000000 02602025 ; 805FF14C: move $a0, $s3
+00000000 02402825 ; 805FF150: move $a1, $s2
+00000000 02203025 ; 805FF154: move $a2, $s1
+00000000 0320F809 ; 805FF158: jalr $t9
+00000000 02003825 ; 805FF15C: move $a3, $s0
+00000000 03C0E825 ; 805FF160: move $sp, $fp
+00000000 8FB00080 ; 805FF164: lw $s0, 0x80($sp)
+00000000 8FB10084 ; 805FF168: lw $s1, 0x84($sp)
+00000000 8FB20088 ; 805FF16C: lw $s2, 0x88($sp)
+00000000 8FB3008C ; 805FF170: lw $s3, 0x8c($sp)
+00000000 8FB40090 ; 805FF174: lw $s4, 0x90($sp)
+00000000 8FB50094 ; 805FF178: lw $s5, 0x94($sp)
+00000000 8FB60098 ; 805FF17C: lw $s6, 0x98($sp)
+00000000 8FB7009C ; 805FF180: lw $s7, 0x9c($sp)
+00000000 8FBE00A0 ; 805FF184: lw $fp, 0xa0($sp)
+00000000 8FBF00A4 ; 805FF188: lw $ra, 0xa4($sp)
+00000000 00000000 ; 805FF18C: nop
+00000000 03E00008 ; 805FF190: jr $ra
+00000000 27BD00A8 ; 805FF194: addiu $sp, $sp, 0xa8
+00000000 3C017FE0 ; 805FF198: lui $at, 0x7fe0
+00000000 34210013 ; 805FF19C: ori $at, $at, 0x13
+00000000 3C038006 ; 805FF1A0: lui $v1, 0x8006
+00000000 346308CC ; 805FF1A4: ori $v1, $v1, 0x8cc
+00000000 8C630000 ; 805FF1A8: lw $v1, 0x0($v1)
+00000000 00000000 ; 805FF1AC: nop
+00000000 00610821 ; 805FF1B0: addu $at, $v1, $at
+00000000 3C04FFE1 ; 805FF1B4: lui $a0, 0xffe1
+00000000 34840013 ; 805FF1B8: ori $a0, $a0, 0x13
+00000000 0024082B ; 805FF1BC: sltu $at, $at, $a0
+00000000 1420FFE0 ; 805FF1C0: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF1C4: nop
+00000000 30610003 ; 805FF1C8: andi $at, $v1, 0x3
+00000000 1420FFDD ; 805FF1CC: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF1D0: nop
+00000000 8C6D0010 ; 805FF1D4: lw $t5, 0x10($v1)
+00000000 3C017FFF ; 805FF1D8: lui $at, 0x7fff
+00000000 01A10821 ; 805FF1DC: addu $at, $t5, $at
+00000000 3C03001E ; 805FF1E0: lui $v1, 0x1e
+00000000 3463FFFC ; 805FF1E4: ori $v1, $v1, 0xfffc
+00000000 0061082B ; 805FF1E8: sltu $at, $v1, $at
+00000000 1420FFD5 ; 805FF1EC: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF1F0: nop
+00000000 31A10003 ; 805FF1F4: andi $at, $t5, 0x3
+00000000 1420FFD2 ; 805FF1F8: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF1FC: nop
+00000000 8DA30000 ; 805FF200: lw $v1, 0x0($t5)
+00000000 00000000 ; 805FF204: nop
+00000000 2461FFF7 ; 805FF208: addiu $at, $v1, -0x9
+00000000 2C21FFF8 ; 805FF20C: sltiu $at, $at, -0x8
+00000000 1420FFCC ; 805FF210: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF214: nop
+00000000 00030900 ; 805FF218: sll $at, $v1, 0x4
+00000000 00032140 ; 805FF21C: sll $a0, $v1, 0x5
+00000000 00810821 ; 805FF220: addu $at, $a0, $at
+00000000 3C04801F ; 805FF224: lui $a0, 0x801f
+00000000 3484FFFC ; 805FF228: ori $a0, $a0, 0xfffc
+00000000 00810823 ; 805FF22C: subu $at, $a0, $at
+00000000 002D082B ; 805FF230: sltu $at, $at, $t5
+00000000 1420FFC3 ; 805FF234: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF238: nop
+00000000 26640004 ; 805FF23C: addiu $a0, $s3, 0x4
+00000000 240F0000 ; 805FF240: addiu $t7, $zero, 0x0
+00000000 24050001 ; 805FF244: addiu $a1, $zero, 0x1
+00000000 10400009 ; 805FF248: beqz $v0, 0x805FF270
+00000000 00803025 ; 805FF24C: move $a2, $a0
+00000000 94C10000 ; 805FF250: lhu $at, 0x0($a2)
+00000000 00000000 ; 805FF254: nop
+00000000 00010B42 ; 805FF258: srl $at, $at, 0xd
+00000000 00250804 ; 805FF25C: sllv $at, $a1, $at
+00000000 002F7825 ; 805FF260: or $t7, $at, $t7
+00000000 2442FFFF ; 805FF264: addiu $v0, $v0, -0x1
+00000000 1440FFF9 ; 805FF268: bnez $v0, 0x805FF250
+00000000 24C60002 ; 805FF26C: addiu $a2, $a2, 0x2
+00000000 006F0806 ; 805FF270: srlv $at, $t7, $v1
+00000000 1420FFB3 ; 805FF274: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF278: nop
+00000000 94810000 ; 805FF27C: lhu $at, 0x0($a0)
+00000000 00000000 ; 805FF280: nop
+00000000 00011342 ; 805FF284: srl $v0, $at, 0xd
+00000000 00020880 ; 805FF288: sll $at, $v0, 0x2
+00000000 000218C0 ; 805FF28C: sll $v1, $v0, 0x3
+00000000 00610821 ; 805FF290: addu $at, $v1, $at
+00000000 00010880 ; 805FF294: sll $at, $at, 0x2
+00000000 25B80004 ; 805FF298: addiu $t8, $t5, 0x4
+00000000 0301C821 ; 805FF29C: addu $t9, $t8, $at
+00000000 3C017FE0 ; 805FF2A0: lui $at, 0x7fe0
+00000000 3421001B ; 805FF2A4: ori $at, $at, 0x1b
+00000000 8F230010 ; 805FF2A8: lw $v1, 0x10($t9)
+00000000 00000000 ; 805FF2AC: nop
+00000000 00610821 ; 805FF2B0: addu $at, $v1, $at
+00000000 3C04FFE1 ; 805FF2B4: lui $a0, 0xffe1
+00000000 3484001B ; 805FF2B8: ori $a0, $a0, 0x1b
+00000000 0024082B ; 805FF2BC: sltu $at, $at, $a0
+00000000 1420FFA0 ; 805FF2C0: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF2C4: nop
+00000000 30610003 ; 805FF2C8: andi $at, $v1, 0x3
+00000000 1420FF9D ; 805FF2CC: bnez $at, 0x805FF144
+00000000 00000000 ; 805FF2D0: nop
+00000000 00020900 ; 805FF2D4: sll $at, $v0, 0x4
+00000000 00021140 ; 805FF2D8: sll $v0, $v0, 0x5
+00000000 00410821 ; 805FF2DC: addu $at, $v0, $at
+00000000 25BF0008 ; 805FF2E0: addiu $ra, $t5, 0x8
+00000000 03E10821 ; 805FF2E4: addu $at, $ra, $at
+00000000 AFC10040 ; 805FF2E8: sw $at, 0x40($fp)
+00000000 240A0000 ; 805FF2EC: addiu $t2, $zero, 0x0
+00000000 240B0008 ; 805FF2F0: addiu $t3, $zero, 0x8
+00000000 3C017FE0 ; 805FF2F4: lui $at, 0x7fe0
+00000000 3422000F ; 805FF2F8: ori $v0, $at, 0xf
+00000000 AFC20054 ; 805FF2FC: sw $v0, 0x54($fp)
+00000000 3C02FFE1 ; 805FF300: lui $v0, 0xffe1
+00000000 3443000F ; 805FF304: ori $v1, $v0, 0xf
+00000000 AFC30050 ; 805FF308: sw $v1, 0x50($fp)
+00000000 3421004B ; 805FF30C: ori $at, $at, 0x4b
+00000000 AFC10048 ; 805FF310: sw $at, 0x48($fp)
+00000000 3441004B ; 805FF314: ori $at, $v0, 0x4b
+00000000 AFC10044 ; 805FF318: sw $at, 0x44($fp)
+00000000 3C01801F ; 805FF31C: lui $at, 0x801f
+00000000 3422FFEC ; 805FF320: ori $v0, $at, 0xffec
+00000000 AFC20020 ; 805FF324: sw $v0, 0x20($fp)
+00000000 3421FFD0 ; 805FF328: ori $at, $at, 0xffd0
+00000000 AFC10014 ; 805FF32C: sw $at, 0x14($fp)
+00000000 3C068060 ; 805FF330: lui $a2, 0x8060
+00000000 34C133BC ; 805FF334: ori $at, $a2, 0x33bc
+00000000 AFC10064 ; 805FF338: sw $at, 0x64($fp)
+00000000 114B024B ; 805FF33C: beq $t2, $t3, 0x805FFC6C
+00000000 AFCC004C ; 805FF340: sw $t4, 0x4c($fp)
+00000000 8DA30000 ; 805FF344: lw $v1, 0x0($t5)
+00000000 00000000 ; 805FF348: nop
+00000000 0143082B ; 805FF34C: sltu $at, $t2, $v1
+00000000 24070000 ; 805FF350: addiu $a3, $zero, 0x0
+00000000 102000AC ; 805FF354: beqz $at, 0x805FF608
+00000000 24020000 ; 805FF358: addiu $v0, $zero, 0x0
+00000000 24050001 ; 805FF35C: addiu $a1, $zero, 0x1
+00000000 01450804 ; 805FF360: sllv $at, $a1, $t2
+00000000 000A1100 ; 805FF364: sll $v0, $t2, 0x4
+00000000 000A2140 ; 805FF368: sll $a0, $t2, 0x5
+00000000 00821021 ; 805FF36C: addu $v0, $a0, $v0
+00000000 002F0824 ; 805FF370: and $at, $at, $t7
+00000000 AFC10068 ; 805FF374: sw $at, 0x68($fp)
+00000000 03020821 ; 805FF378: addu $at, $t8, $v0
+00000000 AFC10060 ; 805FF37C: sw $at, 0x60($fp)
+00000000 8C210010 ; 805FF380: lw $at, 0x10($at)
+00000000 00000000 ; 805FF384: nop
+00000000 AFC1006C ; 805FF388: sw $at, 0x6c($fp)
+00000000 3C017FE0 ; 805FF38C: lui $at, 0x7fe0
+00000000 34210003 ; 805FF390: ori $at, $at, 0x3
+00000000 AFC1005C ; 805FF394: sw $at, 0x5c($fp)
+00000000 3C01FFE1 ; 805FF398: lui $at, 0xffe1
+00000000 34210003 ; 805FF39C: ori $at, $at, 0x3
+00000000 AFC10058 ; 805FF3A0: sw $at, 0x58($fp)
+00000000 15450028 ; 805FF3A4: bne $t2, $a1, 0x805FF448
+00000000 24080000 ; 805FF3A8: addiu $t0, $zero, 0x0
+00000000 8FC10068 ; 805FF3AC: lw $at, 0x68($fp)
+00000000 00000000 ; 805FF3B0: nop
+00000000 2C210001 ; 805FF3B4: sltiu $at, $at, 0x1
+00000000 02E10824 ; 805FF3B8: and $at, $s7, $at
+00000000 10200022 ; 805FF3BC: beqz $at, 0x805FF448
+00000000 24080000 ; 805FF3C0: addiu $t0, $zero, 0x0
+00000000 24010002 ; 805FF3C4: addiu $at, $zero, 0x2
+00000000 1461001F ; 805FF3C8: bne $v1, $at, 0x805FF448
+00000000 24080000 ; 805FF3CC: addiu $t0, $zero, 0x0
+00000000 8DA40004 ; 805FF3D0: lw $a0, 0x4($t5)
+00000000 8FC10054 ; 805FF3D4: lw $at, 0x54($fp)
+00000000 00000000 ; 805FF3D8: nop
+00000000 00810821 ; 805FF3DC: addu $at, $a0, $at
+00000000 8FC20050 ; 805FF3E0: lw $v0, 0x50($fp)
+00000000 00000000 ; 805FF3E4: nop
+00000000 0022082B ; 805FF3E8: sltu $at, $at, $v0
+00000000 14200016 ; 805FF3EC: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF3F0: addiu $t0, $zero, 0x0
+00000000 30810003 ; 805FF3F4: andi $at, $a0, 0x3
+00000000 14200013 ; 805FF3F8: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF3FC: addiu $t0, $zero, 0x0
+00000000 8DA30014 ; 805FF400: lw $v1, 0x14($t5)
+00000000 8FC10048 ; 805FF404: lw $at, 0x48($fp)
+00000000 00000000 ; 805FF408: nop
+00000000 00610821 ; 805FF40C: addu $at, $v1, $at
+00000000 8FC20044 ; 805FF410: lw $v0, 0x44($fp)
+00000000 00000000 ; 805FF414: nop
+00000000 0022082B ; 805FF418: sltu $at, $at, $v0
+00000000 1420000A ; 805FF41C: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF420: addiu $t0, $zero, 0x0
+00000000 30610003 ; 805FF424: andi $at, $v1, 0x3
+00000000 14200007 ; 805FF428: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF42C: addiu $t0, $zero, 0x0
+00000000 8C610028 ; 805FF430: lw $at, 0x28($v1)
+00000000 00000000 ; 805FF434: nop
+00000000 AFC10018 ; 805FF438: sw $at, 0x18($fp)
+00000000 2C210009 ; 805FF43C: sltiu $at, $at, 0x9
+00000000 14200088 ; 805FF440: bnez $at, 0x805FF664
+00000000 24080000 ; 805FF444: addiu $t0, $zero, 0x0
+00000000 3C017FE0 ; 805FF448: lui $at, 0x7fe0
+00000000 3421001B ; 805FF44C: ori $at, $at, 0x1b
+00000000 8FC3006C ; 805FF450: lw $v1, 0x6c($fp)
+00000000 00000000 ; 805FF454: nop
+00000000 00610821 ; 805FF458: addu $at, $v1, $at
+00000000 3C02FFE1 ; 805FF45C: lui $v0, 0xffe1
+00000000 3442001B ; 805FF460: ori $v0, $v0, 0x1b
+00000000 0022082B ; 805FF464: sltu $at, $at, $v0
+00000000 1420003F ; 805FF468: bnez $at, 0x805FF568
+00000000 00000000 ; 805FF46C: nop
+00000000 30610003 ; 805FF470: andi $at, $v1, 0x3
+00000000 3C068060 ; 805FF474: lui $a2, 0x8060
+00000000 14200039 ; 805FF478: bnez $at, 0x805FF560
+00000000 24070000 ; 805FF47C: addiu $a3, $zero, 0x0
+00000000 8FC10060 ; 805FF480: lw $at, 0x60($fp)
+00000000 00000000 ; 805FF484: nop
+00000000 8C22001C ; 805FF488: lw $v0, 0x1c($at)
+00000000 8FC1005C ; 805FF48C: lw $at, 0x5c($fp)
+00000000 00000000 ; 805FF490: nop
+00000000 00410821 ; 805FF494: addu $at, $v0, $at
+00000000 8FC30058 ; 805FF498: lw $v1, 0x58($fp)
+00000000 00000000 ; 805FF49C: nop
+00000000 0023082B ; 805FF4A0: sltu $at, $at, $v1
+00000000 14200036 ; 805FF4A4: bnez $at, 0x805FF580
+00000000 00000000 ; 805FF4A8: nop
+00000000 30410003 ; 805FF4AC: andi $at, $v0, 0x3
+00000000 14200031 ; 805FF4B0: bnez $at, 0x805FF578
+00000000 00000000 ; 805FF4B4: nop
+00000000 8FC10068 ; 805FF4B8: lw $at, 0x68($fp)
+00000000 00000000 ; 805FF4BC: nop
+00000000 0001082B ; 805FF4C0: sltu $at, $zero, $at
+00000000 00280825 ; 805FF4C4: or $at, $at, $t0
+00000000 1020002F ; 805FF4C8: beqz $at, 0x805FF588
+00000000 01407025 ; 805FF4CC: move $t6, $t2
+00000000 8FC10060 ; 805FF4D0: lw $at, 0x60($fp)
+00000000 00000000 ; 805FF4D4: nop
+00000000 8C230014 ; 805FF4D8: lw $v1, 0x14($at)
+00000000 8FC1005C ; 805FF4DC: lw $at, 0x5c($fp)
+00000000 00000000 ; 805FF4E0: nop
+00000000 00610821 ; 805FF4E4: addu $at, $v1, $at
+00000000 8FC20058 ; 805FF4E8: lw $v0, 0x58($fp)
+00000000 00000000 ; 805FF4EC: nop
+00000000 0022082B ; 805FF4F0: sltu $at, $at, $v0
+00000000 24020000 ; 805FF4F4: addiu $v0, $zero, 0x0
+00000000 8FC4006C ; 805FF4F8: lw $a0, 0x6c($fp)
+00000000 14200005 ; 805FF4FC: bnez $at, 0x805FF514
+00000000 24070000 ; 805FF500: addiu $a3, $zero, 0x0
+00000000 30610003 ; 805FF504: andi $at, $v1, 0x3
+00000000 14200002 ; 805FF508: bnez $at, 0x805FF514
+00000000 24070000 ; 805FF50C: addiu $a3, $zero, 0x0
+00000000 8C870014 ; 805FF510: lw $a3, 0x14($a0)
+00000000 8FC10060 ; 805FF514: lw $at, 0x60($fp)
+00000000 00000000 ; 805FF518: nop
+00000000 8C230018 ; 805FF51C: lw $v1, 0x18($at)
+00000000 8FC1005C ; 805FF520: lw $at, 0x5c($fp)
+00000000 00000000 ; 805FF524: nop
+00000000 00610821 ; 805FF528: addu $at, $v1, $at
+00000000 8FC50058 ; 805FF52C: lw $a1, 0x58($fp)
+00000000 00000000 ; 805FF530: nop
+00000000 0025082B ; 805FF534: sltu $at, $at, $a1
+00000000 01C05025 ; 805FF538: move $t2, $t6
+00000000 240B0008 ; 805FF53C: addiu $t3, $zero, 0x8
+00000000 14200031 ; 805FF540: bnez $at, 0x805FF608
+00000000 3C068060 ; 805FF544: lui $a2, 0x8060
+00000000 30610003 ; 805FF548: andi $at, $v1, 0x3
+00000000 1420002E ; 805FF54C: bnez $at, 0x805FF608
+00000000 00000000 ; 805FF550: nop
+00000000 8C820018 ; 805FF554: lw $v0, 0x18($a0)
+00000000 0817FD82 ; 805FF558: j 0x805FF608
+00000000 00000000 ; 805FF55C: nop
+00000000 0817FD82 ; 805FF560: j 0x805FF608
+00000000 24020000 ; 805FF564: addiu $v0, $zero, 0x0
+00000000 24020000 ; 805FF568: addiu $v0, $zero, 0x0
+00000000 3C068060 ; 805FF56C: lui $a2, 0x8060
+00000000 0817FD82 ; 805FF570: j 0x805FF608
+00000000 24070000 ; 805FF574: addiu $a3, $zero, 0x0
+00000000 0817FD82 ; 805FF578: j 0x805FF608
+00000000 24020000 ; 805FF57C: addiu $v0, $zero, 0x0
+00000000 0817FD82 ; 805FF580: j 0x805FF608
+00000000 24020000 ; 805FF584: addiu $v0, $zero, 0x0
+00000000 8FC10060 ; 805FF588: lw $at, 0x60($fp)
+00000000 00000000 ; 805FF58C: nop
+00000000 8C230010 ; 805FF590: lw $v1, 0x10($at)
+00000000 8F240010 ; 805FF594: lw $a0, 0x10($t9)
+00000000 24020004 ; 805FF598: addiu $v0, $zero, 0x4
+00000000 03E02825 ; 805FF59C: move $a1, $ra
+00000000 8FC60040 ; 805FF5A0: lw $a2, 0x40($fp)
+00000000 2442FFFF ; 805FF5A4: addiu $v0, $v0, -0x1
+00000000 1040FFC9 ; 805FF5A8: beqz $v0, 0x805FF4D0
+00000000 00000000 ; 805FF5AC: nop
+00000000 24810004 ; 805FF5B0: addiu $at, $a0, 0x4
+00000000 24A70004 ; 805FF5B4: addiu $a3, $a1, 0x4
+00000000 24C80004 ; 805FF5B8: addiu $t0, $a2, 0x4
+00000000 24690004 ; 805FF5BC: addiu $t1, $v1, 0x4
+00000000 8CC60000 ; 805FF5C0: lw $a2, 0x0($a2)
+00000000 8C840000 ; 805FF5C4: lw $a0, 0x0($a0)
+00000000 00000000 ; 805FF5C8: nop
+00000000 00865023 ; 805FF5CC: subu $t2, $a0, $a2
+00000000 8CA40000 ; 805FF5D0: lw $a0, 0x0($a1)
+00000000 8C630000 ; 805FF5D4: lw $v1, 0x0($v1)
+00000000 00000000 ; 805FF5D8: nop
+00000000 00645823 ; 805FF5DC: subu $t3, $v1, $a0
+00000000 00202025 ; 805FF5E0: move $a0, $at
+00000000 00E02825 ; 805FF5E4: move $a1, $a3
+00000000 01003025 ; 805FF5E8: move $a2, $t0
+00000000 116AFFED ; 805FF5EC: beq $t3, $t2, 0x805FF5A4
+00000000 01201825 ; 805FF5F0: move $v1, $t1
+00000000 24020000 ; 805FF5F4: addiu $v0, $zero, 0x0
+00000000 01C05025 ; 805FF5F8: move $t2, $t6
+00000000 240B0008 ; 805FF5FC: addiu $t3, $zero, 0x8
+00000000 3C068060 ; 805FF600: lui $a2, 0x8060
+00000000 24070000 ; 805FF604: addiu $a3, $zero, 0x0
+00000000 000A20C0 ; 805FF608: sll $a0, $t2, 0x3
+00000000 8FC10064 ; 805FF60C: lw $at, 0x64($fp)
+00000000 00000000 ; 805FF610: nop
+00000000 00811821 ; 805FF614: addu $v1, $a0, $at
+00000000 8C610000 ; 805FF618: lw $at, 0x0($v1)
+00000000 00000000 ; 805FF61C: nop
+00000000 14270006 ; 805FF620: bne $at, $a3, 0x805FF63C
+00000000 34C533C0 ; 805FF624: ori $a1, $a2, 0x33c0
+00000000 00850821 ; 805FF628: addu $at, $a0, $a1
+00000000 8C210000 ; 805FF62C: lw $at, 0x0($at)
+00000000 00000000 ; 805FF630: nop
+00000000 10220006 ; 805FF634: beq $at, $v0, 0x805FF650
+00000000 00000000 ; 805FF638: nop
+00000000 34C11000 ; 805FF63C: ori $at, $a2, 0x1000
+00000000 AC200000 ; 805FF640: sw $zero, 0x0($at)
+00000000 00850821 ; 805FF644: addu $at, $a0, $a1
+00000000 AC220000 ; 805FF648: sw $v0, 0x0($at)
+00000000 AC670000 ; 805FF64C: sw $a3, 0x0($v1)
+00000000 254A0001 ; 805FF650: addiu $t2, $t2, 0x1
+00000000 154BFF3B ; 805FF654: bne $t2, $t3, 0x805FF344
+00000000 27FF0030 ; 805FF658: addiu $ra, $ra, 0x30
+00000000 0817FF1B ; 805FF65C: j 0x805FFC6C
+00000000 00000000 ; 805FF660: nop
+00000000 24050003 ; 805FF664: addiu $a1, $zero, 0x3
+00000000 AFCD003C ; 805FF668: sw $t5, 0x3c($fp)
+00000000 AFCF0038 ; 805FF66C: sw $t7, 0x38($fp)
+00000000 AFD80034 ; 805FF670: sw $t8, 0x34($fp)
+00000000 AFD90030 ; 805FF674: sw $t9, 0x30($fp)
+00000000 AFDF002C ; 805FF678: sw $ra, 0x2c($fp)
+00000000 AFCA0028 ; 805FF67C: sw $t2, 0x28($fp)
+00000000 AFC4001C ; 805FF680: sw $a0, 0x1c($fp)
+00000000 0C18023F ; 805FF684: jal 0x806008FC
+00000000 AFC30024 ; 805FF688: sw $v1, 0x24($fp)
+00000000 8FC40024 ; 805FF68C: lw $a0, 0x24($fp)
+00000000 8FC3001C ; 805FF690: lw $v1, 0x1c($fp)
+00000000 240B0008 ; 805FF694: addiu $t3, $zero, 0x8
+00000000 8FCA0028 ; 805FF698: lw $t2, 0x28($fp)
+00000000 8FDF002C ; 805FF69C: lw $ra, 0x2c($fp)
+00000000 8FD90030 ; 805FF6A0: lw $t9, 0x30($fp)
+00000000 8FD80034 ; 805FF6A4: lw $t8, 0x34($fp)
+00000000 8FCF0038 ; 805FF6A8: lw $t7, 0x38($fp)
+00000000 8FCD003C ; 805FF6AC: lw $t5, 0x3c($fp)
+00000000 8FCC004C ; 805FF6B0: lw $t4, 0x4c($fp)
+00000000 8FC10020 ; 805FF6B4: lw $at, 0x20($fp)
+00000000 00000000 ; 805FF6B8: nop
+00000000 0022082B ; 805FF6BC: sltu $at, $at, $v0
+00000000 1420FF61 ; 805FF6C0: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF6C4: addiu $t0, $zero, 0x0
+00000000 3C018001 ; 805FF6C8: lui $at, 0x8001
+00000000 0041082B ; 805FF6CC: sltu $at, $v0, $at
+00000000 1420FF5D ; 805FF6D0: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF6D4: addiu $t0, $zero, 0x0
+00000000 30410003 ; 805FF6D8: andi $at, $v0, 0x3
+00000000 1420FF5A ; 805FF6DC: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF6E0: addiu $t0, $zero, 0x0
+00000000 8C410010 ; 805FF6E4: lw $at, 0x10($v0)
+00000000 00000000 ; 805FF6E8: nop
+00000000 1424FF56 ; 805FF6EC: bne $at, $a0, 0x805FF448
+00000000 24080000 ; 805FF6F0: addiu $t0, $zero, 0x0
+00000000 24640008 ; 805FF6F4: addiu $a0, $v1, 0x8
+00000000 AFC40010 ; 805FF6F8: sw $a0, 0x10($fp)
+00000000 0C18023F ; 805FF6FC: jal 0x806008FC
+00000000 24050003 ; 805FF700: addiu $a1, $zero, 0x3
+00000000 8FC60024 ; 805FF704: lw $a2, 0x24($fp)
+00000000 240B0008 ; 805FF708: addiu $t3, $zero, 0x8
+00000000 8FCA0028 ; 805FF70C: lw $t2, 0x28($fp)
+00000000 8FDF002C ; 805FF710: lw $ra, 0x2c($fp)
+00000000 8FD90030 ; 805FF714: lw $t9, 0x30($fp)
+00000000 8FD80034 ; 805FF718: lw $t8, 0x34($fp)
+00000000 8FCF0038 ; 805FF71C: lw $t7, 0x38($fp)
+00000000 8FCD003C ; 805FF720: lw $t5, 0x3c($fp)
+00000000 8FCC004C ; 805FF724: lw $t4, 0x4c($fp)
+00000000 8FC10014 ; 805FF728: lw $at, 0x14($fp)
+00000000 00000000 ; 805FF72C: nop
+00000000 0022082B ; 805FF730: sltu $at, $at, $v0
+00000000 1420FF44 ; 805FF734: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF738: addiu $t0, $zero, 0x0
+00000000 3C018001 ; 805FF73C: lui $at, 0x8001
+00000000 0041082B ; 805FF740: sltu $at, $v0, $at
+00000000 1420FF40 ; 805FF744: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF748: addiu $t0, $zero, 0x0
+00000000 30410003 ; 805FF74C: andi $at, $v0, 0x3
+00000000 1420FF3D ; 805FF750: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF754: addiu $t0, $zero, 0x0
+00000000 8C41000C ; 805FF758: lw $at, 0xc($v0)
+00000000 24030007 ; 805FF75C: addiu $v1, $zero, 0x7
+00000000 1423FF39 ; 805FF760: bne $at, $v1, 0x805FF448
+00000000 24080000 ; 805FF764: addiu $t0, $zero, 0x0
+00000000 8DA50034 ; 805FF768: lw $a1, 0x34($t5)
+00000000 8DA30044 ; 805FF76C: lw $v1, 0x44($t5)
+00000000 00000000 ; 805FF770: nop
+00000000 10600014 ; 805FF774: beqz $v1, 0x805FF7C8
+00000000 02E07025 ; 805FF778: move $t6, $s7
+00000000 24080000 ; 805FF77C: addiu $t0, $zero, 0x0
+00000000 8FCC004C ; 805FF780: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FF784: move $s7, $t6
+00000000 8FCD003C ; 805FF788: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FF78C: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FF790: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FF794: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FF798: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FF79C: lw $t2, 0x28($fp)
+00000000 8FC10010 ; 805FF7A0: lw $at, 0x10($fp)
+00000000 00000000 ; 805FF7A4: nop
+00000000 14A1FF27 ; 805FF7A8: bne $a1, $at, 0x805FF448
+00000000 240B0008 ; 805FF7AC: addiu $t3, $zero, 0x8
+00000000 8C410010 ; 805FF7B0: lw $at, 0x10($v0)
+00000000 00000000 ; 805FF7B4: nop
+00000000 10610015 ; 805FF7B8: beq $v1, $at, 0x805FF810
+00000000 24080000 ; 805FF7BC: addiu $t0, $zero, 0x0
+00000000 0817FD12 ; 805FF7C0: j 0x805FF448
+00000000 00000000 ; 805FF7C4: nop
+00000000 30A10001 ; 805FF7C8: andi $at, $a1, 0x1
+00000000 24080000 ; 805FF7CC: addiu $t0, $zero, 0x0
+00000000 8FCC004C ; 805FF7D0: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FF7D4: move $s7, $t6
+00000000 8FCD003C ; 805FF7D8: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FF7DC: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FF7E0: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FF7E4: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FF7E8: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FF7EC: lw $t2, 0x28($fp)
+00000000 8FC3001C ; 805FF7F0: lw $v1, 0x1c($fp)
+00000000 1020FF14 ; 805FF7F4: beqz $at, 0x805FF448
+00000000 240B0008 ; 805FF7F8: addiu $t3, $zero, 0x8
+00000000 8C61000C ; 805FF7FC: lw $at, 0xc($v1)
+00000000 00000000 ; 805FF800: nop
+00000000 14A1FF10 ; 805FF804: bne $a1, $at, 0x805FF448
+00000000 24080000 ; 805FF808: addiu $t0, $zero, 0x0
+00000000 8C430010 ; 805FF80C: lw $v1, 0x10($v0)
+00000000 8FC10048 ; 805FF810: lw $at, 0x48($fp)
+00000000 00000000 ; 805FF814: nop
+00000000 00610821 ; 805FF818: addu $at, $v1, $at
+00000000 8FC40044 ; 805FF81C: lw $a0, 0x44($fp)
+00000000 00000000 ; 805FF820: nop
+00000000 0024082B ; 805FF824: sltu $at, $at, $a0
+00000000 1420FF07 ; 805FF828: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF82C: addiu $t0, $zero, 0x0
+00000000 30610003 ; 805FF830: andi $at, $v1, 0x3
+00000000 1420FF04 ; 805FF834: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF838: addiu $t0, $zero, 0x0
+00000000 8C650028 ; 805FF83C: lw $a1, 0x28($v1)
+00000000 00000000 ; 805FF840: nop
+00000000 2CA10009 ; 805FF844: sltiu $at, $a1, 0x9
+00000000 1020FEFF ; 805FF848: beqz $at, 0x805FF448
+00000000 24080000 ; 805FF84C: addiu $t0, $zero, 0x0
+00000000 8C670010 ; 805FF850: lw $a3, 0x10($v1)
+00000000 00000000 ; 805FF854: nop
+00000000 2CE11001 ; 805FF858: sltiu $at, $a3, 0x1001
+00000000 1020FEFA ; 805FF85C: beqz $at, 0x805FF448
+00000000 24080000 ; 805FF860: addiu $t0, $zero, 0x0
+00000000 8C610014 ; 805FF864: lw $at, 0x14($v1)
+00000000 00000000 ; 805FF868: nop
+00000000 AFC1001C ; 805FF86C: sw $at, 0x1c($fp)
+00000000 2C210801 ; 805FF870: sltiu $at, $at, 0x801
+00000000 1020FEF4 ; 805FF874: beqz $at, 0x805FF448
+00000000 24080000 ; 805FF878: addiu $t0, $zero, 0x0
+00000000 8C610018 ; 805FF87C: lw $at, 0x18($v1)
+00000000 00000000 ; 805FF880: nop
+00000000 AFC10010 ; 805FF884: sw $at, 0x10($fp)
+00000000 2C210801 ; 805FF888: sltiu $at, $at, 0x801
+00000000 1020FEEE ; 805FF88C: beqz $at, 0x805FF448
+00000000 24080000 ; 805FF890: addiu $t0, $zero, 0x0
+00000000 24440010 ; 805FF894: addiu $a0, $v0, 0x10
+00000000 24090004 ; 805FF898: addiu $t1, $zero, 0x4
+00000000 2401000C ; 805FF89C: addiu $at, $zero, 0xc
+00000000 11210018 ; 805FF8A0: beq $t1, $at, 0x805FF904
+00000000 00000000 ; 805FF8A4: nop
+00000000 8C8A0000 ; 805FF8A8: lw $t2, 0x0($a0)
+00000000 8FC1005C ; 805FF8AC: lw $at, 0x5c($fp)
+00000000 00000000 ; 805FF8B0: nop
+00000000 01410821 ; 805FF8B4: addu $at, $t2, $at
+00000000 8FCB0058 ; 805FF8B8: lw $t3, 0x58($fp)
+00000000 00000000 ; 805FF8BC: nop
+00000000 002B082B ; 805FF8C0: sltu $at, $at, $t3
+00000000 1420005F ; 805FF8C4: bnez $at, 0x805FFA44
+00000000 00000000 ; 805FF8C8: nop
+00000000 31410003 ; 805FF8CC: andi $at, $t2, 0x3
+00000000 14200067 ; 805FF8D0: bnez $at, 0x805FFA70
+00000000 00000000 ; 805FF8D4: nop
+00000000 2D210005 ; 805FF8D8: sltiu $at, $t1, 0x5
+00000000 14200006 ; 805FF8DC: bnez $at, 0x805FF8F8
+00000000 00000000 ; 805FF8E0: nop
+00000000 8C81FFFC ; 805FF8E4: lw $at, -0x4($a0)
+00000000 00000000 ; 805FF8E8: nop
+00000000 0141082B ; 805FF8EC: sltu $at, $t2, $at
+00000000 1420006A ; 805FF8F0: bnez $at, 0x805FFA9C
+00000000 00000000 ; 805FF8F4: nop
+00000000 24840004 ; 805FF8F8: addiu $a0, $a0, 0x4
+00000000 0817FE27 ; 805FF8FC: j 0x805FF89C
+00000000 25290001 ; 805FF900: addiu $t1, $t1, 0x1
+00000000 8C410014 ; 805FF904: lw $at, 0x14($v0)
+00000000 8C490018 ; 805FF908: lw $t1, 0x18($v0)
+00000000 00000000 ; 805FF90C: nop
+00000000 01210823 ; 805FF910: subu $at, $t1, $at
+00000000 00072080 ; 805FF914: sll $a0, $a3, 0x2
+00000000 0024082B ; 805FF918: sltu $at, $at, $a0
+00000000 24080000 ; 805FF91C: addiu $t0, $zero, 0x0
+00000000 8FCC004C ; 805FF920: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FF924: move $s7, $t6
+00000000 8FCD003C ; 805FF928: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FF92C: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FF930: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FF934: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FF938: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FF93C: lw $t2, 0x28($fp)
+00000000 1420FEC1 ; 805FF940: bnez $at, 0x805FF448
+00000000 240B0008 ; 805FF944: addiu $t3, $zero, 0x8
+00000000 8C47001C ; 805FF948: lw $a3, 0x1c($v0)
+00000000 00000000 ; 805FF94C: nop
+00000000 00E90823 ; 805FF950: subu $at, $a3, $t1
+00000000 8FC4001C ; 805FF954: lw $a0, 0x1c($fp)
+00000000 00000000 ; 805FF958: nop
+00000000 00042080 ; 805FF95C: sll $a0, $a0, 0x2
+00000000 0024082B ; 805FF960: sltu $at, $at, $a0
+00000000 1420FEB8 ; 805FF964: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF968: addiu $t0, $zero, 0x0
+00000000 8C410020 ; 805FF96C: lw $at, 0x20($v0)
+00000000 00000000 ; 805FF970: nop
+00000000 00270823 ; 805FF974: subu $at, $at, $a3
+00000000 8FC40010 ; 805FF978: lw $a0, 0x10($fp)
+00000000 00000000 ; 805FF97C: nop
+00000000 000420C0 ; 805FF980: sll $a0, $a0, 0x3
+00000000 0024082B ; 805FF984: sltu $at, $at, $a0
+00000000 1420FEAF ; 805FF988: bnez $at, 0x805FF448
+00000000 24080000 ; 805FF98C: addiu $t0, $zero, 0x0
+00000000 8FC10018 ; 805FF990: lw $at, 0x18($fp)
+00000000 00000000 ; 805FF994: nop
+00000000 24270001 ; 805FF998: addiu $a3, $at, 0x1
+00000000 8FC10024 ; 805FF99C: lw $at, 0x24($fp)
+00000000 00000000 ; 805FF9A0: nop
+00000000 2421002C ; 805FF9A4: addiu $at, $at, 0x2c
+00000000 AFC1001C ; 805FF9A8: sw $at, 0x1c($fp)
+00000000 24040000 ; 805FF9AC: addiu $a0, $zero, 0x0
+00000000 1085004F ; 805FF9B0: beq $a0, $a1, 0x805FFAF0
+00000000 00000000 ; 805FF9B4: nop
+00000000 00040880 ; 805FF9B8: sll $at, $a0, 0x2
+00000000 00614821 ; 805FF9BC: addu $t1, $v1, $at
+00000000 00E05025 ; 805FF9C0: move $t2, $a3
+00000000 8FCC001C ; 805FF9C4: lw $t4, 0x1c($fp)
+00000000 254AFFFF ; 805FF9C8: addiu $t2, $t2, -0x1
+00000000 1140003E ; 805FF9CC: beqz $t2, 0x805FFAC8
+00000000 24080000 ; 805FF9D0: addiu $t0, $zero, 0x0
+00000000 25810004 ; 805FF9D4: addiu $at, $t4, 0x4
+00000000 8D8B0000 ; 805FF9D8: lw $t3, 0x0($t4)
+00000000 8D2D002C ; 805FF9DC: lw $t5, 0x2c($t1)
+00000000 00000000 ; 805FF9E0: nop
+00000000 156DFFF8 ; 805FF9E4: bne $t3, $t5, 0x805FF9C8
+00000000 00206025 ; 805FF9E8: move $t4, $at
+00000000 3C017FE0 ; 805FF9EC: lui $at, 0x7fe0
+00000000 34210007 ; 805FF9F0: ori $at, $at, 0x7
+00000000 01610821 ; 805FF9F4: addu $at, $t3, $at
+00000000 3C09FFE1 ; 805FF9F8: lui $t1, 0xffe1
+00000000 35290007 ; 805FF9FC: ori $t1, $t1, 0x7
+00000000 0029082B ; 805FFA00: sltu $at, $at, $t1
+00000000 1420008F ; 805FFA04: bnez $at, 0x805FFC44
+00000000 00000000 ; 805FFA08: nop
+00000000 31610003 ; 805FFA0C: andi $at, $t3, 0x3
+00000000 24840001 ; 805FFA10: addiu $a0, $a0, 0x1
+00000000 8FCC004C ; 805FFA14: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFA18: move $s7, $t6
+00000000 8FCD003C ; 805FFA1C: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFA20: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFA24: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFA28: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFA2C: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFA30: lw $t2, 0x28($fp)
+00000000 1020FFDE ; 805FFA34: beqz $at, 0x805FF9B0
+00000000 240B0008 ; 805FFA38: addiu $t3, $zero, 0x8
+00000000 0817FD12 ; 805FFA3C: j 0x805FF448
+00000000 00000000 ; 805FFA40: nop
+00000000 24080000 ; 805FFA44: addiu $t0, $zero, 0x0
+00000000 8FCC004C ; 805FFA48: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFA4C: move $s7, $t6
+00000000 8FCD003C ; 805FFA50: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFA54: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFA58: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFA5C: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFA60: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFA64: lw $t2, 0x28($fp)
+00000000 0817FD12 ; 805FFA68: j 0x805FF448
+00000000 240B0008 ; 805FFA6C: addiu $t3, $zero, 0x8
+00000000 24080000 ; 805FFA70: addiu $t0, $zero, 0x0
+00000000 8FCC004C ; 805FFA74: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFA78: move $s7, $t6
+00000000 8FCD003C ; 805FFA7C: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFA80: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFA84: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFA88: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFA8C: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFA90: lw $t2, 0x28($fp)
+00000000 0817FD12 ; 805FFA94: j 0x805FF448
+00000000 240B0008 ; 805FFA98: addiu $t3, $zero, 0x8
+00000000 24080000 ; 805FFA9C: addiu $t0, $zero, 0x0
+00000000 8FCC004C ; 805FFAA0: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFAA4: move $s7, $t6
+00000000 8FCD003C ; 805FFAA8: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFAAC: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFAB0: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFAB4: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFAB8: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFABC: lw $t2, 0x28($fp)
+00000000 0817FD12 ; 805FFAC0: j 0x805FF448
+00000000 240B0008 ; 805FFAC4: addiu $t3, $zero, 0x8
+00000000 8FCC004C ; 805FFAC8: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFACC: move $s7, $t6
+00000000 8FCD003C ; 805FFAD0: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFAD4: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFAD8: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFADC: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFAE0: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFAE4: lw $t2, 0x28($fp)
+00000000 0817FD12 ; 805FFAE8: j 0x805FF448
+00000000 240B0008 ; 805FFAEC: addiu $t3, $zero, 0x8
+00000000 8FC7003C ; 805FFAF0: lw $a3, 0x3c($fp)
+00000000 00000000 ; 805FFAF4: nop
+00000000 8CE1000C ; 805FFAF8: lw $at, 0xc($a3)
+00000000 8C640004 ; 805FFAFC: lw $a0, 0x4($v1)
+00000000 00000000 ; 805FFB00: nop
+00000000 00810821 ; 805FFB04: addu $at, $a0, $at
+00000000 8CC40004 ; 805FFB08: lw $a0, 0x4($a2)
+00000000 00000000 ; 805FFB0C: nop
+00000000 00240823 ; 805FFB10: subu $at, $at, $a0
+00000000 00010C00 ; 805FFB14: sll $at, $at, 0x10
+00000000 3C04FFFE ; 805FFB18: lui $a0, 0xfffe
+00000000 00240824 ; 805FFB1C: and $at, $at, $a0
+00000000 8CE40008 ; 805FFB20: lw $a0, 0x8($a3)
+00000000 8C650000 ; 805FFB24: lw $a1, 0x0($v1)
+00000000 00000000 ; 805FFB28: nop
+00000000 00A42021 ; 805FFB2C: addu $a0, $a1, $a0
+00000000 8CC50000 ; 805FFB30: lw $a1, 0x0($a2)
+00000000 00000000 ; 805FFB34: nop
+00000000 00852023 ; 805FFB38: subu $a0, $a0, $a1
+00000000 3084FFFF ; 805FFB3C: andi $a0, $a0, 0xffff
+00000000 00240825 ; 805FFB40: or $at, $at, $a0
+00000000 3C051F80 ; 805FFB44: lui $a1, 0x1f80
+00000000 34A402A0 ; 805FFB48: ori $a0, $a1, 0x2a0
+00000000 AC810000 ; 805FFB4C: sw $at, 0x0($a0)
+00000000 34A102A4 ; 805FFB50: ori $at, $a1, 0x2a4
+00000000 8CE40010 ; 805FFB54: lw $a0, 0x10($a3)
+00000000 8C650008 ; 805FFB58: lw $a1, 0x8($v1)
+00000000 00000000 ; 805FFB5C: nop
+00000000 00A42021 ; 805FFB60: addu $a0, $a1, $a0
+00000000 8CC50008 ; 805FFB64: lw $a1, 0x8($a2)
+00000000 00000000 ; 805FFB68: nop
+00000000 00852023 ; 805FFB6C: subu $a0, $a0, $a1
+00000000 AC240000 ; 805FFB70: sw $a0, 0x0($at)
+00000000 8CE10044 ; 805FFB74: lw $at, 0x44($a3)
+00000000 00000000 ; 805FFB78: nop
+00000000 14200020 ; 805FFB7C: bnez $at, 0x805FFC00
+00000000 00000000 ; 805FFB80: nop
+00000000 8C410018 ; 805FFB84: lw $at, 0x18($v0)
+00000000 8C640014 ; 805FFB88: lw $a0, 0x14($v1)
+00000000 00000000 ; 805FFB8C: nop
+00000000 00042080 ; 805FFB90: sll $a0, $a0, 0x2
+00000000 00810821 ; 805FFB94: addu $at, $a0, $at
+00000000 3C061F80 ; 805FFB98: lui $a2, 0x1f80
+00000000 34C402A8 ; 805FFB9C: ori $a0, $a2, 0x2a8
+00000000 AC810000 ; 805FFBA0: sw $at, 0x0($a0)
+00000000 34C102AC ; 805FFBA4: ori $at, $a2, 0x2ac
+00000000 8C44001C ; 805FFBA8: lw $a0, 0x1c($v0)
+00000000 00000000 ; 805FFBAC: nop
+00000000 AC240000 ; 805FFBB0: sw $a0, 0x0($at)
+00000000 34C102BC ; 805FFBB4: ori $at, $a2, 0x2bc
+00000000 34C402B8 ; 805FFBB8: ori $a0, $a2, 0x2b8
+00000000 34C502B4 ; 805FFBBC: ori $a1, $a2, 0x2b4
+00000000 34C602B0 ; 805FFBC0: ori $a2, $a2, 0x2b0
+00000000 8C470014 ; 805FFBC4: lw $a3, 0x14($v0)
+00000000 8C680010 ; 805FFBC8: lw $t0, 0x10($v1)
+00000000 00000000 ; 805FFBCC: nop
+00000000 00084080 ; 805FFBD0: sll $t0, $t0, 0x2
+00000000 01073821 ; 805FFBD4: addu $a3, $t0, $a3
+00000000 ACC70000 ; 805FFBD8: sw $a3, 0x0($a2)
+00000000 8C460024 ; 805FFBDC: lw $a2, 0x24($v0)
+00000000 00000000 ; 805FFBE0: nop
+00000000 ACA60000 ; 805FFBE4: sw $a2, 0x0($a1)
+00000000 8C450028 ; 805FFBE8: lw $a1, 0x28($v0)
+00000000 00000000 ; 805FFBEC: nop
+00000000 AC850000 ; 805FFBF0: sw $a1, 0x0($a0)
+00000000 8C420020 ; 805FFBF4: lw $v0, 0x20($v0)
+00000000 00000000 ; 805FFBF8: nop
+00000000 AC220000 ; 805FFBFC: sw $v0, 0x0($at)
+00000000 24080001 ; 805FFC00: addiu $t0, $zero, 0x1
+00000000 8FCC004C ; 805FFC04: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFC08: move $s7, $t6
+00000000 8FCD003C ; 805FFC0C: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFC10: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFC14: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFC18: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFC1C: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFC20: lw $t2, 0x28($fp)
+00000000 8FC1006C ; 805FFC24: lw $at, 0x6c($fp)
+00000000 00000000 ; 805FFC28: nop
+00000000 1420FE06 ; 805FFC2C: bnez $at, 0x805FF448
+00000000 240B0008 ; 805FFC30: addiu $t3, $zero, 0x8
+00000000 8C620018 ; 805FFC34: lw $v0, 0x18($v1)
+00000000 8C670014 ; 805FFC38: lw $a3, 0x14($v1)
+00000000 0817FD82 ; 805FFC3C: j 0x805FF608
+00000000 3C068060 ; 805FFC40: lui $a2, 0x8060
+00000000 8FCC004C ; 805FFC44: lw $t4, 0x4c($fp)
+00000000 01C0B825 ; 805FFC48: move $s7, $t6
+00000000 8FCD003C ; 805FFC4C: lw $t5, 0x3c($fp)
+00000000 8FCF0038 ; 805FFC50: lw $t7, 0x38($fp)
+00000000 8FD80034 ; 805FFC54: lw $t8, 0x34($fp)
+00000000 8FD90030 ; 805FFC58: lw $t9, 0x30($fp)
+00000000 8FDF002C ; 805FFC5C: lw $ra, 0x2c($fp)
+00000000 8FCA0028 ; 805FFC60: lw $t2, 0x28($fp)
+00000000 0817FD12 ; 805FFC64: j 0x805FF448
+00000000 240B0008 ; 805FFC68: addiu $t3, $zero, 0x8
+00000000 AFC00078 ; 805FFC6C: sw $zero, 0x78($fp)
+00000000 8E83000C ; 805FFC70: lw $v1, 0xc($s4)
+00000000 24010039 ; 805FFC74: addiu $at, $zero, 0x39
+00000000 14610011 ; 805FFC78: bne $v1, $at, 0x805FFCC0
+00000000 24020000 ; 805FFC7C: addiu $v0, $zero, 0x0
+00000000 8EA40010 ; 805FFC80: lw $a0, 0x10($s5)
+00000000 3C017FE0 ; 805FFC84: lui $at, 0x7fe0
+00000000 3421018B ; 805FFC88: ori $at, $at, 0x18b
+00000000 00810821 ; 805FFC8C: addu $at, $a0, $at
+00000000 3C05FFE1 ; 805FFC90: lui $a1, 0xffe1
+00000000 34A5018B ; 805FFC94: ori $a1, $a1, 0x18b
+00000000 0025082B ; 805FFC98: sltu $at, $at, $a1
+00000000 14200008 ; 805FFC9C: bnez $at, 0x805FFCC0
+00000000 00000000 ; 805FFCA0: nop
+00000000 30810003 ; 805FFCA4: andi $at, $a0, 0x3
+00000000 14200005 ; 805FFCA8: bnez $at, 0x805FFCC0
+00000000 00000000 ; 805FFCAC: nop
+00000000 8C810188 ; 805FFCB0: lw $at, 0x188($a0)
+00000000 2402000C ; 805FFCB4: addiu $v0, $zero, 0xc
+00000000 00220826 ; 805FFCB8: xor $at, $at, $v0
+00000000 2C220001 ; 805FFCBC: sltiu $v0, $at, 0x1
+00000000 006C0823 ; 805FFCC0: subu $at, $v1, $t4
+00000000 2421FFFE ; 805FFCC4: addiu $at, $at, -0x2
+00000000 AFC10068 ; 805FFCC8: sw $at, 0x68($fp)
+00000000 002C082B ; 805FFCCC: sltu $at, $at, $t4
+00000000 14200002 ; 805FFCD0: bnez $at, 0x805FFCDC
+00000000 AFC10060 ; 805FFCD4: sw $at, 0x60($fp)
+00000000 AFCC0068 ; 805FFCD8: sw $t4, 0x68($fp)
+00000000 02E20825 ; 805FFCDC: or $at, $s7, $v0
+00000000 30210001 ; 805FFCE0: andi $at, $at, 0x1
+00000000 14200002 ; 805FFCE4: bnez $at, 0x805FFCF0
+00000000 24040008 ; 805FFCE8: addiu $a0, $zero, 0x8
+00000000 24040005 ; 805FFCEC: addiu $a0, $zero, 0x5
+00000000 24170000 ; 805FFCF0: addiu $s7, $zero, 0x0
+00000000 8FC10068 ; 805FFCF4: lw $at, 0x68($fp)
+00000000 00000000 ; 805FFCF8: nop
+00000000 0024082B ; 805FFCFC: sltu $at, $at, $a0
+00000000 24050000 ; 805FFD00: addiu $a1, $zero, 0x0
+00000000 10200056 ; 805FFD04: beqz $at, 0x805FFE60
+00000000 AFC40034 ; 805FFD08: sw $a0, 0x34($fp)
+00000000 02C02025 ; 805FFD0C: move $a0, $s6
+00000000 02A02825 ; 805FFD10: move $a1, $s5
+00000000 8FD70060 ; 805FFD14: lw $s7, 0x60($fp)
+00000000 0C18026E ; 805FFD18: jal 0x806009B8
+00000000 02E03025 ; 805FFD1C: move $a2, $s7
+00000000 1040004B ; 805FFD20: beqz $v0, 0x805FFE50
+00000000 00000000 ; 805FFD24: nop
+00000000 8C450004 ; 805FFD28: lw $a1, 0x4($v0)
+00000000 3AE60001 ; 805FFD2C: xori $a2, $s7, 0x1
+00000000 AFC2006C ; 805FFD30: sw $v0, 0x6c($fp)
+00000000 0C18026E ; 805FFD34: jal 0x806009B8
+00000000 00402025 ; 805FFD38: move $a0, $v0
+00000000 24170000 ; 805FFD3C: addiu $s7, $zero, 0x0
+00000000 8FCC004C ; 805FFD40: lw $t4, 0x4c($fp)
+00000000 8FC40034 ; 805FFD44: lw $a0, 0x34($fp)
+00000000 14560045 ; 805FFD48: bne $v0, $s6, 0x805FFE60
+00000000 24050000 ; 805FFD4C: addiu $a1, $zero, 0x0
+00000000 3C017FE0 ; 805FFD50: lui $at, 0x7fe0
+00000000 342101B3 ; 805FFD54: ori $at, $at, 0x1b3
+00000000 8FC2006C ; 805FFD58: lw $v0, 0x6c($fp)
+00000000 00000000 ; 805FFD5C: nop
+00000000 8C420004 ; 805FFD60: lw $v0, 0x4($v0)
+00000000 00000000 ; 805FFD64: nop
+00000000 8C420010 ; 805FFD68: lw $v0, 0x10($v0)
+00000000 00000000 ; 805FFD6C: nop
+00000000 00410821 ; 805FFD70: addu $at, $v0, $at
+00000000 3C03FFE1 ; 805FFD74: lui $v1, 0xffe1
+00000000 346301B3 ; 805FFD78: ori $v1, $v1, 0x1b3
+00000000 0023082B ; 805FFD7C: sltu $at, $at, $v1
+00000000 142001BA ; 805FFD80: bnez $at, 0x8060046C
+00000000 24170000 ; 805FFD84: addiu $s7, $zero, 0x0
+00000000 30410003 ; 805FFD88: andi $at, $v0, 0x3
+00000000 14200034 ; 805FFD8C: bnez $at, 0x805FFE60
+00000000 24050000 ; 805FFD90: addiu $a1, $zero, 0x0
+00000000 8C430000 ; 805FFD94: lw $v1, 0x0($v0)
+00000000 00000000 ; 805FFD98: nop
+00000000 2C610009 ; 805FFD9C: sltiu $at, $v1, 0x9
+00000000 24170000 ; 805FFDA0: addiu $s7, $zero, 0x0
+00000000 1020002E ; 805FFDA4: beqz $at, 0x805FFE60
+00000000 24050000 ; 805FFDA8: addiu $a1, $zero, 0x0
+00000000 8EA40010 ; 805FFDAC: lw $a0, 0x10($s5)
+00000000 00000000 ; 805FFDB0: nop
+00000000 24850004 ; 805FFDB4: addiu $a1, $a0, 0x4
+00000000 24060000 ; 805FFDB8: addiu $a2, $zero, 0x0
+00000000 10C3001C ; 805FFDBC: beq $a2, $v1, 0x805FFE30
+00000000 2417FFFF ; 805FFDC0: addiu $s7, $zero, -0x1
+00000000 00060900 ; 805FFDC4: sll $at, $a2, 0x4
+00000000 00063940 ; 805FFDC8: sll $a3, $a2, 0x5
+00000000 00E10821 ; 805FFDCC: addu $at, $a3, $at
+00000000 00410821 ; 805FFDD0: addu $at, $v0, $at
+00000000 8C280004 ; 805FFDD4: lw $t0, 0x4($at)
+00000000 8C890000 ; 805FFDD8: lw $t1, 0x0($a0)
+00000000 24070000 ; 805FFDDC: addiu $a3, $zero, 0x0
+00000000 11270010 ; 805FFDE0: beq $t1, $a3, 0x805FFE24
+00000000 00A05025 ; 805FFDE4: move $t2, $a1
+00000000 11000005 ; 805FFDE8: beqz $t0, 0x805FFE00
+00000000 00000000 ; 805FFDEC: nop
+00000000 8D410000 ; 805FFDF0: lw $at, 0x0($t2)
+00000000 00000000 ; 805FFDF4: nop
+00000000 10280006 ; 805FFDF8: beq $at, $t0, 0x805FFE14
+00000000 00000000 ; 805FFDFC: nop
+00000000 24E70001 ; 805FFE00: addiu $a3, $a3, 0x1
+00000000 11270007 ; 805FFE04: beq $t1, $a3, 0x805FFE24
+00000000 254A0030 ; 805FFE08: addiu $t2, $t2, 0x30
+00000000 0817FF7A ; 805FFE0C: j 0x805FFDE8
+00000000 00000000 ; 805FFE10: nop
+00000000 00060880 ; 805FFE14: sll $at, $a2, 0x2
+00000000 38E7000F ; 805FFE18: xori $a3, $a3, 0xf
+00000000 00270804 ; 805FFE1C: sllv $at, $a3, $at
+00000000 0037B826 ; 805FFE20: xor $s7, $at, $s7
+00000000 24C60001 ; 805FFE24: addiu $a2, $a2, 0x1
+00000000 14C3FFE6 ; 805FFE28: bne $a2, $v1, 0x805FFDC4
+00000000 00000000 ; 805FFE2C: nop
+00000000 AFD70078 ; 805FFE30: sw $s7, 0x78($fp)
+00000000 8FC4006C ; 805FFE34: lw $a0, 0x6c($fp)
+00000000 0C180144 ; 805FFE38: jal 0x80600510
+00000000 00000000 ; 805FFE3C: nop
+00000000 8FCC004C ; 805FFE40: lw $t4, 0x4c($fp)
+00000000 8FC40034 ; 805FFE44: lw $a0, 0x34($fp)
+00000000 0817FF98 ; 805FFE48: j 0x805FFE60
+00000000 00402825 ; 805FFE4C: move $a1, $v0
+00000000 24170000 ; 805FFE50: addiu $s7, $zero, 0x0
+00000000 24050000 ; 805FFE54: addiu $a1, $zero, 0x0
+00000000 8FCC004C ; 805FFE58: lw $t4, 0x4c($fp)
+00000000 8FC40034 ; 805FFE5C: lw $a0, 0x34($fp)
+00000000 3C028060 ; 805FFE60: lui $v0, 0x8060
+00000000 34413408 ; 805FFE64: ori $at, $v0, 0x3408
+00000000 8C210000 ; 805FFE68: lw $at, 0x0($at)
+00000000 00000000 ; 805FFE6C: nop
+00000000 14240006 ; 805FFE70: bne $at, $a0, 0x805FFE8C
+00000000 00000000 ; 805FFE74: nop
+00000000 344133FC ; 805FFE78: ori $at, $v0, 0x33fc
+00000000 8C210000 ; 805FFE7C: lw $at, 0x0($at)
+00000000 00000000 ; 805FFE80: nop
+00000000 10250157 ; 805FFE84: beq $at, $a1, 0x806003E4
+00000000 00000000 ; 805FFE88: nop
+00000000 34411000 ; 805FFE8C: ori $at, $v0, 0x1000
+00000000 AC200000 ; 805FFE90: sw $zero, 0x0($at)
+00000000 3441100C ; 805FFE94: ori $at, $v0, 0x100c
+00000000 8C220000 ; 805FFE98: lw $v0, 0x0($at)
+00000000 00000000 ; 805FFE9C: nop
+00000000 24420001 ; 805FFEA0: addiu $v0, $v0, 0x1
+00000000 AC220000 ; 805FFEA4: sw $v0, 0x0($at)
+00000000 00020C02 ; 805FFEA8: srl $at, $v0, 0x10
+00000000 1020000C ; 805FFEAC: beqz $at, 0x805FFEE0
+00000000 00000000 ; 805FFEB0: nop
+00000000 3C030001 ; 805FFEB4: lui $v1, 0x1
+00000000 10600005 ; 805FFEB8: beqz $v1, 0x805FFED0
+00000000 3C028061 ; 805FFEBC: lui $v0, 0x8061
+00000000 AC400000 ; 805FFEC0: sw $zero, 0x0($v0)
+00000000 2463FFFF ; 805FFEC4: addiu $v1, $v1, -0x1
+00000000 1460FFFD ; 805FFEC8: bnez $v1, 0x805FFEC0
+00000000 24420004 ; 805FFECC: addiu $v0, $v0, 0x4
+00000000 3C018060 ; 805FFED0: lui $at, 0x8060
+00000000 3421100C ; 805FFED4: ori $at, $at, 0x100c
+00000000 24020001 ; 805FFED8: addiu $v0, $zero, 0x1
+00000000 AC220000 ; 805FFEDC: sw $v0, 0x0($at)
+00000000 AFC50058 ; 805FFEE0: sw $a1, 0x58($fp)
+00000000 3C168060 ; 805FFEE4: lui $s6, 0x8060
+00000000 36C11BF6 ; 805FFEE8: ori $at, $s6, 0x1bf6
+00000000 24020000 ; 805FFEEC: addiu $v0, $zero, 0x0
+00000000 AFC2006C ; 805FFEF0: sw $v0, 0x6c($fp)
+00000000 A4200000 ; 805FFEF4: sh $zero, 0x0($at)
+00000000 36D533B8 ; 805FFEF8: ori $s5, $s6, 0x33b8
+00000000 AEA00000 ; 805FFEFC: sw $zero, 0x0($s5)
+00000000 02602025 ; 805FFF00: move $a0, $s3
+00000000 24050001 ; 805FFF04: addiu $a1, $zero, 0x1
+00000000 0C1801C3 ; 805FFF08: jal 0x8060070C
+00000000 24060000 ; 805FFF0C: addiu $a2, $zero, 0x0
+00000000 96610000 ; 805FFF10: lhu $at, 0x0($s3)
+00000000 8EA20000 ; 805FFF14: lw $v0, 0x0($s5)
+00000000 00000000 ; 805FFF18: nop
+00000000 1441FC89 ; 805FFF1C: bne $v0, $at, 0x805FF144
+00000000 00000000 ; 805FFF20: nop
+00000000 36D56000 ; 805FFF24: ori $s5, $s6, 0x6000
+00000000 AFD50074 ; 805FFF28: sw $s5, 0x74($fp)
+00000000 36C44000 ; 805FFF2C: ori $a0, $s6, 0x4000
+00000000 AFC40070 ; 805FFF30: sw $a0, 0x70($fp)
+00000000 0C180223 ; 805FFF34: jal 0x8060088C
+00000000 02602825 ; 805FFF38: move $a1, $s3
+00000000 02A02025 ; 805FFF3C: move $a0, $s5
+00000000 0C180223 ; 805FFF40: jal 0x8060088C
+00000000 02602825 ; 805FFF44: move $a1, $s3
+00000000 8FC40060 ; 805FFF48: lw $a0, 0x60($fp)
+00000000 00000000 ; 805FFF4C: nop
+00000000 38810001 ; 805FFF50: xori $at, $a0, 0x1
+00000000 14200002 ; 805FFF54: bnez $at, 0x805FFF60
+00000000 24020000 ; 805FFF58: addiu $v0, $zero, 0x0
+00000000 24020004 ; 805FFF5C: addiu $v0, $zero, 0x4
+00000000 27C10070 ; 805FFF60: addiu $at, $fp, 0x70
+00000000 AFC10028 ; 805FFF64: sw $at, 0x28($fp)
+00000000 00220825 ; 805FFF68: or $at, $at, $v0
+00000000 AFC10018 ; 805FFF6C: sw $at, 0x18($fp)
+00000000 36C68000 ; 805FFF70: ori $a2, $s6, 0x8000
+00000000 8FC10034 ; 805FFF74: lw $at, 0x34($fp)
+00000000 00000000 ; 805FFF78: nop
+00000000 24220001 ; 805FFF7C: addiu $v0, $at, 0x1
+00000000 8FC70058 ; 805FFF80: lw $a3, 0x58($fp)
+00000000 00000000 ; 805FFF84: nop
+00000000 24E10010 ; 805FFF88: addiu $at, $a3, 0x10
+00000000 AFC10038 ; 805FFF8C: sw $at, 0x38($fp)
+00000000 8FC10068 ; 805FFF90: lw $at, 0x68($fp)
+00000000 00000000 ; 805FFF94: nop
+00000000 00200827 ; 805FFF98: not $at, $at
+00000000 AFC10024 ; 805FFF9C: sw $at, 0x24($fp)
+00000000 8FC3004C ; 805FFFA0: lw $v1, 0x4c($fp)
+00000000 00000000 ; 805FFFA4: nop
+00000000 24610001 ; 805FFFA8: addiu $at, $v1, 0x1
+00000000 AFC10020 ; 805FFFAC: sw $at, 0x20($fp)
+00000000 24170001 ; 805FFFB0: addiu $s7, $zero, 0x1
+00000000 24050002 ; 805FFFB4: addiu $a1, $zero, 0x2
+00000000 3C018060 ; 805FFFB8: lui $at, 0x8060
+00000000 342833B8 ; 805FFFBC: ori $t0, $at, 0x33b8
+00000000 240905F0 ; 805FFFC0: addiu $t1, $zero, 0x5f0
+00000000 3C01801F ; 805FFFC4: lui $at, 0x801f
+00000000 3421FFFC ; 805FFFC8: ori $at, $at, 0xfffc
+00000000 AFC1002C ; 805FFFCC: sw $at, 0x2c($fp)
+00000000 3C018002 ; 805FFFD0: lui $at, 0x8002
+00000000 34219800 ; 805FFFD4: ori $at, $at, 0x9800
+00000000 AFC1003C ; 805FFFD8: sw $at, 0x3c($fp)
+00000000 240A0001 ; 805FFFDC: addiu $t2, $zero, 0x1
+00000000 AFC80040 ; 805FFFE0: sw $t0, 0x40($fp)
+00000000 114200EE ; 805FFFE4: beq $t2, $v0, 0x806003A0
+00000000 AFC2001C ; 805FFFE8: sw $v0, 0x1c($fp)
+00000000 8FC10068 ; 805FFFEC: lw $at, 0x68($fp)
+00000000 00000000 ; 805FFFF0: nop
+00000000 002A1023 ; 805FFFF4: subu $v0, $at, $t2
+00000000 AFC20044 ; 805FFFF8: sw $v0, 0x44($fp)
+00000000 8FC20024 ; 805FFFFC: lw $v0, 0x24($fp)
+00000000 00000000 ; 80600000: nop
+00000000 01425821 ; 80600004: addu $t3, $t2, $v0
+00000000 8FC20020 ; 80600008: lw $v0, 0x20($fp)
+00000000 00000000 ; 8060000C: nop
+00000000 004A6023 ; 80600010: subu $t4, $v0, $t2
+00000000 01431021 ; 80600014: addu $v0, $t2, $v1
+00000000 AFC2005C ; 80600018: sw $v0, 0x5c($fp)
+00000000 24160000 ; 8060001C: addiu $s6, $zero, 0x0
+00000000 AFCA0030 ; 80600020: sw $t2, 0x30($fp)
+00000000 002A502B ; 80600024: sltu $t2, $at, $t2
+00000000 8FCD0028 ; 80600028: lw $t5, 0x28($fp)
+00000000 AFCB0054 ; 8060002C: sw $t3, 0x54($fp)
+00000000 AFCC0050 ; 80600030: sw $t4, 0x50($fp)
+00000000 12C500D3 ; 80600034: beq $s6, $a1, 0x80600384
+00000000 AFCA0048 ; 80600038: sw $t2, 0x48($fp)
+00000000 8D010000 ; 8060003C: lw $at, 0x0($t0)
+00000000 00000000 ; 80600040: nop
+00000000 102900CF ; 80600044: beq $at, $t1, 0x80600384
+00000000 00000000 ; 80600048: nop
+00000000 00960826 ; 8060004C: xor $at, $a0, $s6
+00000000 2C210001 ; 80600050: sltiu $at, $at, 0x1
+00000000 0141A824 ; 80600054: and $s5, $t2, $at
+00000000 16B70018 ; 80600058: bne $s5, $s7, 0x806000BC
+00000000 00000000 ; 8060005C: nop
+00000000 10E000AC ; 80600060: beqz $a3, 0x80600314
+00000000 00000000 ; 80600064: nop
+00000000 14800005 ; 80600068: bnez $a0, 0x80600080
+00000000 01601025 ; 8060006C: move $v0, $t3
+00000000 8CE1000C ; 80600070: lw $at, 0xc($a3)
+00000000 8FC20044 ; 80600074: lw $v0, 0x44($fp)
+00000000 00000000 ; 80600078: nop
+00000000 00411021 ; 8060007C: addu $v0, $v0, $at
+00000000 1160006F ; 80600080: beqz $t3, 0x80600240
+00000000 00021080 ; 80600084: sll $v0, $v0, 0x2
+00000000 8FC1006C ; 80600088: lw $at, 0x6c($fp)
+00000000 00000000 ; 8060008C: nop
+00000000 1020009B ; 80600090: beqz $at, 0x80600300
+00000000 00000000 ; 80600094: nop
+00000000 8CE1000C ; 80600098: lw $at, 0xc($a3)
+00000000 00000000 ; 8060009C: nop
+00000000 2421FFFF ; 806000A0: addiu $at, $at, -0x1
+00000000 0161082B ; 806000A4: sltu $at, $t3, $at
+00000000 10200098 ; 806000A8: beqz $at, 0x8060030C
+00000000 00000000 ; 806000AC: nop
+00000000 8FC10038 ; 806000B0: lw $at, 0x38($fp)
+00000000 0818003F ; 806000B4: j 0x806000FC
+00000000 00221021 ; 806000B8: addu $v0, $at, $v0
+00000000 2EC10001 ; 806000BC: sltiu $at, $s6, 0x1
+00000000 14200003 ; 806000C0: bnez $at, 0x806000D0
+00000000 01801025 ; 806000C4: move $v0, $t4
+00000000 8FC2005C ; 806000C8: lw $v0, 0x5c($fp)
+00000000 00000000 ; 806000CC: nop
+00000000 10400090 ; 806000D0: beqz $v0, 0x80600314
+00000000 00000000 ; 806000D4: nop
+00000000 8E81000C ; 806000D8: lw $at, 0xc($s4)
+00000000 00000000 ; 806000DC: nop
+00000000 2421FFFF ; 806000E0: addiu $at, $at, -0x1
+00000000 0041082B ; 806000E4: sltu $at, $v0, $at
+00000000 1020008A ; 806000E8: beqz $at, 0x80600314
+00000000 00000000 ; 806000EC: nop
+00000000 00020880 ; 806000F0: sll $at, $v0, 0x2
+00000000 26820010 ; 806000F4: addiu $v0, $s4, 0x10
+00000000 00411021 ; 806000F8: addu $v0, $v0, $at
+00000000 8C440000 ; 806000FC: lw $a0, 0x0($v0)
+00000000 3C01801F ; 80600100: lui $at, 0x801f
+00000000 3421FFF8 ; 80600104: ori $at, $at, 0xfff8
+00000000 0024082B ; 80600108: sltu $at, $at, $a0
+00000000 1420FC0D ; 8060010C: bnez $at, 0x805FF144
+00000000 00000000 ; 80600110: nop
+00000000 3C018001 ; 80600114: lui $at, 0x8001
+00000000 0081082B ; 80600118: sltu $at, $a0, $at
+00000000 1420FC09 ; 8060011C: bnez $at, 0x805FF144
+00000000 00000000 ; 80600120: nop
+00000000 30810003 ; 80600124: andi $at, $a0, 0x3
+00000000 1420FC06 ; 80600128: bnez $at, 0x805FF144
+00000000 00000000 ; 8060012C: nop
+00000000 94810002 ; 80600130: lhu $at, 0x2($a0)
+00000000 00000000 ; 80600134: nop
+00000000 1437FC02 ; 80600138: bne $at, $s7, 0x805FF144
+00000000 00000000 ; 8060013C: nop
+00000000 94820000 ; 80600140: lhu $v0, 0x0($a0)
+00000000 00000000 ; 80600144: nop
+00000000 2441EFFF ; 80600148: addiu $at, $v0, -0x1001
+00000000 3021FFFF ; 8060014C: andi $at, $at, 0xffff
+00000000 3403F001 ; 80600150: ori $v1, $zero, 0xf001
+00000000 0023082B ; 80600154: sltu $at, $at, $v1
+00000000 1420FBFA ; 80600158: bnez $at, 0x805FF144
+00000000 00000000 ; 8060015C: nop
+00000000 00020840 ; 80600160: sll $at, $v0, 0x1
+00000000 24210004 ; 80600164: addiu $at, $at, 0x4
+00000000 3021FFFE ; 80600168: andi $at, $at, 0xfffe
+00000000 3C038020 ; 8060016C: lui $v1, 0x8020
+00000000 00610823 ; 80600170: subu $at, $v1, $at
+00000000 0024082B ; 80600174: sltu $at, $at, $a0
+00000000 1420FBF2 ; 80600178: bnez $at, 0x805FF144
+00000000 00000000 ; 8060017C: nop
+00000000 94830004 ; 80600180: lhu $v1, 0x4($a0)
+00000000 00000000 ; 80600184: nop
+00000000 2C610002 ; 80600188: sltiu $at, $v1, 0x2
+00000000 1420FBED ; 8060018C: bnez $at, 0x805FF144
+00000000 00000000 ; 80600190: nop
+00000000 94850006 ; 80600194: lhu $a1, 0x6($a0)
+00000000 00000000 ; 80600198: nop
+00000000 00A3082B ; 8060019C: sltu $at, $a1, $v1
+00000000 1420FBE8 ; 806001A0: bnez $at, 0x805FF144
+00000000 00000000 ; 806001A4: nop
+00000000 3041FFFF ; 806001A8: andi $at, $v0, 0xffff
+00000000 0025082B ; 806001AC: sltu $at, $at, $a1
+00000000 1420FBE4 ; 806001B0: bnez $at, 0x805FF144
+00000000 00000000 ; 806001B4: nop
+00000000 01A0B825 ; 806001B8: move $s7, $t5
+00000000 8DA50000 ; 806001BC: lw $a1, 0x0($t5)
+00000000 AFC60064 ; 806001C0: sw $a2, 0x64($fp)
+00000000 8FD9003C ; 806001C4: lw $t9, 0x3c($fp)
+00000000 00000000 ; 806001C8: nop
+00000000 0320F809 ; 806001CC: jalr $t9
+00000000 02C03825 ; 806001D0: move $a3, $s6
+00000000 8FC40064 ; 806001D4: lw $a0, 0x64($fp)
+00000000 00000000 ; 806001D8: nop
+00000000 94810000 ; 806001DC: lhu $at, 0x0($a0)
+00000000 00000000 ; 806001E0: nop
+00000000 2C2105F1 ; 806001E4: sltiu $at, $at, 0x5f1
+00000000 1020FBD6 ; 806001E8: beqz $at, 0x805FF144
+00000000 00000000 ; 806001EC: nop
+00000000 12A00002 ; 806001F0: beqz $s5, 0x806001FC
+00000000 24060000 ; 806001F4: addiu $a2, $zero, 0x0
+00000000 27C60078 ; 806001F8: addiu $a2, $fp, 0x78
+00000000 24050000 ; 806001FC: addiu $a1, $zero, 0x0
+00000000 0C1801C3 ; 80600200: jal 0x8060070C
+00000000 0080A825 ; 80600204: move $s5, $a0
+00000000 02E06825 ; 80600208: move $t5, $s7
+00000000 8EE60000 ; 8060020C: lw $a2, 0x0($s7)
+00000000 AEF50000 ; 80600210: sw $s5, 0x0($s7)
+00000000 8FC3004C ; 80600214: lw $v1, 0x4c($fp)
+00000000 8FC40060 ; 80600218: lw $a0, 0x60($fp)
+00000000 8FC70058 ; 8060021C: lw $a3, 0x58($fp)
+00000000 24050002 ; 80600220: addiu $a1, $zero, 0x2
+00000000 8FC80040 ; 80600224: lw $t0, 0x40($fp)
+00000000 240905F0 ; 80600228: addiu $t1, $zero, 0x5f0
+00000000 8FCB0054 ; 8060022C: lw $t3, 0x54($fp)
+00000000 8FCC0050 ; 80600230: lw $t4, 0x50($fp)
+00000000 8FCA0048 ; 80600234: lw $t2, 0x48($fp)
+00000000 081800C5 ; 80600238: j 0x80600314
+00000000 24170001 ; 8060023C: addiu $s7, $zero, 0x1
+00000000 8FC10038 ; 80600240: lw $at, 0x38($fp)
+00000000 00000000 ; 80600244: nop
+00000000 00220821 ; 80600248: addu $at, $at, $v0
+00000000 8C350000 ; 8060024C: lw $s5, 0x0($at)
+00000000 8FC1002C ; 80600250: lw $at, 0x2c($fp)
+00000000 00000000 ; 80600254: nop
+00000000 0035082B ; 80600258: sltu $at, $at, $s5
+00000000 1420002D ; 8060025C: bnez $at, 0x80600314
+00000000 00000000 ; 80600260: nop
+00000000 3C018001 ; 80600264: lui $at, 0x8001
+00000000 02A1082B ; 80600268: sltu $at, $s5, $at
+00000000 14200029 ; 8060026C: bnez $at, 0x80600314
+00000000 00000000 ; 80600270: nop
+00000000 32A10003 ; 80600274: andi $at, $s5, 0x3
+00000000 14200026 ; 80600278: bnez $at, 0x80600314
+00000000 00000000 ; 8060027C: nop
+00000000 96A10002 ; 80600280: lhu $at, 0x2($s5)
+00000000 00000000 ; 80600284: nop
+00000000 14200022 ; 80600288: bnez $at, 0x80600314
+00000000 00000000 ; 8060028C: nop
+00000000 96A20000 ; 80600290: lhu $v0, 0x0($s5)
+00000000 00000000 ; 80600294: nop
+00000000 2441FFFF ; 80600298: addiu $at, $v0, -0x1
+00000000 3021FFFF ; 8060029C: andi $at, $at, 0xffff
+00000000 2C2105F0 ; 806002A0: sltiu $at, $at, 0x5f0
+00000000 1020001B ; 806002A4: beqz $at, 0x80600314
+00000000 00000000 ; 806002A8: nop
+00000000 AFCD0014 ; 806002AC: sw $t5, 0x14($fp)
+00000000 00020840 ; 806002B0: sll $at, $v0, 0x1
+00000000 24210004 ; 806002B4: addiu $at, $at, 0x4
+00000000 3021FFFE ; 806002B8: andi $at, $at, 0xfffe
+00000000 3C028020 ; 806002BC: lui $v0, 0x8020
+00000000 00410823 ; 806002C0: subu $at, $v0, $at
+00000000 0035082B ; 806002C4: sltu $at, $at, $s5
+00000000 10200017 ; 806002C8: beqz $at, 0x80600328
+00000000 AFC60064 ; 806002CC: sw $a2, 0x64($fp)
+00000000 8FC3004C ; 806002D0: lw $v1, 0x4c($fp)
+00000000 8FC40060 ; 806002D4: lw $a0, 0x60($fp)
+00000000 8FC70058 ; 806002D8: lw $a3, 0x58($fp)
+00000000 8FC60064 ; 806002DC: lw $a2, 0x64($fp)
+00000000 24050002 ; 806002E0: addiu $a1, $zero, 0x2
+00000000 8FC80040 ; 806002E4: lw $t0, 0x40($fp)
+00000000 8FCB0054 ; 806002E8: lw $t3, 0x54($fp)
+00000000 8FCC0050 ; 806002EC: lw $t4, 0x50($fp)
+00000000 8FCA0048 ; 806002F0: lw $t2, 0x48($fp)
+00000000 8FCD0014 ; 806002F4: lw $t5, 0x14($fp)
+00000000 081800C5 ; 806002F8: j 0x80600314
+00000000 240905F0 ; 806002FC: addiu $t1, $zero, 0x5f0
+00000000 24010000 ; 80600300: addiu $at, $zero, 0x0
+00000000 081800C5 ; 80600304: j 0x80600314
+00000000 AFC1006C ; 80600308: sw $at, 0x6c($fp)
+00000000 24010001 ; 8060030C: addiu $at, $zero, 0x1
+00000000 AFC1006C ; 80600310: sw $at, 0x6c($fp)
+00000000 26D60001 ; 80600314: addiu $s6, $s6, 0x1
+00000000 16C5FF48 ; 80600318: bne $s6, $a1, 0x8060003C
+00000000 25AD0004 ; 8060031C: addiu $t5, $t5, 0x4
+00000000 081800E1 ; 80600320: j 0x80600384
+00000000 00000000 ; 80600324: nop
+00000000 8FC10018 ; 80600328: lw $at, 0x18($fp)
+00000000 00000000 ; 8060032C: nop
+00000000 8C240000 ; 80600330: lw $a0, 0x0($at)
+00000000 0C180223 ; 80600334: jal 0x8060088C
+00000000 02A02825 ; 80600338: move $a1, $s5
+00000000 27C60078 ; 8060033C: addiu $a2, $fp, 0x78
+00000000 02A02025 ; 80600340: move $a0, $s5
+00000000 0C1801C3 ; 80600344: jal 0x8060070C
+00000000 24050000 ; 80600348: addiu $a1, $zero, 0x0
+00000000 24010001 ; 8060034C: addiu $at, $zero, 0x1
+00000000 AFC1006C ; 80600350: sw $at, 0x6c($fp)
+00000000 8FC3004C ; 80600354: lw $v1, 0x4c($fp)
+00000000 8FC40060 ; 80600358: lw $a0, 0x60($fp)
+00000000 8FC70058 ; 8060035C: lw $a3, 0x58($fp)
+00000000 8FC60064 ; 80600360: lw $a2, 0x64($fp)
+00000000 24050002 ; 80600364: addiu $a1, $zero, 0x2
+00000000 8FC80040 ; 80600368: lw $t0, 0x40($fp)
+00000000 8FCB0054 ; 8060036C: lw $t3, 0x54($fp)
+00000000 8FCC0050 ; 80600370: lw $t4, 0x50($fp)
+00000000 8FCA0048 ; 80600374: lw $t2, 0x48($fp)
+00000000 8FCD0014 ; 80600378: lw $t5, 0x14($fp)
+00000000 081800C5 ; 8060037C: j 0x80600314
+00000000 240905F0 ; 80600380: addiu $t1, $zero, 0x5f0
+00000000 8FCA0030 ; 80600384: lw $t2, 0x30($fp)
+00000000 00000000 ; 80600388: nop
+00000000 254A0001 ; 8060038C: addiu $t2, $t2, 0x1
+00000000 8FC2001C ; 80600390: lw $v0, 0x1c($fp)
+00000000 00000000 ; 80600394: nop
+00000000 1542FF14 ; 80600398: bne $t2, $v0, 0x805FFFEC
+00000000 00000000 ; 8060039C: nop
+00000000 3C058060 ; 806003A0: lui $a1, 0x8060
+00000000 34A13408 ; 806003A4: ori $at, $a1, 0x3408
+00000000 8FC20034 ; 806003A8: lw $v0, 0x34($fp)
+00000000 00000000 ; 806003AC: nop
+00000000 AC220000 ; 806003B0: sw $v0, 0x0($at)
+00000000 34A13404 ; 806003B4: ori $at, $a1, 0x3404
+00000000 8FC20078 ; 806003B8: lw $v0, 0x78($fp)
+00000000 00000000 ; 806003BC: nop
+00000000 AC220000 ; 806003C0: sw $v0, 0x0($at)
+00000000 34A133FC ; 806003C4: ori $at, $a1, 0x33fc
+00000000 10E0002A ; 806003C8: beqz $a3, 0x80600474
+00000000 AC270000 ; 806003CC: sw $a3, 0x0($at)
+00000000 8FC10058 ; 806003D0: lw $at, 0x58($fp)
+00000000 00000000 ; 806003D4: nop
+00000000 8C220004 ; 806003D8: lw $v0, 0x4($at)
+00000000 0818011E ; 806003DC: j 0x80600478
+00000000 00000000 ; 806003E0: nop
+00000000 10A0000D ; 806003E4: beqz $a1, 0x8060041C
+00000000 00000000 ; 806003E8: nop
+00000000 8CA10004 ; 806003EC: lw $at, 0x4($a1)
+00000000 3C038060 ; 806003F0: lui $v1, 0x8060
+00000000 34643400 ; 806003F4: ori $a0, $v1, 0x3400
+00000000 8C840000 ; 806003F8: lw $a0, 0x0($a0)
+00000000 00000000 ; 806003FC: nop
+00000000 1481FEA2 ; 80600400: bne $a0, $at, 0x805FFE8C
+00000000 00000000 ; 80600404: nop
+00000000 34613404 ; 80600408: ori $at, $v1, 0x3404
+00000000 8C210000 ; 8060040C: lw $at, 0x0($at)
+00000000 00000000 ; 80600410: nop
+00000000 1437FE9D ; 80600414: bne $at, $s7, 0x805FFE8C
+00000000 00000000 ; 80600418: nop
+00000000 3C038060 ; 8060041C: lui $v1, 0x8060
+00000000 34611000 ; 80600420: ori $at, $v1, 0x1000
+00000000 8C210000 ; 80600424: lw $at, 0x0($at)
+00000000 00000000 ; 80600428: nop
+00000000 1434FE97 ; 8060042C: bne $at, $s4, 0x805FFE8C
+00000000 00000000 ; 80600430: nop
+00000000 8E810004 ; 80600434: lw $at, 0x4($s4)
+00000000 34631004 ; 80600438: ori $v1, $v1, 0x1004
+00000000 8C630000 ; 8060043C: lw $v1, 0x0($v1)
+00000000 00000000 ; 80600440: nop
+00000000 1461FE91 ; 80600444: bne $v1, $at, 0x805FFE8C
+00000000 00000000 ; 80600448: nop
+00000000 3C038060 ; 8060044C: lui $v1, 0x8060
+00000000 34611008 ; 80600450: ori $at, $v1, 0x1008
+00000000 8C210000 ; 80600454: lw $at, 0x0($at)
+00000000 00000000 ; 80600458: nop
+00000000 142CFE8B ; 8060045C: bne $at, $t4, 0x805FFE8C
+00000000 00000000 ; 80600460: nop
+00000000 0817FC51 ; 80600464: j 0x805FF144
+00000000 34731010 ; 80600468: ori $s3, $v1, 0x1010
+00000000 0817FF98 ; 8060046C: j 0x805FFE60
+00000000 24050000 ; 80600470: addiu $a1, $zero, 0x0
+00000000 24020000 ; 80600474: addiu $v0, $zero, 0x0
+00000000 34A13400 ; 80600478: ori $at, $a1, 0x3400
+00000000 AC220000 ; 8060047C: sw $v0, 0x0($at)
+00000000 34A31BF6 ; 80600480: ori $v1, $a1, 0x1bf6
+00000000 34A41014 ; 80600484: ori $a0, $a1, 0x1014
+00000000 34A133B8 ; 80600488: ori $at, $a1, 0x33b8
+00000000 8C220000 ; 8060048C: lw $v0, 0x0($at)
+00000000 34A51BF4 ; 80600490: ori $a1, $a1, 0x1bf4
+00000000 00403025 ; 80600494: move $a2, $v0
+00000000 10C0000C ; 80600498: beqz $a2, 0x806004CC
+00000000 00603825 ; 8060049C: move $a3, $v1
+00000000 94E10000 ; 806004A0: lhu $at, 0x0($a3)
+00000000 00000000 ; 806004A4: nop
+00000000 00010880 ; 806004A8: sll $at, $at, 0x2
+00000000 00253821 ; 806004AC: addu $a3, $at, $a1
+00000000 94E70000 ; 806004B0: lhu $a3, 0x0($a3)
+00000000 00000000 ; 806004B4: nop
+00000000 A4870000 ; 806004B8: sh $a3, 0x0($a0)
+00000000 00233821 ; 806004BC: addu $a3, $at, $v1
+00000000 24C6FFFF ; 806004C0: addiu $a2, $a2, -0x1
+00000000 14C0FFF6 ; 806004C4: bnez $a2, 0x806004A0
+00000000 24840002 ; 806004C8: addiu $a0, $a0, 0x2
+00000000 3C018060 ; 806004CC: lui $at, 0x8060
+00000000 34331010 ; 806004D0: ori $s3, $at, 0x1010
+00000000 A6620000 ; 806004D4: sh $v0, 0x0($s3)
+00000000 34221004 ; 806004D8: ori $v0, $at, 0x1004
+00000000 8E830004 ; 806004DC: lw $v1, 0x4($s4)
+00000000 00000000 ; 806004E0: nop
+00000000 AC430000 ; 806004E4: sw $v1, 0x0($v0)
+00000000 34221008 ; 806004E8: ori $v0, $at, 0x1008
+00000000 8FC3004C ; 806004EC: lw $v1, 0x4c($fp)
+00000000 00000000 ; 806004F0: nop
+00000000 AC430000 ; 806004F4: sw $v1, 0x0($v0)
+00000000 34211000 ; 806004F8: ori $at, $at, 0x1000
+00000000 0817FC51 ; 806004FC: j 0x805FF144
+00000000 AC340000 ; 80600500: sw $s4, 0x0($at)
+00000000 04170001 ; 80600504: .word 0x04170001 (alignment padding)
+00000000 04170001 ; 80600508: .word 0x04170001 (alignment padding)
+00000000 04170001 ; 8060050C: .word 0x04170001 (alignment padding)
+00000000 27BDFFF0 ; 80600510: addiu $sp, $sp, -0x10
+00000000 AFBF000C ; 80600514: sw $ra, 0xc($sp)
+00000000 AFBE0008 ; 80600518: sw $fp, 0x8($sp)
+00000000 AFB00004 ; 8060051C: sw $s0, 0x4($sp)
+00000000 03A0F025 ; 80600520: move $fp, $sp
+00000000 24100000 ; 80600524: addiu $s0, $zero, 0x0
+00000000 24050103 ; 80600528: addiu $a1, $zero, 0x103
+00000000 24060004 ; 8060052C: addiu $a2, $zero, 0x4
+00000000 0C180176 ; 80600530: jal 0x806005D8
+00000000 24070000 ; 80600534: addiu $a3, $zero, 0x0
+00000000 1040001F ; 80600538: beqz $v0, 0x806005B8
+00000000 00000000 ; 8060053C: nop
+00000000 8C440000 ; 80600540: lw $a0, 0x0($v0)
+00000000 0C18023F ; 80600544: jal 0x806008FC
+00000000 24050004 ; 80600548: addiu $a1, $zero, 0x4
+00000000 1040001A ; 8060054C: beqz $v0, 0x806005B8
+00000000 00000000 ; 80600550: nop
+00000000 8C43000C ; 80600554: lw $v1, 0xc($v0)
+00000000 00000000 ; 80600558: nop
+00000000 2461FFFD ; 8060055C: addiu $at, $v1, -0x3
+00000000 2C210FFD ; 80600560: sltiu $at, $at, 0xffd
+00000000 10200014 ; 80600564: beqz $at, 0x806005B8
+00000000 00000000 ; 80600568: nop
+00000000 00030880 ; 8060056C: sll $at, $v1, 0x2
+00000000 3C03801F ; 80600570: lui $v1, 0x801f
+00000000 3463FFEC ; 80600574: ori $v1, $v1, 0xffec
+00000000 00610823 ; 80600578: subu $at, $v1, $at
+00000000 0022082B ; 8060057C: sltu $at, $at, $v0
+00000000 24100000 ; 80600580: addiu $s0, $zero, 0x0
+00000000 14200002 ; 80600584: bnez $at, 0x80600590
+00000000 24030000 ; 80600588: addiu $v1, $zero, 0x0
+00000000 00401825 ; 8060058C: move $v1, $v0
+00000000 30410003 ; 80600590: andi $at, $v0, 0x3
+00000000 0001082B ; 80600594: sltu $at, $zero, $at
+00000000 14200002 ; 80600598: bnez $at, 0x806005A4
+00000000 24040000 ; 8060059C: addiu $a0, $zero, 0x0
+00000000 00602025 ; 806005A0: move $a0, $v1
+00000000 3C018001 ; 806005A4: lui $at, 0x8001
+00000000 0041082B ; 806005A8: sltu $at, $v0, $at
+00000000 14200002 ; 806005AC: bnez $at, 0x806005B8
+00000000 00000000 ; 806005B0: nop
+00000000 00808025 ; 806005B4: move $s0, $a0
+00000000 02001025 ; 806005B8: move $v0, $s0
+00000000 03C0E825 ; 806005BC: move $sp, $fp
+00000000 8FB00004 ; 806005C0: lw $s0, 0x4($sp)
+00000000 8FBE0008 ; 806005C4: lw $fp, 0x8($sp)
+00000000 8FBF000C ; 806005C8: lw $ra, 0xc($sp)
+00000000 00000000 ; 806005CC: nop
+00000000 03E00008 ; 806005D0: jr $ra
+00000000 27BD0010 ; 806005D4: addiu $sp, $sp, 0x10
+00000000 3C01801F ; 806005D8: lui $at, 0x801f
+00000000 3421FFF0 ; 806005DC: ori $at, $at, 0xfff0
+00000000 0024082B ; 806005E0: sltu $at, $at, $a0
+00000000 14200047 ; 806005E4: bnez $at, 0x80600704
+00000000 24020000 ; 806005E8: addiu $v0, $zero, 0x0
+00000000 3C018001 ; 806005EC: lui $at, 0x8001
+00000000 0081082B ; 806005F0: sltu $at, $a0, $at
+00000000 14200043 ; 806005F4: bnez $at, 0x80600704
+00000000 00000000 ; 806005F8: nop
+00000000 30810003 ; 806005FC: andi $at, $a0, 0x3
+00000000 14200040 ; 80600600: bnez $at, 0x80600704
+00000000 00000000 ; 80600604: nop
+00000000 8C83000C ; 80600608: lw $v1, 0xc($a0)
+00000000 00000000 ; 8060060C: nop
+00000000 2C610101 ; 80600610: sltiu $at, $v1, 0x101
+00000000 1020003B ; 80600614: beqz $at, 0x80600704
+00000000 00000000 ; 80600618: nop
+00000000 000308C0 ; 8060061C: sll $at, $v1, 0x3
+00000000 3C08801F ; 80600620: lui $t0, 0x801f
+00000000 3508FFF0 ; 80600624: ori $t0, $t0, 0xfff0
+00000000 01010823 ; 80600628: subu $at, $t0, $at
+00000000 0024082B ; 8060062C: sltu $at, $at, $a0
+00000000 14200034 ; 80600630: bnez $at, 0x80600704
+00000000 00000000 ; 80600634: nop
+00000000 27BDFFF8 ; 80600638: addiu $sp, $sp, -0x8
+00000000 AFBF0004 ; 8060063C: sw $ra, 0x4($sp)
+00000000 AFBE0000 ; 80600640: sw $fp, 0x0($sp)
+00000000 03A0F025 ; 80600644: move $fp, $sp
+00000000 24680001 ; 80600648: addiu $t0, $v1, 0x1
+00000000 24890010 ; 8060064C: addiu $t1, $a0, 0x10
+00000000 2508FFFF ; 80600650: addiu $t0, $t0, -0x1
+00000000 11000027 ; 80600654: beqz $t0, 0x806006F4
+00000000 00000000 ; 80600658: nop
+00000000 252A0008 ; 8060065C: addiu $t2, $t1, 0x8
+00000000 8D230000 ; 80600660: lw $v1, 0x0($t1)
+00000000 00000000 ; 80600664: nop
+00000000 3061FFFF ; 80600668: andi $at, $v1, 0xffff
+00000000 1425FFF8 ; 8060066C: bne $at, $a1, 0x80600650
+00000000 01404825 ; 80600670: move $t1, $t2
+00000000 10E00004 ; 80600674: beqz $a3, 0x80600688
+00000000 00000000 ; 80600678: nop
+00000000 8D41FFFC ; 8060067C: lw $at, -0x4($t2)
+00000000 00000000 ; 80600680: nop
+00000000 ACE10000 ; 80600684: sw $at, 0x0($a3)
+00000000 00030C02 ; 80600688: srl $at, $v1, 0x10
+00000000 24250010 ; 8060068C: addiu $a1, $at, 0x10
+00000000 00A60821 ; 80600690: addu $at, $a1, $a2
+00000000 8C870000 ; 80600694: lw $a3, 0x0($a0)
+00000000 00000000 ; 80600698: nop
+00000000 00E1082B ; 8060069C: sltu $at, $a3, $at
+00000000 14200014 ; 806006A0: bnez $at, 0x806006F4
+00000000 00000000 ; 806006A4: nop
+00000000 00A42021 ; 806006A8: addu $a0, $a1, $a0
+00000000 3C010003 ; 806006AC: lui $at, 0x3
+00000000 00610824 ; 806006B0: and $at, $v1, $at
+00000000 0001082B ; 806006B4: sltu $at, $zero, $at
+00000000 24020000 ; 806006B8: addiu $v0, $zero, 0x0
+00000000 14200002 ; 806006BC: bnez $at, 0x806006C8
+00000000 24030000 ; 806006C0: addiu $v1, $zero, 0x0
+00000000 00801825 ; 806006C4: move $v1, $a0
+00000000 3C018020 ; 806006C8: lui $at, 0x8020
+00000000 00260823 ; 806006CC: subu $at, $at, $a2
+00000000 0024082B ; 806006D0: sltu $at, $at, $a0
+00000000 14200002 ; 806006D4: bnez $at, 0x806006E0
+00000000 24050000 ; 806006D8: addiu $a1, $zero, 0x0
+00000000 00602825 ; 806006DC: move $a1, $v1
+00000000 3C018001 ; 806006E0: lui $at, 0x8001
+00000000 0081082B ; 806006E4: sltu $at, $a0, $at
+00000000 14200002 ; 806006E8: bnez $at, 0x806006F4
+00000000 00000000 ; 806006EC: nop
+00000000 00A01025 ; 806006F0: move $v0, $a1
+00000000 03C0E825 ; 806006F4: move $sp, $fp
+00000000 8FBE0000 ; 806006F8: lw $fp, 0x0($sp)
+00000000 8FBF0004 ; 806006FC: lw $ra, 0x4($sp)
+00000000 27BD0008 ; 80600700: addiu $sp, $sp, 0x8
+00000000 03E00008 ; 80600704: jr $ra
+00000000 00000000 ; 80600708: nop
+00000000 27BDFFF8 ; 8060070C: addiu $sp, $sp, -0x8
+00000000 AFBF0004 ; 80600710: sw $ra, 0x4($sp)
+00000000 AFBE0000 ; 80600714: sw $fp, 0x0($sp)
+00000000 03A0F025 ; 80600718: move $fp, $sp
+00000000 24820004 ; 8060071C: addiu $v0, $a0, 0x4
+00000000 94830000 ; 80600720: lhu $v1, 0x0($a0)
+00000000 240B0000 ; 80600724: addiu $t3, $zero, 0x0
+00000000 3C018060 ; 80600728: lui $at, 0x8060
+00000000 342433BC ; 8060072C: ori $a0, $at, 0x33bc
+00000000 3C078061 ; 80600730: lui $a3, 0x8061
+00000000 3428100C ; 80600734: ori $t0, $at, 0x100c
+00000000 34291BF4 ; 80600738: ori $t1, $at, 0x1bf4
+00000000 342A33B8 ; 8060073C: ori $t2, $at, 0x33b8
+00000000 240C05F0 ; 80600740: addiu $t4, $zero, 0x5f0
+00000000 1060004B ; 80600744: beqz $v1, 0x80600874
+00000000 342D1BF6 ; 80600748: ori $t5, $at, 0x1bf6
+00000000 944E0000 ; 8060074C: lhu $t6, 0x0($v0)
+00000000 10C0000C ; 80600750: beqz $a2, 0x80600784
+00000000 00000000 ; 80600754: nop
+00000000 8CC10000 ; 80600758: lw $at, 0x0($a2)
+00000000 000E7AC2 ; 8060075C: srl $t7, $t6, 0xb
+00000000 31EF001C ; 80600760: andi $t7, $t7, 0x1c
+00000000 01E10806 ; 80600764: srlv $at, $at, $t7
+00000000 302F000F ; 80600768: andi $t7, $at, 0xf
+00000000 2DE10008 ; 8060076C: sltiu $at, $t7, 0x8
+00000000 1020003D ; 80600770: beqz $at, 0x80600868
+00000000 00000000 ; 80600774: nop
+00000000 000F0B40 ; 80600778: sll $at, $t7, 0xd
+00000000 31CE1FFF ; 8060077C: andi $t6, $t6, 0x1fff
+00000000 002E7025 ; 80600780: or $t6, $at, $t6
+00000000 31C11800 ; 80600784: andi $at, $t6, 0x1800
+00000000 0001782B ; 80600788: sltu $t7, $zero, $at
+00000000 000E0B02 ; 8060078C: srl $at, $t6, 0xc
+00000000 3021001E ; 80600790: andi $at, $at, 0x1e
+00000000 002F0825 ; 80600794: or $at, $at, $t7
+00000000 00010880 ; 80600798: sll $at, $at, 0x2
+00000000 00240821 ; 8060079C: addu $at, $at, $a0
+00000000 8C210000 ; 806007A0: lw $at, 0x0($at)
+00000000 31D807FF ; 806007A4: andi $t8, $t6, 0x7ff
+00000000 0301082B ; 806007A8: sltu $at, $t8, $at
+00000000 1020002E ; 806007AC: beqz $at, 0x80600868
+00000000 00000000 ; 806007B0: nop
+00000000 15E00003 ; 806007B4: bnez $t7, 0x806007C4
+00000000 00000000 ; 806007B8: nop
+00000000 081801F2 ; 806007BC: j 0x806007C8
+00000000 01C07825 ; 806007C0: move $t7, $t6
+00000000 35CF1800 ; 806007C4: ori $t7, $t6, 0x1800
+00000000 000F0880 ; 806007C8: sll $at, $t7, 0x2
+00000000 14A00010 ; 806007CC: bnez $a1, 0x80600810
+00000000 00277821 ; 806007D0: addu $t7, $at, $a3
+00000000 8DF80000 ; 806007D4: lw $t8, 0x0($t7)
+00000000 00000000 ; 806007D8: nop
+00000000 00180C02 ; 806007DC: srl $at, $t8, 0x10
+00000000 8D190000 ; 806007E0: lw $t9, 0x0($t0)
+00000000 00000000 ; 806007E4: nop
+00000000 14390009 ; 806007E8: bne $at, $t9, 0x80600810
+00000000 00000000 ; 806007EC: nop
+00000000 330BFFFF ; 806007F0: andi $t3, $t8, 0xffff
+00000000 000B0880 ; 806007F4: sll $at, $t3, 0x2
+00000000 00290821 ; 806007F8: addu $at, $at, $t1
+00000000 942F0000 ; 806007FC: lhu $t7, 0x0($at)
+00000000 00000000 ; 80600800: nop
+00000000 01EE7025 ; 80600804: or $t6, $t7, $t6
+00000000 0818021A ; 80600808: j 0x80600868
+00000000 A42E0000 ; 8060080C: sh $t6, 0x0($at)
+00000000 8D580000 ; 80600810: lw $t8, 0x0($t2)
+00000000 00000000 ; 80600814: nop
+00000000 130C0016 ; 80600818: beq $t8, $t4, 0x80600874
+00000000 00000000 ; 8060081C: nop
+00000000 27010001 ; 80600820: addiu $at, $t8, 0x1
+00000000 AD410000 ; 80600824: sw $at, 0x0($t2)
+00000000 8D180000 ; 80600828: lw $t8, 0x0($t0)
+00000000 00000000 ; 8060082C: nop
+00000000 0018C400 ; 80600830: sll $t8, $t8, 0x10
+00000000 0301C025 ; 80600834: or $t8, $t8, $at
+00000000 ADF80000 ; 80600838: sw $t8, 0x0($t7)
+00000000 00017880 ; 8060083C: sll $t7, $at, 0x2
+00000000 01E9C021 ; 80600840: addu $t8, $t7, $t1
+00000000 A70E0000 ; 80600844: sh $t6, 0x0($t8)
+00000000 01ED7021 ; 80600848: addu $t6, $t7, $t5
+00000000 000B5880 ; 8060084C: sll $t3, $t3, 0x2
+00000000 016D5821 ; 80600850: addu $t3, $t3, $t5
+00000000 956F0000 ; 80600854: lhu $t7, 0x0($t3)
+00000000 00000000 ; 80600858: nop
+00000000 A5CF0000 ; 8060085C: sh $t7, 0x0($t6)
+00000000 A5610000 ; 80600860: sh $at, 0x0($t3)
+00000000 00205825 ; 80600864: move $t3, $at
+00000000 2463FFFF ; 80600868: addiu $v1, $v1, -0x1
+00000000 1460FFB7 ; 8060086C: bnez $v1, 0x8060074C
+00000000 24420002 ; 80600870: addiu $v0, $v0, 0x2
+00000000 03C0E825 ; 80600874: move $sp, $fp
+00000000 8FBE0000 ; 80600878: lw $fp, 0x0($sp)
+00000000 8FBF0004 ; 8060087C: lw $ra, 0x4($sp)
+00000000 00000000 ; 80600880: nop
+00000000 03E00008 ; 80600884: jr $ra
+00000000 27BD0008 ; 80600888: addiu $sp, $sp, 0x8
+00000000 27BDFFF8 ; 8060088C: addiu $sp, $sp, -0x8
+00000000 AFBF0004 ; 80600890: sw $ra, 0x4($sp)
+00000000 AFBE0000 ; 80600894: sw $fp, 0x0($sp)
+00000000 03A0F025 ; 80600898: move $fp, $sp
+00000000 94A60000 ; 8060089C: lhu $a2, 0x0($a1)
+00000000 00000000 ; 806008A0: nop
+00000000 A4860000 ; 806008A4: sh $a2, 0x0($a0)
+00000000 24820004 ; 806008A8: addiu $v0, $a0, 0x4
+00000000 24A30004 ; 806008AC: addiu $v1, $a1, 0x4
+00000000 24040000 ; 806008B0: addiu $a0, $zero, 0x0
+00000000 30C1FFFF ; 806008B4: andi $at, $a2, 0xffff
+00000000 0081082B ; 806008B8: sltu $at, $a0, $at
+00000000 10200009 ; 806008BC: beqz $at, 0x806008E4
+00000000 00000000 ; 806008C0: nop
+00000000 94610000 ; 806008C4: lhu $at, 0x0($v1)
+00000000 00000000 ; 806008C8: nop
+00000000 A4410000 ; 806008CC: sh $at, 0x0($v0)
+00000000 24420002 ; 806008D0: addiu $v0, $v0, 0x2
+00000000 24630002 ; 806008D4: addiu $v1, $v1, 0x2
+00000000 94A60000 ; 806008D8: lhu $a2, 0x0($a1)
+00000000 0818022D ; 806008DC: j 0x806008B4
+00000000 24840001 ; 806008E0: addiu $a0, $a0, 0x1
+00000000 03C0E825 ; 806008E4: move $sp, $fp
+00000000 8FBE0000 ; 806008E8: lw $fp, 0x0($sp)
+00000000 8FBF0004 ; 806008EC: lw $ra, 0x4($sp)
+00000000 00000000 ; 806008F0: nop
+00000000 03E00008 ; 806008F4: jr $ra
+00000000 27BD0008 ; 806008F8: addiu $sp, $sp, 0x8
+00000000 3C01801F ; 806008FC: lui $at, 0x801f
+00000000 3421FFF8 ; 80600900: ori $at, $at, 0xfff8
+00000000 0024082B ; 80600904: sltu $at, $at, $a0
+00000000 14200029 ; 80600908: bnez $at, 0x806009B0
+00000000 24020000 ; 8060090C: addiu $v0, $zero, 0x0
+00000000 3C018001 ; 80600910: lui $at, 0x8001
+00000000 0081082B ; 80600914: sltu $at, $a0, $at
+00000000 14200025 ; 80600918: bnez $at, 0x806009B0
+00000000 00000000 ; 8060091C: nop
+00000000 30810003 ; 80600920: andi $at, $a0, 0x3
+00000000 14200022 ; 80600924: bnez $at, 0x806009B0
+00000000 00000000 ; 80600928: nop
+00000000 3C017FE0 ; 8060092C: lui $at, 0x7fe0
+00000000 3421000F ; 80600930: ori $at, $at, 0xf
+00000000 8C830000 ; 80600934: lw $v1, 0x0($a0)
+00000000 00000000 ; 80600938: nop
+00000000 00610821 ; 8060093C: addu $at, $v1, $at
+00000000 3C06FFE1 ; 80600940: lui $a2, 0xffe1
+00000000 34C6000F ; 80600944: ori $a2, $a2, 0xf
+00000000 0026082B ; 80600948: sltu $at, $at, $a2
+00000000 14200018 ; 8060094C: bnez $at, 0x806009B0
+00000000 00000000 ; 80600950: nop
+00000000 30610003 ; 80600954: andi $at, $v1, 0x3
+00000000 14200015 ; 80600958: bnez $at, 0x806009B0
+00000000 00000000 ; 8060095C: nop
+00000000 27BDFFF8 ; 80600960: addiu $sp, $sp, -0x8
+00000000 AFBF0004 ; 80600964: sw $ra, 0x4($sp)
+00000000 AFBE0000 ; 80600968: sw $fp, 0x0($sp)
+00000000 03A0F025 ; 8060096C: move $fp, $sp
+00000000 8C610008 ; 80600970: lw $at, 0x8($v1)
+00000000 00000000 ; 80600974: nop
+00000000 14250009 ; 80600978: bne $at, $a1, 0x806009A0
+00000000 00000000 ; 8060097C: nop
+00000000 8C810004 ; 80600980: lw $at, 0x4($a0)
+00000000 8C620004 ; 80600984: lw $v0, 0x4($v1)
+00000000 00000000 ; 80600988: nop
+00000000 00410826 ; 8060098C: xor $at, $v0, $at
+00000000 0001082B ; 80600990: sltu $at, $zero, $at
+00000000 14200002 ; 80600994: bnez $at, 0x806009A0
+00000000 24020000 ; 80600998: addiu $v0, $zero, 0x0
+00000000 00601025 ; 8060099C: move $v0, $v1
+00000000 03C0E825 ; 806009A0: move $sp, $fp
+00000000 8FBE0000 ; 806009A4: lw $fp, 0x0($sp)
+00000000 8FBF0004 ; 806009A8: lw $ra, 0x4($sp)
+00000000 27BD0008 ; 806009AC: addiu $sp, $sp, 0x8
+00000000 03E00008 ; 806009B0: jr $ra
+00000000 00000000 ; 806009B4: nop
+00000000 27BDFFD0 ; 806009B8: addiu $sp, $sp, -0x30
+00000000 AFBF002C ; 806009BC: sw $ra, 0x2c($sp)
+00000000 AFBE0028 ; 806009C0: sw $fp, 0x28($sp)
+00000000 AFB70024 ; 806009C4: sw $s7, 0x24($sp)
+00000000 AFB60020 ; 806009C8: sw $s6, 0x20($sp)
+00000000 AFB5001C ; 806009CC: sw $s5, 0x1c($sp)
+00000000 AFB40018 ; 806009D0: sw $s4, 0x18($sp)
+00000000 AFB30014 ; 806009D4: sw $s3, 0x14($sp)
+00000000 AFB20010 ; 806009D8: sw $s2, 0x10($sp)
+00000000 AFB1000C ; 806009DC: sw $s1, 0xc($sp)
+00000000 AFB00008 ; 806009E0: sw $s0, 0x8($sp)
+00000000 03A0F025 ; 806009E4: move $fp, $sp
+00000000 00C09825 ; 806009E8: move $s3, $a2
+00000000 00A08825 ; 806009EC: move $s1, $a1
+00000000 00809025 ; 806009F0: move $s2, $a0
+00000000 27C70004 ; 806009F4: addiu $a3, $fp, 0x4
+00000000 24050109 ; 806009F8: addiu $a1, $zero, 0x109
+00000000 0C180176 ; 806009FC: jal 0x806005D8
+00000000 24060004 ; 80600A00: addiu $a2, $zero, 0x4
+00000000 104000C1 ; 80600A04: beqz $v0, 0x80600D0C
+00000000 00000000 ; 80600A08: nop
+00000000 2E740001 ; 80600A0C: sltiu $s4, $s3, 0x1
+00000000 16800004 ; 80600A10: bnez $s4, 0x80600A24
+00000000 00408025 ; 80600A14: move $s0, $v0
+00000000 3C010200 ; 80600A18: lui $at, 0x200
+00000000 0818028B ; 80600A1C: j 0x80600A2C
+00000000 34330001 ; 80600A20: ori $s3, $at, 0x1
+00000000 3C010100 ; 80600A24: lui $at, 0x100
+00000000 34330002 ; 80600A28: ori $s3, $at, 0x2
+00000000 3C030002 ; 80600A2C: lui $v1, 0x2
+00000000 34610463 ; 80600A30: ori $at, $v1, 0x463
+00000000 8FC20004 ; 80600A34: lw $v0, 0x4($fp)
+00000000 00000000 ; 80600A38: nop
+00000000 10410083 ; 80600A3C: beq $v0, $at, 0x80600C4C
+00000000 00000000 ; 80600A40: nop
+00000000 34610423 ; 80600A44: ori $at, $v1, 0x423
+00000000 1041007B ; 80600A48: beq $v0, $at, 0x80600C38
+00000000 00000000 ; 80600A4C: nop
+00000000 3C010001 ; 80600A50: lui $at, 0x1
+00000000 34210423 ; 80600A54: ori $at, $at, 0x423
+00000000 144100AC ; 80600A58: bne $v0, $at, 0x80600D0C
+00000000 00000000 ; 80600A5C: nop
+00000000 3C01FF00 ; 80600A60: lui $at, 0xff00
+00000000 342100FF ; 80600A64: ori $at, $at, 0xff
+00000000 8E120000 ; 80600A68: lw $s2, 0x0($s0)
+00000000 00000000 ; 80600A6C: nop
+00000000 02410824 ; 80600A70: and $at, $s2, $at
+00000000 143300A5 ; 80600A74: bne $at, $s3, 0x80600D0C
+00000000 00000000 ; 80600A78: nop
+00000000 124000A4 ; 80600A7C: beqz $s2, 0x80600D10
+00000000 24100000 ; 80600A80: addiu $s0, $zero, 0x0
+00000000 3C01801F ; 80600A84: lui $at, 0x801f
+00000000 3421FFE4 ; 80600A88: ori $at, $at, 0xffe4
+00000000 0031082B ; 80600A8C: sltu $at, $at, $s1
+00000000 1420009F ; 80600A90: bnez $at, 0x80600D10
+00000000 00000000 ; 80600A94: nop
+00000000 3C018001 ; 80600A98: lui $at, 0x8001
+00000000 0221082B ; 80600A9C: sltu $at, $s1, $at
+00000000 1420009B ; 80600AA0: bnez $at, 0x80600D10
+00000000 00000000 ; 80600AA4: nop
+00000000 32210003 ; 80600AA8: andi $at, $s1, 0x3
+00000000 14200098 ; 80600AAC: bnez $at, 0x80600D10
+00000000 00000000 ; 80600AB0: nop
+00000000 3C017FE0 ; 80600AB4: lui $at, 0x7fe0
+00000000 342101B3 ; 80600AB8: ori $at, $at, 0x1b3
+00000000 8E220010 ; 80600ABC: lw $v0, 0x10($s1)
+00000000 00000000 ; 80600AC0: nop
+00000000 00410821 ; 80600AC4: addu $at, $v0, $at
+00000000 3C03FFE1 ; 80600AC8: lui $v1, 0xffe1
+00000000 346301B3 ; 80600ACC: ori $v1, $v1, 0x1b3
+00000000 0023082B ; 80600AD0: sltu $at, $at, $v1
+00000000 1420008E ; 80600AD4: bnez $at, 0x80600D10
+00000000 00000000 ; 80600AD8: nop
+00000000 30410003 ; 80600ADC: andi $at, $v0, 0x3
+00000000 1420008B ; 80600AE0: bnez $at, 0x80600D10
+00000000 00000000 ; 80600AE4: nop
+00000000 00120C02 ; 80600AE8: srl $at, $s2, 0x10
+00000000 302300FF ; 80600AEC: andi $v1, $at, 0xff
+00000000 8C410190 ; 80600AF0: lw $at, 0x190($v0)
+00000000 00000000 ; 80600AF4: nop
+00000000 0061082B ; 80600AF8: sltu $at, $v1, $at
+00000000 10200084 ; 80600AFC: beqz $at, 0x80600D10
+00000000 00000000 ; 80600B00: nop
+00000000 2C610008 ; 80600B04: sltiu $at, $v1, 0x8
+00000000 10200081 ; 80600B08: beqz $at, 0x80600D10
+00000000 00000000 ; 80600B0C: nop
+00000000 00030880 ; 80600B10: sll $at, $v1, 0x2
+00000000 00410821 ; 80600B14: addu $at, $v0, $at
+00000000 8C240194 ; 80600B18: lw $a0, 0x194($at)
+00000000 0C18023F ; 80600B1C: jal 0x806008FC
+00000000 24050007 ; 80600B20: addiu $a1, $zero, 0x7
+00000000 3C018001 ; 80600B24: lui $at, 0x8001
+00000000 0041082B ; 80600B28: sltu $at, $v0, $at
+00000000 14200078 ; 80600B2C: bnez $at, 0x80600D10
+00000000 00000000 ; 80600B30: nop
+00000000 30410003 ; 80600B34: andi $at, $v0, 0x3
+00000000 14200075 ; 80600B38: bnez $at, 0x80600D10
+00000000 00000000 ; 80600B3C: nop
+00000000 00120A02 ; 80600B40: srl $at, $s2, 0x8
+00000000 302300FF ; 80600B44: andi $v1, $at, 0xff
+00000000 00030880 ; 80600B48: sll $at, $v1, 0x2
+00000000 000320C0 ; 80600B4C: sll $a0, $v1, 0x3
+00000000 00810821 ; 80600B50: addu $at, $a0, $at
+00000000 3C04801F ; 80600B54: lui $a0, 0x801f
+00000000 3484FFE4 ; 80600B58: ori $a0, $a0, 0xffe4
+00000000 00810823 ; 80600B5C: subu $at, $a0, $at
+00000000 0022082B ; 80600B60: sltu $at, $at, $v0
+00000000 1420006A ; 80600B64: bnez $at, 0x80600D10
+00000000 00000000 ; 80600B68: nop
+00000000 00030840 ; 80600B6C: sll $at, $v1, 0x1
+00000000 00231821 ; 80600B70: addu $v1, $at, $v1
+00000000 8C41000C ; 80600B74: lw $at, 0xc($v0)
+00000000 24640002 ; 80600B78: addiu $a0, $v1, 0x2
+00000000 0081082B ; 80600B7C: sltu $at, $a0, $at
+00000000 10200063 ; 80600B80: beqz $at, 0x80600D10
+00000000 00000000 ; 80600B84: nop
+00000000 3C017FE0 ; 80600B88: lui $at, 0x7fe0
+00000000 3421018B ; 80600B8C: ori $at, $at, 0x18b
+00000000 8C440010 ; 80600B90: lw $a0, 0x10($v0)
+00000000 00000000 ; 80600B94: nop
+00000000 00810821 ; 80600B98: addu $at, $a0, $at
+00000000 3C05FFE1 ; 80600B9C: lui $a1, 0xffe1
+00000000 34A5018B ; 80600BA0: ori $a1, $a1, 0x18b
+00000000 0025082B ; 80600BA4: sltu $at, $at, $a1
+00000000 14200059 ; 80600BA8: bnez $at, 0x80600D10
+00000000 00000000 ; 80600BAC: nop
+00000000 30810003 ; 80600BB0: andi $at, $a0, 0x3
+00000000 14200056 ; 80600BB4: bnez $at, 0x80600D10
+00000000 00000000 ; 80600BB8: nop
+00000000 24610003 ; 80600BBC: addiu $at, $v1, 0x3
+00000000 8C840188 ; 80600BC0: lw $a0, 0x188($a0)
+00000000 00000000 ; 80600BC4: nop
+00000000 0081082B ; 80600BC8: sltu $at, $a0, $at
+00000000 14200050 ; 80600BCC: bnez $at, 0x80600D10
+00000000 00000000 ; 80600BD0: nop
+00000000 00030880 ; 80600BD4: sll $at, $v1, 0x2
+00000000 00410821 ; 80600BD8: addu $at, $v0, $at
+00000000 8C230018 ; 80600BDC: lw $v1, 0x18($at)
+00000000 3C017FE0 ; 80600BE0: lui $at, 0x7fe0
+00000000 3421000F ; 80600BE4: ori $at, $at, 0xf
+00000000 00610821 ; 80600BE8: addu $at, $v1, $at
+00000000 3C04FFE1 ; 80600BEC: lui $a0, 0xffe1
+00000000 3484000F ; 80600BF0: ori $a0, $a0, 0xf
+00000000 0024082B ; 80600BF4: sltu $at, $at, $a0
+00000000 14200045 ; 80600BF8: bnez $at, 0x80600D10
+00000000 00000000 ; 80600BFC: nop
+00000000 30610003 ; 80600C00: andi $at, $v1, 0x3
+00000000 14200042 ; 80600C04: bnez $at, 0x80600D10
+00000000 00000000 ; 80600C08: nop
+00000000 8C610004 ; 80600C0C: lw $at, 0x4($v1)
+00000000 00000000 ; 80600C10: nop
+00000000 1422003E ; 80600C14: bne $at, $v0, 0x80600D10
+00000000 00000000 ; 80600C18: nop
+00000000 8C610008 ; 80600C1C: lw $at, 0x8($v1)
+00000000 00000000 ; 80600C20: nop
+00000000 0001082B ; 80600C24: sltu $at, $zero, $at
+00000000 14200039 ; 80600C28: bnez $at, 0x80600D10
+00000000 24100000 ; 80600C2C: addiu $s0, $zero, 0x0
+00000000 08180344 ; 80600C30: j 0x80600D10
+00000000 00608025 ; 80600C34: move $s0, $v1
+00000000 24150001 ; 80600C38: addiu $s5, $zero, 0x1
+00000000 12A00033 ; 80600C3C: beqz $s5, 0x80600D0C
+00000000 24020001 ; 80600C40: addiu $v0, $zero, 0x1
+00000000 0818031C ; 80600C44: j 0x80600C70
+00000000 00000000 ; 80600C48: nop
+00000000 26410014 ; 80600C4C: addiu $at, $s2, 0x14
+00000000 0201082B ; 80600C50: sltu $at, $s0, $at
+00000000 1420002D ; 80600C54: bnez $at, 0x80600D0C
+00000000 00000000 ; 80600C58: nop
+00000000 8E01FFFC ; 80600C5C: lw $at, -0x4($s0)
+00000000 00000000 ; 80600C60: nop
+00000000 3035FFFF ; 80600C64: andi $s5, $at, 0xffff
+00000000 12A00028 ; 80600C68: beqz $s5, 0x80600D0C
+00000000 00011402 ; 80600C6C: srl $v0, $at, 0x10
+00000000 10400026 ; 80600C70: beqz $v0, 0x80600D0C
+00000000 00000000 ; 80600C74: nop
+00000000 0055B021 ; 80600C78: addu $s6, $v0, $s5
+00000000 2EC10009 ; 80600C7C: sltiu $at, $s6, 0x9
+00000000 10200022 ; 80600C80: beqz $at, 0x80600D0C
+00000000 00000000 ; 80600C84: nop
+00000000 00160880 ; 80600C88: sll $at, $s6, 0x2
+00000000 24260004 ; 80600C8C: addiu $a2, $at, 0x4
+00000000 24170000 ; 80600C90: addiu $s7, $zero, 0x0
+00000000 02402025 ; 80600C94: move $a0, $s2
+00000000 24050109 ; 80600C98: addiu $a1, $zero, 0x109
+00000000 0C180176 ; 80600C9C: jal 0x806005D8
+00000000 24070000 ; 80600CA0: addiu $a3, $zero, 0x0
+00000000 10400019 ; 80600CA4: beqz $v0, 0x80600D0C
+00000000 00000000 ; 80600CA8: nop
+00000000 16800002 ; 80600CAC: bnez $s4, 0x80600CB8
+00000000 00000000 ; 80600CB0: nop
+00000000 02A0B825 ; 80600CB4: move $s7, $s5
+00000000 16800002 ; 80600CB8: bnez $s4, 0x80600CC4
+00000000 00000000 ; 80600CBC: nop
+00000000 02C0A825 ; 80600CC0: move $s5, $s6
+00000000 02B70823 ; 80600CC4: subu $at, $s5, $s7
+00000000 24220001 ; 80600CC8: addiu $v0, $at, 0x1
+00000000 00170880 ; 80600CCC: sll $at, $s7, 0x2
+00000000 00300821 ; 80600CD0: addu $at, $at, $s0
+00000000 24240004 ; 80600CD4: addiu $a0, $at, 0x4
+00000000 3C01FF00 ; 80600CD8: lui $at, 0xff00
+00000000 342300FF ; 80600CDC: ori $v1, $at, 0xff
+00000000 2442FFFF ; 80600CE0: addiu $v0, $v0, -0x1
+00000000 10400009 ; 80600CE4: beqz $v0, 0x80600D0C
+00000000 00000000 ; 80600CE8: nop
+00000000 24810004 ; 80600CEC: addiu $at, $a0, 0x4
+00000000 8C920000 ; 80600CF0: lw $s2, 0x0($a0)
+00000000 00000000 ; 80600CF4: nop
+00000000 02432824 ; 80600CF8: and $a1, $s2, $v1
+00000000 14B3FFF8 ; 80600CFC: bne $a1, $s3, 0x80600CE0
+00000000 00202025 ; 80600D00: move $a0, $at
+00000000 0818029F ; 80600D04: j 0x80600A7C
+00000000 00000000 ; 80600D08: nop
+00000000 24100000 ; 80600D0C: addiu $s0, $zero, 0x0
+00000000 02001025 ; 80600D10: move $v0, $s0
+00000000 03C0E825 ; 80600D14: move $sp, $fp
+00000000 8FB00008 ; 80600D18: lw $s0, 0x8($sp)
+00000000 8FB1000C ; 80600D1C: lw $s1, 0xc($sp)
+00000000 8FB20010 ; 80600D20: lw $s2, 0x10($sp)
+00000000 8FB30014 ; 80600D24: lw $s3, 0x14($sp)
+00000000 8FB40018 ; 80600D28: lw $s4, 0x18($sp)
+00000000 8FB5001C ; 80600D2C: lw $s5, 0x1c($sp)
+00000000 8FB60020 ; 80600D30: lw $s6, 0x20($sp)
+00000000 8FB70024 ; 80600D34: lw $s7, 0x24($sp)
+00000000 8FBE0028 ; 80600D38: lw $fp, 0x28($sp)
+00000000 8FBF002C ; 80600D3C: lw $ra, 0x2c($sp)
+00000000 00000000 ; 80600D40: nop
+00000000 03E00008 ; 80600D44: jr $ra
+00000000 27BD0030 ; 80600D48: addiu $sp, $sp, 0x30
+00000000 B224C418 ; 80600D4C: CRC32 build marker
+# Redirect the scenery call once the payload is installed.
+A45FF000 27BDFF58
+A4600D4C B224C418
+AA011CB0 00000001
+0C010797 0C17FC00 ; 80011CB0: jal 0x80041E5C -> jal 0x805FF000
+
+[High Detail Scenery Textures]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Use the closest texture LOD for scenery at all distances. Distant textures may shimmer.
+# Read the first depth bucket from the scratchpad for each scenery drawing path.
+AA0425B4 00000001
+93FF00D0 907F00D0 ; 800425B4: lbu $ra, 0xd0($ra) -> lbu $ra, 0xd0($v1)
+AA042888 00000001
+93FF00D0 907F00D0 ; 80042888: lbu $ra, 0xd0($ra) -> lbu $ra, 0xd0($v1)
+AA046418 00000001
+93FF00D0 907F00D0 ; 80046418: lbu $ra, 0xd0($ra) -> lbu $ra, 0xd0($v1)
