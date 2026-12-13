@@ -4,7 +4,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Gamemasterplc
 OverrideAspectRatio = 16:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 Description = Patches the game to use 16:9 widescreen rendering, instead of 4:3.
 A7008208 000000C0
 A700820A 00008485

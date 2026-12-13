@@ -5,7 +5,7 @@ Activation = EndFrame
 Author = Silent
 Description = Renders the game in 16:9 aspect ratio.
 OverrideAspectRatio = 16:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 # "Help" the game unload segments that normally are left unwritten to,
 # so further cheat detection is more reliable. This is safe as it overwrites dead code.
 A4052988 801EFB69 # Reset the race overlay for Arcade
@@ -81,7 +81,7 @@ Type = Gameshark
 Activation = EndFrame
 Author = Silent
 OverrideAspectRatio = 21:9
-DisableWidescreenRendering = True
+DisableWidescreenRendering = true
 # "Help" the game unload segments that normally are left unwritten to,
 # so further cheat detection is more reliable. This is safe as it overwrites dead code.
 A4052988 801EFB69 # Reset the race overlay for Arcade
@@ -158,7 +158,7 @@ Activation = EndFrame
 Author = Silent, asasega
 Description = Replays and AI ghost in Rally events will break. Consider switching back to 30 FPS for those events.
 OverrideCPUOverclock = 325
-DisallowForAchievements = True
+DisallowForAchievements = true
 E01D5894 0002
 301D5894 0001
 A401F884 AEB40008
@@ -185,8 +185,8 @@ Type = Gameshark
 Activation = EndFrame
 Author = Silent
 Description = All cars on the track use the highest level of detail.
-Enable8MBRAM = True
 OverrideCPUOverclock = 325
+OverrideRAMSize = 8MB
 A401F884 AEB40008
 A7014344 00405112
 A7014346 16A00800
@@ -214,8 +214,8 @@ Type = Gameshark
 Activation = EndFrame
 Author = Silent
 Description = Increases the render distance on the track.
-Enable8MBRAM = True
 OverrideCPUOverclock = 325
+OverrideRAMSize = 8MB
 A403EC50 02602021
 A702041C 0004810C
 A702041E 14400800
