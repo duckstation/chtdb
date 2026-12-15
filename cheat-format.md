@@ -86,6 +86,10 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | `EnableWithPGXP` | Enables the patch automatically whenever PGXP is enabled. |
 | `EnableWithPGXPDepth` | Enables the patch automatically whenever PGXP and the PGXP depth buffer are enabled. |
 | `EnableWithWidescreen` | Enables the patch automatically whenever widescreen rendering or a widescreen patch is enabled. |
+| `RequiresRestart` | Defers enabling or disabling the patch until the game starts or resets. |
+| `Requires` | Enables another patch along with this one. May be repeated. See [Patch Relationships](#patch-relationships-patches-only). |
+| `ExclusiveGroup` | Only one patch with the same group can be enabled. See [Patch Relationships](#patch-relationships-patches-only). |
+| `Hidden` | Hides the patch from the patch list. See [Patch Relationships](#patch-relationships-patches-only). |
 
 ## Code Types
 
@@ -226,6 +230,47 @@ RAM and VRAM overrides each use the largest size among the user's settings and e
 precedence applies to repeated size keys within a patch. For RAM, a forced request applies full mapping to the
 largest size, even if the forced request specified a smaller size. For VRAM, `2MBForced` takes precedence over
 `2MB`.
+
+A patch that needs more RAM or VRAM than is currently installed waits until the next reset.
+If enough memory is already available, the patch can run immediately unless it sets `RequiresRestart = true`.
+
+## Patch Relationships (Patches Only)
+
+| Key | Value | Effect |
+| --- | --- | --- |
+| `RequiresRestart` | `true`/`false` | Apply changes to the enabled state only when the game starts or resets. |
+| `Requires` | Name of another patch in the same file | Enables the named patch whenever this one is enabled. May be repeated. Requirements of the required patch are enabled too. |
+| `ExclusiveGroup` | Any identifier, e.g. `FrameRate` | Only one patch with the same group can be enabled at a time. Disable the current patch before selecting another. If several are enabled in the settings file, only the first is used. |
+| `Hidden` | `true`/`false` | Hides the patch from the patch list. Intended for code shared by several patches through `Requires`, such as the common part of 60 FPS and 120 FPS patches. |
+
+The validator also checks that:
+
+- Required patches exist, and requirements do not form a cycle.
+- A hidden patch is required by another patch, and has no `Option` or `OptionRange`, as the user cannot set it.
+- A required patch has no `ExclusiveGroup` or `OverrideAspectRatio`, as widescreen patches are selected by the aspect ratio.
+- A patch requiring a `DisallowForAchievements` patch also has `DisallowForAchievements`.
+- A patch must request at least as much RAM and VRAM as each patch it requires. For example, an 8MB patch can require a 4MB patch, but a 4MB patch cannot require an 8MB patch.
+- Only top-level patches can set `RequiresRestart = true`. A patch named by `Requires` follows the restart behavior of the patch that enables it, even if the required patch is visible.
+- Members of an exclusive group must agree on `RequiresRestart`. They can request different memory sizes. Automatically enabled patches (`EnableWithPGXP`, `EnableWithPGXPDepth`, `EnableWithWidescreen` or `OverrideAspectRatio`) cannot belong to an exclusive group.
+
+```ini
+[Frame Rate\60 FPS]
+Requires = Frame Rate Common
+ExclusiveGroup = FrameRate
+...
+
+[Frame Rate\120 FPS]
+Requires = Frame Rate Common
+ExclusiveGroup = FrameRate
+OverrideVideoTiming = NTSC120
+...
+
+[Frame Rate Common]
+Hidden = true
+...
+```
+
+As with cheats, a backslash in the name places patches in a collapsible group in the patch list.
 
 ## Authoring Guidelines
 

@@ -34,7 +34,7 @@ VALID_METADATA_KEYS = frozenset({
     "OverrideVRAMSize",
     "DisallowForAchievements",
     "EnableWithPGXP", "EnableWithPGXPDepth", "EnableWithWidescreen",
-    "Ignore",
+    "Ignore", "Hidden", "Requires", "ExclusiveGroup", "RequiresRestart",
 })
 
 BOOLEAN_KEYS = frozenset({
@@ -43,11 +43,11 @@ BOOLEAN_KEYS = frozenset({
     "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "DisallowForAchievements",
     "EnableWithPGXP", "EnableWithPGXPDepth", "EnableWithWidescreen",
-    "Ignore",
+    "Ignore", "Hidden", "RequiresRestart",
 })
 
 # Keys that may appear more than once in a single code section.
-REPEATABLE_KEYS = frozenset({"Option", "OverrideRAMSize", "OverrideVRAMSize"})
+REPEATABLE_KEYS = frozenset({"Option", "OverrideRAMSize", "OverrideVRAMSize", "Requires"})
 
 # Gameshark opcodes: byte -> (name, total instructions consumed including self)
 GAMESHARK_OPCODES: dict[int, tuple[str, int]] = {
@@ -292,6 +292,11 @@ def _parse_uint(s: str) -> int | None:
         return None
 
 
+def _unescape_comment(value: str) -> str:
+    """Undo escaping of comment characters (matches C++ UnescapeComment)."""
+    return value.replace("\\;", ";").replace("\\#", "#")
+
+
 def _strip_line_comment(line: str) -> str:
     """Strip trailing comment at first '#' or ';' not escaped with a backslash (matches C++ StripComment)."""
     for i, ch in enumerate(line):
@@ -316,6 +321,19 @@ class ParsedCode:
     force_full_ram_mapping: bool = False
     aspect_ratio_line: int = 0
     enable_with_widescreen_line: int = 0
+    expanded_vram: bool = False
+    requires: list[tuple[int, str]] = field(default_factory=list)  # (line, name)
+    exclusive_group: str = ""
+    hidden: bool = False
+    disallow_for_achievements: bool = False
+    requires_restart: bool = False
+    enable_with_pgxp: bool = False
+    enable_with_pgxp_depth: bool = False
+
+    @property
+    def auto_enabled(self) -> bool:
+        return bool(self.aspect_ratio_line or self.enable_with_widescreen_line or
+                    self.enable_with_pgxp or self.enable_with_pgxp_depth)
 
     @property
     def ram_mapped_size(self) -> int:
@@ -505,11 +523,25 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                     cur.ram_size = max(cur.ram_size, size)
                     cur.force_full_ram_mapping |= val.endswith("Forced")
 
+            elif key == "Requires":
+                if not val:
+                    res.error(ln, "Empty required patch name")
+                else:
+                    cur.requires.append((ln, _unescape_comment(val)))
+
+            elif key == "ExclusiveGroup":
+                if not val:
+                    res.error(ln, "Empty exclusive group name")
+                else:
+                    cur.exclusive_group = _unescape_comment(val)
+
             elif key == "OverrideVRAMSize":
                 if val not in GPU_VRAM_SIZES:
                     res.error(ln,
                               f"Invalid VRAM size: '{val}' (expected one of "
                               f"{', '.join(GPU_VRAM_SIZES)})")
+                elif val != "1MB":
+                    cur.expanded_vram = True
 
             elif key == "OverrideAspectRatio":
                 cur.aspect_ratio_line = ln
@@ -533,18 +565,26 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                 if val.lower() not in ("true", "false", "1", "0"):
                     res.warning(ln,
                                 f"Expected boolean for '{key}', got: '{val}'")
-                elif key == "EnableWithWidescreen":
-                    # The last value wins, like in DuckStation.
-                    enabled = val.lower() in ("true", "1")
+                    continue
+
+                enabled = val.lower() in ("true", "1")
+                if key == "EnableWithWidescreen":
                     cur.enable_with_widescreen_line = ln if enabled else 0
-                elif val.lower() in ("true", "1"):
-                    if key in BOOLEAN_RAM_SIZE_KEYS:
-                        cur.ram_size = max(cur.ram_size,
-                                           BOOLEAN_RAM_SIZE_KEYS[key])
-                    elif (key == "ForceFullRAMMapping" and
-                          cur.ram_size != RAM_SIZE_2MB):
-                        # The legacy key only upgrades a size already parsed.
-                        cur.force_full_ram_mapping = True
+                elif key == "EnableWithPGXP":
+                    cur.enable_with_pgxp = enabled
+                elif key == "EnableWithPGXPDepth":
+                    cur.enable_with_pgxp_depth = enabled
+                elif key == "Hidden":
+                    cur.hidden = enabled
+                elif key == "DisallowForAchievements":
+                    cur.disallow_for_achievements = enabled
+                elif key == "RequiresRestart":
+                    cur.requires_restart = enabled
+                elif enabled and key in BOOLEAN_RAM_SIZE_KEYS:
+                    cur.ram_size = max(cur.ram_size, BOOLEAN_RAM_SIZE_KEYS[key])
+                elif enabled and key == "ForceFullRAMMapping" and cur.ram_size != RAM_SIZE_2MB:
+                    # The legacy key only upgrades a size already parsed.
+                    cur.force_full_ram_mapping = True
 
             # Author, Description: any string accepted
             continue
@@ -557,6 +597,103 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
 
     _finish()
     return res, codes
+
+
+def validate_patch_relations(codes: list[ParsedCode]) -> Result:
+    """
+    Validate Requires/ExclusiveGroup/Hidden between the codes of one file.
+
+    Checks performed:
+      - Required patches exist, and a patch does not require itself
+      - Requirements do not form a cycle
+      - Hidden patches are required by another patch, and have no options
+      - A required patch is not in an exclusive group, or a widescreen patch
+      - A patch requiring a DisallowForAchievements patch also has it
+      - Each patch covers the RAM and VRAM requirements of its dependencies
+      - Required patches cannot set RequiresRestart to true
+      - Exclusive groups have at least two members, which all agree on
+        needing a restart, and none of which are enabled automatically
+    """
+    res = Result()
+    by_name = {code.name: code for code in codes}
+
+    for code in codes:
+        for ln, req in code.requires:
+            if req == code.name:
+                res.error(ln, f"Patch '{code.name}' requires itself")
+                continue
+            target = by_name.get(req)
+            if target is None:
+                res.error(ln, f"Patch '{code.name}' requires missing patch '{req}'")
+                continue
+            if target.aspect_ratio_line and not target.enable_with_widescreen_line:
+                res.error(ln,
+                          f"Patch '{code.name}' requires '{req}', which is a widescreen "
+                          f"patch, so it is selected by the aspect ratio")
+            if target.exclusive_group:
+                res.error(ln,
+                          f"Patch '{code.name}' requires '{req}', which is in "
+                          f"exclusive group '{target.exclusive_group}'")
+            if target.disallow_for_achievements and not code.disallow_for_achievements:
+                res.error(ln,
+                          f"Patch '{code.name}' requires '{req}', which has "
+                          f"DisallowForAchievements, so it needs it too")
+            if target.ram_size > code.ram_size:
+                res.error(ln, f"Patch '{code.name}' requires '{req}', which needs "
+                              f"at least {target.ram_size // 0x100000}MB RAM")
+            if target.expanded_vram and not code.expanded_vram:
+                res.error(ln, f"Patch '{code.name}' requires '{req}', which needs 2MB VRAM")
+            if target.requires_restart:
+                res.error(ln, f"Patch '{code.name}' requires '{req}', which has "
+                              f"RequiresRestart. Only top-level patches can require a restart")
+
+    # Cycles: depth-first search over the requirement graph.
+    state: dict[str, int] = {}  # 1 = on the stack, 2 = done
+
+    def _visit(code: ParsedCode) -> None:
+        state[code.name] = 1
+        for ln, req in code.requires:
+            target = by_name.get(req)
+            if target is None or req == code.name:
+                continue
+            if state.get(req) == 1:
+                res.error(ln, f"Requirement cycle: '{code.name}' requires '{req}'")
+            elif req not in state:
+                _visit(target)
+        state[code.name] = 2
+
+    for code in codes:
+        if code.name not in state:
+            _visit(code)
+
+    required_names = {req for code in codes for _, req in code.requires}
+    for code in codes:
+        if not code.hidden:
+            continue
+        if code.name not in required_names:
+            res.error(code.start_line, f"Hidden patch '{code.name}' is not required by any patch")
+        if code.has_options:
+            res.error(code.start_line,
+                      f"Hidden patch '{code.name}' has options, which can't be set")
+
+    groups: dict[str, list[ParsedCode]] = {}
+    for code in codes:
+        if code.exclusive_group:
+            groups.setdefault(code.exclusive_group, []).append(code)
+    for group, members in groups.items():
+        if len(members) < 2:
+            res.warning(members[0].start_line,
+                        f"Exclusive group '{group}' only contains '{members[0].name}'")
+        if any(m.requires_restart != members[0].requires_restart for m in members):
+            res.error(members[0].start_line,
+                      f"Exclusive group '{group}' mixes patches with and without RequiresRestart")
+        for m in members:
+            if m.auto_enabled:
+                res.error(m.start_line,
+                          f"Patch '{m.name}' is enabled automatically, so it can't be "
+                          f"in exclusive group '{group}'")
+
+    return res
 
 
 # Part 2 – Gameshark Code Validation
@@ -984,6 +1121,7 @@ def validate_file(filepath: str) -> Result:
     # Part 1: validate file structure
     struct_result, codes = validate_cht_structure(content)
     result.merge(struct_result)
+    result.merge(validate_patch_relations(codes))
 
     # Part 2/3: validate Gameshark and Assembly code bodies
     for code in codes:
