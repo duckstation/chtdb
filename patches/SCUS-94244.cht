@@ -6,7 +6,10 @@
 [120 FPS]
 Type = Gameshark
 Activation = EndFrame
-Description = Play at 120 FPS. Enable only one frame rate patch at a time.
+Description = Play at 120 FPS.
+Author = Stenzek
+ExclusiveGroup = Frame Rate
+RequiresRestart = true
 OverrideVideoTiming = NTSC120
 OverrideCPUOverclock = 500
 ; Advance the music sequencer on alternate VBlanks.
@@ -704,7 +707,10 @@ AA05C7C8 00000003
 [60 FPS]
 Type = Gameshark
 Activation = EndFrame
-Description = Play at 60 FPS. Enable only one frame rate patch at a time.
+Description = Play at 60 FPS.
+Author = Stenzek
+ExclusiveGroup = Frame Rate
+RequiresRestart = true
 OverrideCPUOverclock = 250
 ; Carry fractional movement across collision checks within each original 30 FPS tick.
 ; X/Z motion below one 2048-unit cell would vanish. Reset both remainders on a new tick.
@@ -1372,6 +1378,7 @@ Type = Gameshark
 Activation = EndFrame
 Description = Experimental. Extends scenery visibility using nearby camera positions. Requires Widescreen Rendering. Increase overclock to 800% when using 120fps patch.
 Author = Stenzek
+RequiresRestart = true
 OverrideRAMSize = 8MB
 OverrideCPUOverclock = 400
 ForceVSyncTimeoutScaling = true
