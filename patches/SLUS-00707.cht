@@ -2286,21 +2286,349 @@ AA0D0EA0 00000003
 24C63194 24C63194 ; addiu a2,a2,12692
 00000000 FFFF
 
-[Use Larger Geometry Buffers for PGXP]
+[Larger Geometry Buffers]
 Type = Gameshark
 Activation = EndFrame
-Description = Fixes freezes and corrupted graphics with PGXP in busy scenes, such as the church cutscene, by moving the game's geometry buffers to expanded RAM.
+Description = Fixes freezes and corrupted graphics with PGXP or widescreen in busy scenes, such as the church cutscene, by moving the game's geometry buffers to expanded RAM.
 Author = Pesa
 OverrideRAMSize = 4MB
 EnableWithPGXP = true
+EnableWithWidescreen = true
 
-; PGXP's culling correction lets more polygons through, and in busy scenes the
-; game's geometry buffers (2 x 128 KiB at 801A2600) overflow, since the game
-; never checks whether a buffer is full. The overflow corrupts what the GPU is
-; drawing, and the game freezes or draws garbage. This patch expands the RAM to
-; 4 MB and moves the buffers to the upper 2 MB, as 2 x 512 KiB at 80300000.
+; PGXP's culling correction and a wider view both let more polygons through, and
+; in busy scenes the game's geometry buffers (2 x 128 KiB at 801A2600) overflow,
+; since the game never checks whether a buffer is full. The overflow corrupts
+; what the GPU is drawing, and the game freezes or draws garbage. This patch
+; expands the RAM to 4 MB and moves the buffers to 2 x 512 KiB at 80300000, in
+; the upper 2 MB.
 AA032FD0 00000004
 3C03801A 3C038030 ; lui v1,0x801a -> lui v1,0x8030 -- base address of the buffers
 34632600 00000000 ; ori v1,v1,0x2600 -> nop
 0800CC06 0800CC06 ; j 0x80033018 -- jump to code that selects the frame's buffer
 00041440 000414C0 ; sll v0,a0,0x11 -> sll v0,a0,0x13 -- buffer size: 128 KiB -> 512 KiB
+
+[Widescreen 16:9]
+Type = Gameshark
+Activation = EndFrame
+Description = Widens the horizontal field of view to 16:9, with fixes for the flashlight, the item screen and several effects.
+Author = Pesa
+OverrideAspectRatio = 16:9
+DisableWidescreenRendering = true
+
+; Widens the view by scaling the X of the game's world-to-screen matrix by
+; 3072/4096: the GTE then projects every point 3/4 as far from the screen's
+; center horizontally, and the display stretches the picture to 16:9. This
+; replaces DuckStation's widescreen rendering, which makes the flashlight dimmer
+; because the game also uses GTE projections to compute its light.
+
+; ==== Shared helpers (data 8000CC00-8000CC3F, code 8000CC40-8000CF07) ====
+; Calls to these helpers replace some of the game's calls and instructions. Each
+; one either computes something as at 4:3, or scales its X by 3/4.
+; The data area, before the code:
+; - 8000CC00: the X row of the world-to-screen rotation, scaled
+; - 8000CC08: the same row as at 4:3
+A900CC40 000000B2
+;
+; view_matrix_scaled (8000CC40): replaces the matrix multiplication that
+; computes the camera's world-to-screen rotation into the matrix at a2. Does the
+; multiplication, saves the matrix's X row as it is at 4:3, then scales it by
+; the X scale (3072/4096). The game builds every view matrix from this one.
+27BDFFE8 AFBF0014 ; addiu sp,sp,-24 / sw ra,0x14(sp)
+0C025D72 AFA60010 ; jal 0x800975c8 / sw a2,0x10(sp) -- the multiplication: a2 is saved for after it
+8FA40010 3C0C8001 ; lw a0,0x10(sp) / lui t4,0x8001
+8C8D0000 948E0004 ; lw t5,0x0(a0) / lhu t6,0x4(a0) -- save the 4:3 row
+AD8DCC08 A58ECC0C ; sw t5,-0x33f8(t4) / sh t6,-0x33f4(t4)
+24850006 24060002 ; addiu a1,a0,6 / li a2,2 -- scale the row: 3 entries of 2 bytes, one X each
+0411005F 24070001 ; bal scale_x_run / li a3,1
+8C8DFFFA 948EFFFE ; lw t5,-0x6(a0) / lhu t6,-0x2(a0) -- save the scaled row: a0 now points right after it
+AD8DCC00 A58ECC04 ; sw t5,-0x3400(t4) / sh t6,-0x33fc(t4)
+8FBF0014 00000000 ; lw ra,0x14(sp) / nop
+03E00008 27BD0018 ; jr ra / addiu sp,sp,24
+;
+; flashlight_view_4_3 (8000CC98): replaces the call that computes the
+; flashlight's view matrix, where the game finds the light's screen position.
+; Computes the matrix as at 4:3, so that the lens flare gets the same screen
+; position and angles. Sets t9 and branches to call_with_view_4_3.
+3C198005 10000028 ; lui t9,0x8005 / b call_with_view_4_3
+27399AF8 00000000 ; addiu t9,t9,-25864 / nop
+;
+; flare_test_pixel_scaled (8000CCA8): replaces the call that draws the test
+; pixel of the flashlight's lens flare, which tells whether the flashlight is
+; hidden. Makes the call with a copy of the flashlight's screen position, with X
+; scaled, so that the pixel is drawn where the flashlight is. It scales a copy
+; because the lens flare is drawn later from the original position, and
+; flare_scaled then scales the whole flare.
+27BDFFE0 AFBF001C ; addiu sp,sp,-32 / sw ra,0x1c(sp)
+8C8A0004 8C8B0008 ; lw t2,0x4(a0) / lw t3,0x8(a0)
+AFAA0014 AFAB0018 ; sw t2,0x14(sp) / sw t3,0x18(sp) -- copy Y and Z
+0411005D 8C840000 ; bal scale_x_value / lw a0,0x0(a0) -- scale X, which the delay slot loads
+AFA20010 0C023568 ; sw v0,0x10(sp) / jal 0x8008d5a0 -- call with the copy passed in a0 by the delay slot
+27A40010 8FBF001C ; addiu a0,sp,16 / lw ra,0x1c(sp)
+00000000 03E00008 ; nop / jr ra
+27BD0020 00000000 ; addiu sp,sp,32 / nop
+;
+; flare_scaled (8000CCE8): replaces the call that draws the flashlight's lens
+; flare. Draws the flare as at 4:3, then scales the X of the quads it added to
+; the packet buffer: those between the buffer's write pointer before the call
+; and after it. The flare draws only textured quads, so each has the same size.
+27BDFFE0 8FA80030 ; addiu sp,sp,-32 / lw t0,0x30(sp) -- load the 5th argument from the caller's frame
+AFBF001C 3C09800C ; sw ra,0x1c(sp) / lui t1,0x800c
+8D297018 AFA80010 ; lw t1,0x7018(t1) / sw t0,0x10(sp) -- read the write pointer, and pass the 5th argument
+0C023664 AFA90018 ; jal 0x8008d990 / sw t1,0x18(sp) -- draw the flare, keeping the write pointer from before
+8FA40018 3C05800C ; lw a0,0x18(sp) / lui a1,0x800c
+8CA57018 24840008 ; lw a1,0x7018(a1) / addiu a0,a0,8 -- read the write pointer after the call
+24A50008 24060028 ; addiu a1,a1,8 / li a2,40
+04110033 24070004 ; bal scale_x_run / li a3,4 -- scale the 4 X of each quad: from offset 8, 40 bytes per quad
+8FBF001C 00000000 ; lw ra,0x1c(sp) / nop
+03E00008 27BD0020 ; jr ra / addiu sp,sp,32
+;
+; item_view_4_3 (8000CD38): replaces the call that computes the item's view
+; matrix in the item screen. Computes it as at 4:3, because the item screen also
+; builds its light matrix from it. item_matrix_scaled scales the copy that
+; projects the item. Sets t9 and falls through into call_with_view_4_3.
+3C198005 27399B6C ; lui t9,0x8005 / addiu t9,t9,-25748
+;
+; call_with_view_4_3 (8000CD40): calls the function at t9, with a0-a2, while the
+; world-to-screen rotation has its X row as at 4:3, then puts the scaled row
+; back. If the row isn't the one that view_matrix_scaled left (the matrix was
+; built before the patch was on), calls the function without swapping the row.
+3C08800C 25083888 ; lui t0,0x800c / addiu t0,t0,14472 -- t0: the world-to-screen rotation, 800C3888
+3C098001 2529CC00 ; lui t1,0x8001 / addiu t1,t1,-13312 -- t1: the saved rows
+8D0A0000 8D2B0000 ; lw t2,0x0(t0) / lw t3,0x0(t1) -- is the X row the scaled one?
+950C0004 952D0004 ; lhu t4,0x4(t0) / lhu t5,0x4(t1)
+154B0015 00000000 ; bne t2,t3,0x8000cdb8 / nop
+158D0013 8D2A0008 ; bne t4,t5,0x8000cdb8 / lw t2,0x8(t1)
+952B000C AD0A0000 ; lhu t3,0xc(t1) / sw t2,0x0(t0) -- put the 4:3 row in the matrix
+A50B0004 27BDFFE8 ; sh t3,0x4(t0) / addiu sp,sp,-24
+AFBF0014 0320F809 ; sw ra,0x14(sp) / jalr t9
+00000000 3C08800C ; nop / lui t0,0x800c -- put the scaled row back
+25083888 3C098001 ; addiu t0,t0,14472 / lui t1,0x8001
+2529CC00 8D2A0000 ; addiu t1,t1,-13312 / lw t2,0x0(t1)
+952B0004 8FBF0014 ; lhu t3,0x4(t1) / lw ra,0x14(sp)
+AD0A0000 A50B0004 ; sw t2,0x0(t0) / sh t3,0x4(t0)
+03E00008 27BD0018 ; jr ra / addiu sp,sp,24
+03200008 00000000 ; 8000CDB8: jr t9 / nop -- the row isn't the scaled one: tail call without swapping the row
+;
+; item_matrix_scaled (8000CDC0): replaces the call that sets the item's
+; projection matrix in the item screen. The matrix comes from item_view_4_3.
+; Scales its X row and X translation by the X scale, then makes the call.
+03E0C825 24850006 ; move t9,ra / addiu a1,a0,6 -- scale the X row: 3 entries of 2 bytes, one X each
+24060002 04110008 ; li a2,2 / bal scale_x_run
+24070001 8CA4000E ; li a3,1 / lw a0,0xe(a1) -- the X translation: a1 is the matrix plus 6
+04110017 00000000 ; bal scale_x_value / nop
+ACA2000E 0320F825 ; sw v0,0xe(a1) / move ra,t9
+08025446 24A4FFFA ; j 0x80095118 / addiu a0,a1,-6 -- make the call, with a0 back at the matrix
+;
+; scale_x_run (8000CDF0): scales the X of a run of GPU primitives, or of a
+; matrix's X row, by the X scale, rounded. a0: the first X; a1: the end of the
+; run (a0 plus its length in bytes); a2: the size of each primitive; a3: how
+; many X each primitive has, 8 bytes apart. Leaves a0 equal to a1. Uses only
+; t0-t3 and a0-a3.
+1085000F 240B0C00 ; beq a0,a1,0x8000ce30 / li t3,3072 -- an empty run: nothing to scale
+00804025 00E04825 ; 8000CDF8: move t0,a0 / move t1,a3 -- for each primitive
+850A0000 2529FFFF ; 8000CE00: lh t2,0x0(t0) / addiu t1,t1,-1 -- for each X in it
+014B0018 25080008 ; mult t2,t3 / addiu t0,t0,8
+00005012 254A0800 ; mflo t2 / addiu t2,t2,2048 -- (x * scale + 2048) >> 12: rounded
+000A5303 1520FFF8 ; sra t2,t2,0xc / bnez t1,0x8000ce00
+A50AFFF8 00862021 ; sh t2,-0x8(t0) / addu a0,a0,a2 -- store the X back (t0 has advanced by 8)
+1485FFF3 00000000 ; bne a0,a1,0x8000cdf8 / nop
+03E00008 00000000 ; 8000CE30: jr ra / nop
+;
+; scale_x_value (8000CE38): returns a0 scaled by the X scale, rounded, in v0.
+; Uses the full 64-bit product, because a0 can be any 32-bit value. Uses only
+; t0, t1 and v0.
+24080C00 00880018 ; li t0,3072 / mult a0,t0
+00001012 00004810 ; mflo v0 / mfhi t1
+24480800 0102102B ; addiu t0,v0,2048 / sltu v0,t0,v0 -- add 2048 to round, with the carry into the high word
+01224821 00084302 ; addu t1,t1,v0 / srl t0,t0,0xc -- shift the 64-bit sum right by 12, into v0
+00094D00 03E00008 ; sll t1,t1,0x14 / jr ra
+01091025 00000000 ; or v0,t0,t1 / nop
+;
+; blood_scaled (8000CE68): replaces the nop before the store of the blood's half
+; size (a1), so that the store runs first, in the jal's delay slot. The quads' Y
+; use only the low halfword of the stored word. The helper puts the half size
+; scaled by the X scale, rounded, in the high halfword, and the quads' X read it
+; from there. s3: the function's data in the scratchpad.
+24020C00 00A20018 ; li v0,3072 / mult a1,v0
+00001012 24420800 ; mflo v0 / addiu v0,v0,2048 -- add 2048 to round, then shift right by 12
+00021303 03E00008 ; sra v0,v0,0xc / jr ra
+A662014E 00000000 ; sh v0,0x14e(s3) / nop -- store it in the high halfword of the stored word
+;
+; ufo_scaled (8000CE88): replaces the store of the last corner (x3, y3) of a
+; UFO's quad. Stores the corner, then narrows the quad. Scales the half size by
+; the X scale, rounded, and sets the left X to the projected X minus the scaled
+; half size, and the right X to the projected X plus it. The Y are unchanged.
+; s2: the function's data in the scratchpad; v1: the quad.
+86470140 AC640020 ; lh a3,0x140(s2) / sw a0,0x20(v1) -- load the projected X first, while v1 reloads
+96440148 24020C00 ; lhu a0,0x148(s2) / li v0,3072 -- scale the half size
+00820018 00001012 ; mult a0,v0 / mflo v0
+24420800 00021303 ; addiu v0,v0,2048 / sra v0,v0,0xc -- add 2048 to round, then shift right by 12
+00E22023 00E23821 ; subu a0,a3,v0 / addu a3,a3,v0 -- the left and right X
+A4640008 A4670010 ; sh a0,0x8(v1) / sh a3,0x10(v1)
+A4640018 03E00008 ; sh a0,0x18(v1) / jr ra
+A4670020 00000000 ; sh a3,0x20(v1) / nop
+;
+; sprite_scaled (8000CEC8): replaces the load of a sprite's projected X and the
+; nop after it. The load moves into the jal's delay slot, so it runs first.
+; Scales the anchor's X offset (v0) and the width (t3), in pixels, by the X
+; scale, rounded. Uses v1, which the game sets again before reading it.
+24030C00 00430018 ; li v1,3072 / mult v0,v1 -- scale the offset
+00001012 24420800 ; mflo v0 / addiu v0,v0,2048 -- add 2048 to round, then shift right by 12
+00021303 01630018 ; sra v0,v0,0xc / mult t3,v1 -- scale the width the same way
+00005812 256B0800 ; mflo t3 / addiu t3,t3,2048
+03E00008 000B5B03 ; jr ra / sra t3,t3,0xc
+;
+; halo_scaled (8000CEF0): replaces the shift and addition that compute the X of
+; a point on the halo's ring. The game adds the center's X (s5) to the radius
+; times the cosine (v1, in Q12). The helper scales that term by 3/4 before
+; adding it.
+24020003 00620018 ; li v0,3 / mult v1,v0 -- multiply by 3, which stays in 32 bits
+00001012 00021383 ; mflo v0 / sra v0,v0,0xe -- shift right by 14 instead of 12, for 3/4 in total
+03E00008 02A21021 ; jr ra / addu v0,s5,v0
+; ==== End of shared helpers ====
+
+; == View ==
+; Widen the view: scale the X row of the world-to-screen matrix, from which the
+; game builds every view matrix.
+AA049824 00000003
+26503888 26503888 ; addiu s0,s2,14472
+0C025D72 0C003310 ; jal 0x800975c8 -> jal view_matrix_scaled
+02003021 02003021 ; move a2,s0
+
+; == Flashlight's screen position ==
+; The game finds the flashlight's position on the screen, and the angles that
+; set the strength of its lens flare, from a view matrix. Compute that matrix as
+; at 4:3, because the flare is drawn for a 4:3 screen and scaled afterwards.
+AA041198 00000003
+00021103 00021103 ; sra v0,v0,0x4
+0C0126BE 0C003326 ; jal 0x80049af8 -> jal flashlight_view_4_3
+AFA20078 AFA20078 ; sw v0,0x78(sp)
+
+; == Flashlight's lens flare: visibility test ==
+; Each frame, the game draws a white pixel at the flashlight's screen position,
+; and the next frame reads it back. If something was drawn over it, the
+; flashlight is hidden and its lens flare fades out. Draw the pixel at the
+; scaled position, where the flashlight is on the screen.
+AA08D500 00000003
+02602021 02602021 ; move a0,s3
+0C023568 0C00332A ; jal 0x8008d5a0 -> jal flare_test_pixel_scaled
+A6220008 A6220008 ; sh v0,0x8(s1)
+
+; == Flashlight's lens flare ==
+; Scale the X of the flare's sprites and streaks.
+AA08D830 00000003
+8E07001C 8E07001C ; lw a3,0x1c(s0)
+0C023664 0C00333A ; jal 0x8008d990 -> jal flare_scaled
+2606000C 2606000C ; addiu a2,s0,12
+
+; == Item screen lighting ==
+; The item screen builds the item's light matrix from its view matrix. Compute
+; the view matrix as at 4:3, so that the item is lit as at 4:3.
+AA04BDB4 00000003
+8EE40004 8EE40004 ; lw a0,0x4(s7)
+0C0126DB 0C00334E ; jal 0x80049b6c -> jal item_view_4_3
+00009021 00009021 ; move s2,zero
+
+; == Item screen view ==
+; The item's projection matrix now comes from the 4:3 view matrix. Scale its X
+; row and X translation, so that the item isn't stretched.
+AA04BEFC 00000003
+27A40010 27A40010 ; addiu a0,sp,16
+0C025446 0C003370 ; jal 0x80095118 -> jal item_matrix_scaled
+27A40030 27A40030 ; addiu a0,sp,48
+
+; == Leaves of trees and bushes ==
+; The leaves are flat sprites around projected points, with widths computed
+; apart from the projection. Scale the widths by 3/4.
+AA05BBD0 00000007
+86C20008 86C20008 ; lh v0,0x8(s6)
+00000000 00032840 ; nop -> sll a1,v1,0x1 -- a1 = 2 * the perspective scale (v1)
+00430018 00430018 ; mult v0,v1
+00004812 00004812 ; mflo t1
+86C20006 86C20006 ; lh v0,0x6(s6)
+00000000 00A32821 ; nop -> addu a1,a1,v1 -- a1 = 3 * the perspective scale
+00430018 00450018 ; mult v0,v1 -> mult v0,a1 -- 3 * the X half width on the screen, in Q12
+AA05BC0C 00000003
+00002812 00002812 ; mflo a1
+00051B03 00051B83 ; sra v1,a1,0xc -> sra v1,a1,0xe -- the X half width, scaled
+00431021 00431021 ; addu v0,v0,v1
+
+; == Blood ==
+; Blood is drawn as square quads around projected points, with a half size
+; computed apart from the projection. Keep a copy of the half size scaled by
+; 3/4, and use it for the quads' X.
+AA060350 00000003
+00002812 00002812 ; mflo a1
+00000000 0C00339A ; nop -> jal blood_scaled
+AE65014C AE65014C ; sw a1,0x14c(s3)
+AA060374 00000003
+96630144 96630144 ; lhu v1,0x144(s3)
+9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x0 reads the scaled half size
+8E64014C 8E64014C ; lw a0,0x14c(s3)
+AA0603A8 00000003
+96630144 96630144 ; lhu v1,0x144(s3)
+9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x1 reads the scaled half size
+8E64014C 8E64014C ; lw a0,0x14c(s3)
+AA0603DC 00000003
+96630144 96630144 ; lhu v1,0x144(s3)
+9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x2 reads the scaled half size
+8E64014C 8E64014C ; lw a0,0x14c(s3)
+AA060410 00000003
+96630144 96630144 ; lhu v1,0x144(s3)
+9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x3 reads the scaled half size
+8E64014C 8E64014C ; lw a0,0x14c(s3)
+
+; == UFOs ==
+; The UFOs are quads around projected points, with a half size computed apart
+; from the projection. Narrow them by scaling the half size by 3/4. Each map
+; overlay that draws them has its own copy of the code, at its own address. Each
+; block's words are in no other overlay, so the blocks need no map check.
+; MAP1_S03
+AA0CEC14 00000003
+00822021 00822021 ; addu a0,a0,v0
+AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
+8E630000 8E630000 ; lw v1,0x0(s3)
+; MAP4_S05
+AA0CC940 00000003
+00822021 00822021 ; addu a0,a0,v0
+AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
+8E630000 8E630000 ; lw v1,0x0(s3)
+; MAP5_S01
+AA0CD0D0 00000003
+00822021 00822021 ; addu a0,a0,v0
+AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
+8E630000 8E630000 ; lw v1,0x0(s3)
+; MAP6_S01
+AA0CC1A0 00000003
+00822021 00822021 ; addu a0,a0,v0
+AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
+8E630000 8E630000 ; lw v1,0x0(s3)
+; MAP6_S02
+AA0CB1E0 00000003
+00822021 00822021 ; addu a0,a0,v0
+AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
+8E630000 8E630000 ; lw v1,0x0(s3)
+
+; == Flames and lightning in MAP7_S03 ==
+; The flames on the floor and on Dahlia, and the lightning, are sprites at
+; projected points, with sizes computed apart from the projection. Scale their
+; widths and anchors by 3/4. The blocks' words are in no other overlay, so they
+; need no map check.
+AA0D8B1C 00000003
+00092B03 00092B03 ; sra a1,t1,0xc
+97A60018 0C0033B2 ; lhu a2,0x18(sp) -> jal sprite_scaled
+00000000 97A60018 ; nop -> lhu a2,0x18(sp)
+AA0DAFA8 00000003
+00092B03 00092B03 ; sra a1,t1,0xc
+97A60018 0C0033B2 ; lhu a2,0x18(sp) -> jal sprite_scaled
+00000000 97A60018 ; nop -> lhu a2,0x18(sp)
+
+; == Halo in MAP7_S03 ==
+; The halo around the Incubator and Alessa, and the light at the start of the
+; endings, are rings around projected points, with a radius computed apart from
+; the projection. Scale the X of the rings' points toward their centers by 3/4.
+; The block's words are in no other overlay, so it needs no map check.
+AA0E2BA0 00000003
+00001812 00001812 ; mflo v1
+00031303 0C0033BC ; sra v0,v1,0xc -> jal halo_scaled
+02A21021 00000000 ; addu v0,s5,v0 -> nop
