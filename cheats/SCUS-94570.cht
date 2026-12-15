@@ -119,11 +119,3 @@ Option = 66. [Misc] Warp Room 4 (Infinite Loading):0x00D1
 Option = 67. [Misc] Warp Room 5 (Crash):0x00D2
 Option = 68. [Misc] Demo Warp Room:0x00D3
 Option = 69. [Misc] No Background:0x00C5
-;#### PATCHES LISTED BELOW ####
-
-[Widescreen 16-9]
-Type = Gameshark
-Activation = EndFrame
-8001443C 0900
-8001443E 2402
-
