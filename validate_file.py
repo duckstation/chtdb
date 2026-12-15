@@ -41,7 +41,9 @@ BOOLEAN_KEYS = frozenset({
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
     "ForceVSyncTimeoutScaling",
     "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
-    "DisallowForAchievements", "EnableWithPGXP", "EnableWithPGXPDepth", "Ignore",
+    "DisallowForAchievements",
+    "EnableWithPGXP", "EnableWithPGXPDepth", "EnableWithWidescreen",
+    "Ignore",
 })
 
 # Keys that may appear more than once in a single code section.
@@ -312,6 +314,8 @@ class ParsedCode:
     activation_line: int = 0
     ram_size: int = RAM_SIZE_2MB
     force_full_ram_mapping: bool = False
+    aspect_ratio_line: int = 0
+    enable_with_widescreen_line: int = 0
 
     @property
     def ram_mapped_size(self) -> int:
@@ -336,6 +340,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
       - OverrideCPUOverclock is a non-zero uint
       - OverrideRAMSize and OverrideVRAMSize use DuckStation's size names
       - OverrideAspectRatio must be M:N (integer ratio)
+      - OverrideAspectRatio is not combined with EnableWithWidescreen
       - Code bodies are non-empty
       - No code data appears outside a section
       - Duplicate code names are flagged
@@ -359,6 +364,11 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
             res.error(cur.activation_line or cur.start_line,
                       f"Assembly code '{cur.name}' cannot use Manual "
                       f"activation (use EndFrame or StartFrame)")
+        if cur.aspect_ratio_line and cur.enable_with_widescreen_line:
+            # DuckStation drops the override from such patches.
+            res.warning(cur.aspect_ratio_line,
+                        f"OverrideAspectRatio is ignored in '{cur.name}' "
+                        f"because of EnableWithWidescreen")
         if cur.name in seen_names:
             res.warning(cur.start_line,
                         f"Duplicate code name '{cur.name}' (overwrites previous)")
@@ -502,6 +512,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                               f"{', '.join(GPU_VRAM_SIZES)})")
 
             elif key == "OverrideAspectRatio":
+                cur.aspect_ratio_line = ln
                 parts = val.split(':')
                 if len(parts) != 2:
                     res.error(ln,
@@ -522,6 +533,10 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                 if val.lower() not in ("true", "false", "1", "0"):
                     res.warning(ln,
                                 f"Expected boolean for '{key}', got: '{val}'")
+                elif key == "EnableWithWidescreen":
+                    # The last value wins, like in DuckStation.
+                    enabled = val.lower() in ("true", "1")
+                    cur.enable_with_widescreen_line = ln if enabled else 0
                 elif val.lower() in ("true", "1"):
                     if key in BOOLEAN_RAM_SIZE_KEYS:
                         cur.ram_size = max(cur.ram_size,

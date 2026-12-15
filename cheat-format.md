@@ -73,6 +73,7 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | --- | --- |
 | `OverrideAspectRatio` | Sets the display aspect ratio. |
 | `OverrideCPUOverclock` | Sets the CPU overclock percentage. |
+| `OverrideVideoTiming` | Sets the video timing, i.e. the NTSC or PAL vertical refresh rate. |
 | `DisableWidescreenRendering` | Disables widescreen rendering. |
 | `ForcePGXPPreserveProjectionPrecision` | Enables PGXP "Preserve Projection Precision". |
 | `ForceVSyncTimeoutScaling` | Enables scaling of the vsync wait timeout when overclocking. |
@@ -84,6 +85,7 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | `DisallowForAchievements` | Prevents use in RetroAchievements hardcore mode. |
 | `EnableWithPGXP` | Enables the patch automatically whenever PGXP is enabled. |
 | `EnableWithPGXPDepth` | Enables the patch automatically whenever PGXP and the PGXP depth buffer are enabled. |
+| `EnableWithWidescreen` | Enables the patch automatically whenever widescreen rendering or a widescreen patch is enabled. |
 
 ## Code Types
 
@@ -198,7 +200,8 @@ code body (e.g. `OverrideCPUOverclock = 200`).
 | Key | Value | Effect |
 | --- | --- | --- |
 | `OverrideAspectRatio` | Aspect ratio, e.g. `16:9` | Sets the display aspect ratio, if the user's aspect ratio is set to Auto. |
-| `OverrideCPUOverclock` | Percentage, e.g. `200` | Sets the CPU overclock percentage, if the user has not already enabled overclocking. |
+| `OverrideCPUOverclock` | Percentage, e.g. `200` | Sets the CPU overclock percentage. Has no effect if the user's setting or another enabled patch already specifies a higher percentage. |
+| `OverrideVideoTiming` | `NTSC`, `PAL`, `NTSC120`, `PAL100` | Sets the video timing, if the user's frame rate is set to Auto-Detect. `NTSC` and `PAL` force a 60 Hz or 50 Hz vertical refresh rate regardless of the game's region. `NTSC120` and `PAL100` also double the rate of the video timers, for patches that make the game run at 120 Hz or 100 Hz. |
 | `DisableWidescreenRendering` | `true`/`false` | Disables widescreen scaling for the GTE, if the user has it enabled. |
 | `ForcePGXPPreserveProjectionPrecision` | `true`/`false` | Enables the PGXP "Preserve Projection Precision" option. |
 | `ForceVSyncTimeoutScaling` | `true`/`false` | Enables the "Scale Idle Timeout" option, if the user has disabled it. While overclocking, the countdown in the detected vsync wait loop is scaled by the overclock, so it lasts the same real time and does not expire before vertical blank. Has no effect without an overclock, or with the interpreter. Usually combined with `OverrideCPUOverclock`. |
@@ -209,7 +212,11 @@ code body (e.g. `OverrideCPUOverclock = 200`).
 | `ForceFullRAMMapping` | `true`/`false` | When set to `true`, applies the `Forced` variant to the expanded RAM size already requested in this patch. Place it after the size setting when using the legacy syntax. |
 | `DisallowForAchievements` | `true`/`false` | Prevents the patch being used in [RetroAchievements](https://retroachievements.org/) hardcore mode. |
 | `EnableWithPGXP` | `true`/`false` | Enables the patch automatically whenever PGXP is enabled, without the user selecting it. For patches that fix or improve the game under PGXP; games that need CPU mode should still enable it through the GameDB. |
-| `EnableWithPGXPDepth` | `true`/`false` | Enables the patch automatically whenever PGXP and the PGXP depth buffer are enabled, without the user selecting it. For patches that only matter with the depth buffer, such as moving backgrounds that would otherwise cover nearer geometry. Like `EnableWithPGXP`, it is not applied when PGXP patches are disabled. |
+| `EnableWithPGXPDepth` | `true`/`false` | Enables the patch automatically whenever PGXP and the PGXP depth buffer are enabled, without the user selecting it. For patches that only matter with the depth buffer, such as moving backgrounds that would otherwise cover nearer geometry. |
+| `EnableWithWidescreen` | `true`/`false` | Enables the patch automatically when widescreen rendering is enabled with an aspect ratio other than 4:3 (including Stretch To Fill), or when a patch with `OverrideAspectRatio` is enabled. Intended for fixes that complement the built-in widescreen rendering in games that do not require a patch for a specific aspect ratio, and for code common to all of a game's widescreen patches, so that it does not have to be duplicated in each of them. `OverrideAspectRatio` is ignored in a patch with this key. |
+
+Patches with `EnableWithPGXP`, `EnableWithPGXPDepth` or `EnableWithWidescreen` are not enabled automatically when the
+"Auto-Enable Patches" setting is disabled.
 
 Memory size values are case-sensitive. Use `2MB` for standard RAM in place of the old `Default` value.
 With a retail BIOS, the RAM window is normally 8MB. Use `OverrideRAMSize = 16MBForced` for a patch that needs
