@@ -1,0 +1,10 @@
+# Crash Bash (USA)
+[Widescreen 16:9]
+Type = Gameshark
+Activation = EndFrame
+OverrideAspectRatio = 16:9
+DisableWidescreenRendering = true
+Description = Patches the game to use 16:9 widescreen rendering, instead of 4:3.
+
+8001443C 0900
+8001443E 2402
