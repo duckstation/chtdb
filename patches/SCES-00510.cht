@@ -1,10 +1,9 @@
 # King's Field (Europe) (En,Fr,De) [SCES-00510]
-; AI-GENERATED: this patch was written by Claude (Anthropic's AI model) by disassembling GAME.EXE,
-; and tested in-game by the submitter. Source/notes: generator MakePatch.cs + README (address map).
+; AI-generated: written by Claude.
 
 [Frame Rate\2x Frame Rate]
-Author = Claude (Anthropic AI)
-Description = Doubles the frame rate (16.7 -> 33.3 fps on PAL, 20 -> 40 fps on NTSC timing) while keeping the original game speed. The player and camera update every frame at half steps; enemies, objects, magic, scripts and status timers update every other frame. REQUIRES the CPU overclock (set automatically to 300%); without it the game cannot hold the frame rate and runs slower than normal. AI-generated (Claude), see file header.
+Author = Claude
+Description = Doubles the frame rate (16.7 -> 33.3 fps on PAL, 20 -> 40 fps on NTSC timing) while keeping the original game speed. The player and camera update every frame at half steps; enemies, objects, magic, scripts and status timers update every other frame. REQUIRES the CPU overclock (set automatically to 300%); without it the game cannot hold the frame rate and runs slower than normal. AI-generated: written by Claude.
 Type = Gameshark
 Activation = EndFrame
 OverrideCPUOverclock = 300
