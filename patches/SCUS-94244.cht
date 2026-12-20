@@ -1,5 +1,5 @@
 # Crash Bandicoot - Warped (USA) [SCUS-94244]
-# Adapted from the Crash 2 frame rate patches. Uses scratch RAM in 8000D000-8000D9D7.
+# Adapted from the Crash 2 frame rate patches. Uses scratch RAM in 8000D000-8000D9F7.
 # Use one entry at a time. See crash3-120fps.md for the timing model, tests and limitations.
 # AA blocks give the RAM offset and word count, then pairs of expected and replacement words.
 # Scratch addresses in comments omit the 8000 prefix. One original game tick is 34 timer units.
@@ -72,11 +72,12 @@ AA02CF5C 00000002
 ; Compensate for the smaller gravity step on takeoff.
 ; Only for the player with gravity. On a positive speed increase of at least 0x40000,
 ; add (34 - step) * 2000 once to offset the change in integration order at smaller steps.
+; D9D8 applies the same correction to stacked crates.
 AA00D500 00000019
 00000000 3C188006 ; 8000D500: lui $t8, 0x8006
 00000000 8F180A90 ; 8000D504: lw $t8, 0xa90($t8) [80060A90]
 00000000 3C198001 ; 8000D508: lui $t9, 0x8001
-00000000 17120013 ; 8000D50C: bne $t8, $s2, 0x8000D55C
+00000000 17120132 ; 8000D50C: bne $t8, $s2, 0x8000D9D8
 00000000 8E5800AC ; 8000D510: lw $t8, 0xac($s2)
 00000000 00000000 ; 8000D514: nop
 00000000 33180020 ; 8000D518: andi $t8, $t8, 0x20
@@ -561,7 +562,7 @@ AA00D5B8 000000B4
 00000000 00581023 ; 8000D87C: subu $v0, $v0, $t8
 00000000 03E00008 ; 8000D880: jr $ra
 00000000 AC8200BC ; 8000D884: sw $v0, 0xbc($a0)
-AA00D920 0000002E
+AA00D920 00000036
 ; Respect one-tick animation waits even when several renders share a game tick. The original
 ; runs any wait below two at once. Only zero can do that here, except in attract mode.
 ; Car wheels, plane wheels and one shadow state copy their parent's position from here, so they must
@@ -616,6 +617,17 @@ AA00D920 0000002E
 00000000 AE030068 ; 8000D9CC: sw $v1, 0x68($s0)
 00000000 0800761C ; 8000D9D0: j 0x8001D870
 00000000 02002025 ; 8000D9D4: move $a0, $s0
+; A crate hops at exactly 0x64000 when the one below it breaks. Smaller steps made it hop lower and
+; land while Crash was still spinning. Apply the takeoff correction at D53C to any object with gravity
+; at that speed. Gravity changes the speed in the same render, so this happens once per hop.
+00000000 3C190006 ; 8000D9D8: lui $t9, 0x6
+00000000 33180020 ; 8000D9DC: andi $t8, $t8, 0x20
+00000000 1300FEDE ; 8000D9E0: beqz $t8, 0x8000D55C
+00000000 37394000 ; 8000D9E4: ori $t9, $t9, 0x4000
+00000000 1059FED4 ; 8000D9E8: beq $v0, $t9, 0x8000D53C
+00000000 00000000 ; 8000D9EC: nop
+00000000 08003557 ; 8000D9F0: j 0x8000D55C
+00000000 00000000 ; 8000D9F4: nop
 ; Install the hooks for the block above.
 AA016A9C 00000002
 2C420002 0800357A ; 80016A9C: sltiu $v0, $v0, 0x2 -> j 0x8000D5E8
@@ -758,11 +770,12 @@ AA02CF5C 00000002
 ; Compensate for the smaller gravity step on takeoff.
 ; Only for the player with gravity. On a positive speed increase of at least 0x40000,
 ; add (34 - step) * 2000 once to offset the change in integration order at smaller steps.
+; D9D8 applies the same correction to stacked crates.
 AA00D500 00000019
 00000000 3C188006 ; 8000D500: lui $t8, 0x8006
 00000000 8F180A90 ; 8000D504: lw $t8, 0xa90($t8) [80060A90]
 00000000 3C198001 ; 8000D508: lui $t9, 0x8001
-00000000 17120013 ; 8000D50C: bne $t8, $s2, 0x8000D55C
+00000000 17120132 ; 8000D50C: bne $t8, $s2, 0x8000D9D8
 00000000 8E5800AC ; 8000D510: lw $t8, 0xac($s2)
 00000000 00000000 ; 8000D514: nop
 00000000 33180020 ; 8000D518: andi $t8, $t8, 0x20
@@ -1233,7 +1246,7 @@ AA00D5B8 000000A7
 00000000 00581023 ; 8000D848: subu $v0, $v0, $t8
 00000000 03E00008 ; 8000D84C: jr $ra
 00000000 AC8200BC ; 8000D850: sw $v0, 0xbc($a0)
-AA00D920 0000002E
+AA00D920 00000036
 ; Respect one-tick animation waits even when several renders share a game tick. The original
 ; runs any wait below two at once. Only zero can do that here, except in attract mode.
 ; Car wheels, plane wheels and one shadow state copy their parent's position from here, so they must
@@ -1288,6 +1301,17 @@ AA00D920 0000002E
 00000000 AE030068 ; 8000D9CC: sw $v1, 0x68($s0)
 00000000 0800761C ; 8000D9D0: j 0x8001D870
 00000000 02002025 ; 8000D9D4: move $a0, $s0
+; A crate hops at exactly 0x64000 when the one below it breaks. Smaller steps made it hop lower and
+; land while Crash was still spinning. Apply the takeoff correction at D53C to any object with gravity
+; at that speed. Gravity changes the speed in the same render, so this happens once per hop.
+00000000 3C190006 ; 8000D9D8: lui $t9, 0x6
+00000000 33180020 ; 8000D9DC: andi $t8, $t8, 0x20
+00000000 1300FEDE ; 8000D9E0: beqz $t8, 0x8000D55C
+00000000 37394000 ; 8000D9E4: ori $t9, $t9, 0x4000
+00000000 1059FED4 ; 8000D9E8: beq $v0, $t9, 0x8000D53C
+00000000 00000000 ; 8000D9EC: nop
+00000000 08003557 ; 8000D9F0: j 0x8000D55C
+00000000 00000000 ; 8000D9F4: nop
 ; Install the hooks for the block above.
 AA016A9C 00000002
 2C420002 0800357A ; 80016A9C: sltiu $v0, $v0, 0x2 -> j 0x8000D5E8
