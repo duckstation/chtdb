@@ -29,7 +29,7 @@ VALID_METADATA_KEYS = frozenset({
     "Option", "OptionRange",
     "OverrideAspectRatio", "OverrideCPUOverclock", "OverrideVideoTiming",
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
-    "ForceVSyncTimeoutScaling",
+    "ForceVSyncTimeoutScaling", "ForceSPUImmediateKeyOnOff",
     "OverrideRAMSize", "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "OverrideVRAMSize",
     "DisallowForAchievements",
@@ -39,7 +39,7 @@ VALID_METADATA_KEYS = frozenset({
 
 BOOLEAN_KEYS = frozenset({
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
-    "ForceVSyncTimeoutScaling",
+    "ForceVSyncTimeoutScaling", "ForceSPUImmediateKeyOnOff",
     "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "DisallowForAchievements",
     "EnableWithPGXP", "EnableWithPGXPDepth", "EnableWithWidescreen",
