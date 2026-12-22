@@ -5,26 +5,259 @@ Activation = EndFrame
 Description = Raises the frame rate from 30 to 60 fps, with fixes that keep gameplay, effects, and enemy behavior at their original speed and timing.
 Author = Pesa
 OverrideCPUOverclock = 400
-ForceVSyncTimeoutScaling = true
+ExclusiveGroup = Frame Rate
+Requires = Frame Rate Common
+Requires = Fix Overclock Issues
+
+; On entering gameplay, the game sets its frame cap (in vblanks per frame) to 2,
+; for 30 fps. This patch sets it back to 1, for 60 fps, before the next frame
+; starts. This also works if gameplay has already started, for example when the
+; patch is turned on mid-game. The fixes that keep gameplay, effects, and enemy
+; behavior at their original speed are in [Frame Rate Common].
+A70A8FF0 00020001
+
+
+[120 FPS]
+Type = Gameshark
+Activation = EndFrame
+Description = Experimental. Raises the frame rate from 30 to 120 fps, with fixes that keep gameplay, effects, and enemy behavior at their original speed and timing.
+Author = Pesa
+OverrideCPUOverclock = 800
+OverrideVideoTiming = NTSC120
+ExclusiveGroup = Frame Rate
+Requires = Frame Rate Common
+Requires = Fix Overclock Issues
+
+; Like the 60 FPS patch, this patch sets the frame cap to 1 vblank per frame,
+; but with 120 Hz video timing, that is 120 fps. The fixes that it shares with
+; the 60 FPS patch are in [Frame Rate Common].
+A70A8FF0 00020001
+
+; == Frame time ==
+; The game measures how long each frame takes by counting hblanks, capped at
+; 1052 (1/15 s) so that one slow frame doesn't make it jump ahead. The hblanks
+; come twice as fast at 120 Hz, so it would take each 1/120 s frame for 1/60 s
+; and run at double speed, and the cap would drop to 1/30 s. To fix this, the
+; patch doubles the cap and halves the three values computed from the hblank
+; count.
+; Each value is (count * scale) >> 12, with scale = 1063 for the two delta times
+; and 10419 for the gravity step. The game multiplies by scale + 1 with shifts
+; and adds, then subtracts count. The patch shifts one bit less, which halves
+; the multiplier, and replaces the subtraction with an addition that rounds the
+; result to the nearest value: 2048 (half of 4096), minus 132 to make up for the
+; subtraction it replaces (half of a normal frame's 263 hblanks). The result is
+; (count * 532 + 1916) >> 12 for the delta times, with 5210 instead of 532 for
+; the gravity step.
+AA0332C4 00000005
+AE435C34 AE435C34 ; sw v1,0x5c34(s2)
+2842041C 28420838 ; 800332C8: slti v0,v0,1052 -> slti v0,v0,2104 -- compare with the cap
+10400004 10400004 ; beqz v0,0x800332e0
+2405041C 24050838 ; 800332D0: li a1,1052 -> li a1,2104 -- the cap, if the count is over it
+0C0253DB 0C0253DB ; jal 0x80094f6c
+AA0332F4 00000004
+00451021 00451021 ; addu v0,v0,a1
+000210C0 00021080 ; 800332F8: sll v0,v0,0x3 -> sll v0,v0,0x2 -- delta time: count * 532 instead of 1064
+00451023 2442077C ; 800332FC: subu v0,v0,a1 -> addiu v0,v0,1916 -- add 1916 to round
+00021303 00021303 ; sra v0,v0,0xc
+AA033318 00000004
+00441021 00441021 ; addu v0,v0,a0
+000210C0 00021080 ; 8003331C: sll v0,v0,0x3 -> sll v0,v0,0x2 -- delta time that runs while paused: as above
+00441023 2442077C ; 80033320: subu v0,v0,a0 -> addiu v0,v0,1916 -- add 1916 to round
+00021303 00021303 ; sra v0,v0,0xc
+AA033344 00000004
+00431021 00431021 ; addu v0,v0,v1
+00021080 00021040 ; 80033348: sll v0,v0,0x2 -> sll v0,v0,0x1 -- gravity step: count * 5210 instead of 10420
+00451023 2442077C ; 8003334C: subu v0,v0,a1 -> addiu v0,v0,1916 -- add 1916 to round
+00021303 00021303 ; sra v0,v0,0xc
+
+; == Vblank timers ==
+; The game times some things in vblanks, assuming 60 Hz: the credits, vibration,
+; button repeat in menus, how long the logos show, and others. At 120 Hz, they
+; would run twice as fast, so the patch only counts every second vblank. This
+; needs two changes:
+; (A) On every vblank, the game adds 1 to five timers. Now it adds the lowest
+;     bit of the total vblank count, which is 1 on every second vblank.
+AA032B7C 00000016
+27BD0020 27BD0020 ; addiu sp,sp,32
+3C03800B 8E040010 ; 80032B80: lui v1,0x800b -> lw a0,0x10(s0) -- the total vblank count
+8C629768 3C03800B ; 80032B84: lw v0,-0x6898(v1) -> lui v1,0x800b
+3C05800B 30840001 ; 80032B88: lui a1,0x800b -> andi a0,a0,0x1 -- 1 on every second vblank, else 0
+24420001 8C629768 ; 80032B8C: addiu v0,v0,1 -> lw v0,-0x6898(v1)
+AC629768 8C65976C ; 80032B90: sw v0,-0x6898(v1) -> lw a1,-0x6894(v1)
+3C03800C 00441021 ; 80032B94: lui v1,0x800c -> addu v0,v0,a0
+24639FC0 AC629768 ; 80032B98: addiu v1,v1,-24640 -> sw v0,-0x6898(v1)
+8CA2976C 00A42821 ; 80032B9C: lw v0,-0x6894(a1) -> addu a1,a1,a0
+8C64001C AC65976C ; 80032BA0: lw a0,0x1c(v1) -> sw a1,-0x6894(v1)
+24420001 3C03800C ; 80032BA4: addiu v0,v0,1 -> lui v1,0x800c
+ACA2976C 8C629FDC ; 80032BA8: sw v0,-0x6894(a1) -> lw v0,-0x6024(v1)
+8C620020 8C659FE0 ; 80032BAC: lw v0,0x20(v1) -> lw a1,-0x6020(v1)
+24840001 00441021 ; 80032BB0: addiu a0,a0,1 -> addu v0,v0,a0
+AC64001C AC629FDC ; 80032BB4: sw a0,0x1c(v1) -> sw v0,-0x6024(v1)
+8C640024 8C629FE4 ; 80032BB8: lw a0,0x24(v1) -> lw v0,-0x601c(v1)
+24420001 00A42821 ; 80032BBC: addiu v0,v0,1 -> addu a1,a1,a0
+24840001 AC659FE0 ; 80032BC0: addiu a0,a0,1 -> sw a1,-0x6020(v1)
+AC620020 00441021 ; 80032BC4: sw v0,0x20(v1) -> addu v0,v0,a0
+03E00008 03E00008 ; jr ra
+AC640024 AC629FE4 ; 80032BCC: sw a0,0x24(v1) -> sw v0,-0x601c(v1)
+27BDFFE8 27BDFFE8 ; addiu sp,sp,-24
+; (B) The main loop counts the vblanks since the last frame, up to 4, and other
+;     timers advance by that number. Now it's halved: (vblanks since the last
+;     frame + lowest bit of the total vblank count) >> 1. The added bit keeps
+;     single vblanks from being lost: at 120 fps, the result alternates between
+;     0 and 1.
+AA033298 00000007
+AE639770 AE639770 ; sw v1,-0x6890(s3)
+8E425C34 0800CC7C ; 8003329C: lw v0,0x5c34(s2) -> j 0x800331f0 -- to the menu check below
+00000000 8E425C34 ; 800332A0: nop -> lw v0,0x5c34(s2) -- the vblanks since the last frame
+00401821 30630001 ; 800332A4: move v1,v0 -> andi v1,v1,0x1 -- the total vblank count
+3C02800B 00431021 ; 800332A8: lui v0,0x800b -> addu v0,v0,v1
+AC435C38 00021843 ; 800332AC: sw v1,0x5c38(v0) -> sra v1,v0,0x1
+28620005 28620005 ; slti v0,v1,5
+
+; == Menus at 60 fps ==
+; The game always runs its menus, inventory, map, loading screens, and credits
+; at 60 fps, and many of their animations move by a fixed step per frame. To
+; keep their speed, the patch runs them at 60 fps too: outside of gameplay and
+; cutscenes, the main loop now waits until the total vblank count is even. The
+; game has two copies of the code that counts the vblanks since the last frame.
+; The patch merges them to make room for this check.
+AA0331E8 0000001D
+3C02800C 3C02800C ; lui v0,0x800c
+0C004C43 0800CC8D ; 800331EC: jal 0x8001310c -> j 0x80033234 -- to the merged code
+2404FFFF 8EA40594 ; 800331F0: li a0,-1 -> lw a0,0x594(s5) -- start of menu check: load the game state
+8E639770 8E639770 ; lw v1,-0x6890(s3)
+2404FFFF 2405000B ; 800331F8: li a0,-1 -> li a1,11 -- 11 = gameplay or a cutscene
+00431023 10850029 ; 800331FC: subu v0,v0,v1 -> beq a0,a1,0x800332a4
+0C004C43 30640001 ; 80033200: jal 0x8001310c -> andi a0,v1,0x1
+AE425C34 1480001A ; 80033204: sw v0,0x5c34(s2) -> bnez a0,0x80033270 -- if the count is odd, wait one more vblank
+00002021 3C10800B ; 80033208: move a0,zero -> lui s0,0x800b
+0C004C43 0800CCA9 ; 8003320C: jal 0x8001310c -> j 0x800332a4
+AE629770 00000000 ; 80033210: sw v0,-0x6890(s3) -> nop
+0800CCA7 0800CCA7 ; j 0x8003329c -- unchanged up to the merged code
+00000000 00000000 ; nop
+8C43CD0C 8C43CD0C ; lw v1,-0x32f4(v0)
+24020001 24020001 ; li v0,1
+10620003 10620003 ; beq v1,v0,0x80033234
+00000000 00000000 ; nop
+0C004C43 0C004C43 ; jal 0x8001310c
+00002021 00002021 ; move a0,zero
+0C004C43 3C028002 ; 80033234: jal 0x8001310c -> lui v0,0x8002 -- start of merged code: load the vblank count
+2404FFFF 8C4225D0 ; 80033238: li a0,-1 -> lw v0,0x25d0(v0)
+8E639770 8E639770 ; lw v1,-0x6890(s3)
+2404FFFF 8EC60008 ; 80033240: li a0,-1 -> lw a2,0x8(s6)
+00431023 00431823 ; 80033244: subu v0,v0,v1 -> subu v1,v0,v1 -- the vblanks since the last frame
+0C004C43 AE435C34 ; 80033248: jal 0x8001310c -> sw v1,0x5c34(s2)
+AE425C34 00000000 ; 8003324C: sw v0,0x5c34(s2) -> nop
+3C05800B 3C05800B ; lui a1,0x800b
+8E435C34 14C00004 ; 80033254: lw v1,0x5c34(s2) -> bnez a2,0x80033268 -- if not in gameplay, wait at least one vblank
+8CA48FF0 8CA48FF0 ; lw a0,-0x7010(a1)
+; Behind loading screens, and when the inventory or the map opens, the game
+; darkens the last picture on every second frame, when the vblank count is even.
+; Since menus now wait for an even count, the picture would darken on every
+; frame, twice as fast. The patch halves the count before the check.
+AA031DC8 00000003
+8FA80040 8FA80040 ; lw t0,0x40(sp)
+00000000 00021042 ; 80031DCC: nop -> srl v0,v0,0x1
+0048001A 0048001A ; div zero,v0,t0
+
+; == Demo ==
+; When the main menu is idle, the game plays two demos, then the intro movie,
+; and starts over. The demos replay recorded button presses and would go wrong
+; at 120 fps, so the patch always plays the movie instead.
+AA03ABB4 00000003
+1440000A 1440000A ; bnez v0,0x8003abe0
+0012902B 00009021 ; 8003ABB8: sltu s2,zero,s2 -> move s2,zero
+3C02800B 3C02800B ; lui v0,0x800b
+
+; == Game over screen ==
+; The 'game over' text and the tip after it stay for a fixed number of frames.
+; At 120 fps, they would disappear too soon, so the patch doubles the numbers.
+AA03A7E8 00000003
+14400003 14400003 ; bnez v0,0x8003a7f8
+28E200F1 28E201E1 ; 8003A7EC: slti v0,a3,241 -> slti v0,a3,481
+14400082 14400082 ; bnez v0,0x8003a9fc
+AA03A934 00000003
+00000000 00000000 ; nop
+284201E1 284203C1 ; 8003A938: slti v0,v0,481 -> slti v0,v0,961
+1440002F 1440002F ; bnez v0,0x8003a9fc
+
+; == Voice lines ==
+; The game stops each voice line after a fixed number of vblanks, which assumes
+; 60 Hz. At 120 Hz, that would cut the line off halfway, so the patch halves the
+; count of elapsed vblanks before the check.
+AA048818 00000003
+8C421688 8C421688 ; lw v0,0x1688(v0)
+00000000 00031842 ; 8004881C: nop -> srl v1,v1,0x1
+0043102B 0043102B ; sltu v0,v0,v1
+
+; == Rock drill engine sound ==
+; The rock drill's engine idles for a while after Harry starts it, then stops.
+; The game fades out the engine's sound by lowering the volume on every frame.
+; The step is the delta time divided by 1/60 s, with a minimum of 1. At 120 fps,
+; that minimum makes the sound fade out twice as fast as it should. With this
+; patch, the volume drops by 2 on each 30 Hz tick, as in the original game.
+AA04C6BC 00000008
+3C037878 3C037878 ; lui v1,0x7878
+3C02800B 3C028001 ; 8004C6C0: lui v0,0x800b -> lui v0,0x8001
+8C425CC0 8C42C004 ; 8004C6C4: lw v0,0x5cc0(v0) -> lw v0,-0x3ffc(v0) -- 1 on tick frames, else 0
+34637879 00000000 ; 8004C6C8: ori v1,v1,0x7879 -> nop
+00430018 00021840 ; 8004C6CC: mult v0,v1 -> sll v1,v0,0x1 -- the step: 2 or 0
+000217C3 10000006 ; 8004C6D0: sra v0,v0,0x1f -> b 0x8004c6ec -- skip the rest of the division
+00004010 00831023 ; 8004C6D4: mfhi t0 -> subu v0,a0,v1 -- the new volume
+00081943 00081943 ; sra v1,t0,0x5
+
+; == MAP1_S06 (church bells) ==
+A40C9594 800D71F0
+; The stereo position of the church bells after the Split Head fight follows
+; Harry and the camera. The step per frame is the delta time divided by 64,
+; which gives 0 at 120 fps, so the position never changes. With this patch, it
+; changes by 2 on each 30 Hz tick, as in the original game at 30 fps. The game
+; has separate code for moving the sound to the right and to the left, so the
+; patch changes both.
+AA0D6BC4 00000006
+1040000A 1040000A ; beqz v0,0x800d6bf0
+3C02800B 3C028001 ; 800D6BC8: lui v0,0x800b -> lui v0,0x8001
+8C425CC0 8C42C004 ; 800D6BCC: lw v0,0x5cc0(v0) -> lw v0,-0x3ffc(v0) -- 1 on tick frames, else 0
+00000000 00000000 ; nop
+00021183 00021040 ; 800D6BD4: sra v0,v0,0x6 -> sll v0,v0,0x1 -- the step: 2 or 0
+00621821 00621821 ; addu v1,v1,v0
+AA0D6C0C 00000006
+2464B054 2464B054 ; addiu a0,v1,-20396
+3C02800B 3C028001 ; 800D6C10: lui v0,0x800b -> lui v0,0x8001
+8C425CC0 8C42C004 ; 800D6C14: lw v0,0x5cc0(v0) -> lw v0,-0x3ffc(v0) -- 1 on tick frames, else 0
+00801821 00801821 ; move v1,a0
+00022183 00022040 ; 800D6C1C: sra a0,v0,0x6 -> sll a0,v0,0x1 -- the step: 2 or 0
+00C41023 00C41023 ; subu v0,a2,a0
+00000000 FFFF
+
+
+[Frame Rate Common]
+Type = Gameshark
+Activation = EndFrame
+Description = Contains the fixes common to the 60 FPS and 120 FPS patches.
+Author = Pesa
+Hidden = true
 
 ; Most of Silent Hill's game logic scales its updates by the delta time (the
 ; time since the last frame, at 800B5CC0). Other updates, however, happen once
 ; per frame, for example adding a fixed amount, advancing a frame counter, or
-; making a random check, so at 60 fps they run twice as often. This patch runs
-; those updates on a steady 30 Hz 'tick' instead: a small helper (tick_update)
-; accumulates the delta time every frame, and each time another 1/30 s has
-; passed, that frame is a tick. Below 30 fps every frame is a tick, exactly like
-; the original game.
+; making a random check, so at 60 fps they run twice as often, and at 120 fps
+; four times as often. This patch runs those updates on a steady 30 Hz 'tick'
+; instead: a small helper (tick_update) accumulates the delta time every frame,
+; and each time another 1/30 s has passed, that frame is a tick. Below 30 fps
+; every frame is a tick, exactly like the original game. The explanations below
+; describe each problem at 60 fps; the fixes work the same at 120 fps, because
+; they use the tick or the elapsed time.
 
-; ==== Shared helpers (data 8000C000-8000C03F, code 8000C040-8000C85F) ====
+; ==== Shared helpers (data 8000C000-8000C03F, code 8000C040-8000C7BF) ====
 ; Most fixes below replace an instruction in the game's code with a jal to one
 ; of these helpers, which redoes that instruction and handles the 30 Hz tick.
 ; The state is kept in the data area, before the code:
 ; - 8000C000: delta time accumulated toward the next tick
 ; - 8000C004: 1 on tick frames, 0 on other frames
 ; - 8000C008: start time of the last attack
-; - 8000C00C-8000C013: used by cutscene_dialog_wait_for_timer
-A900C040 00000208
+; - 8000C00C: fraction of Split Head's turn left for the next frame
+A900C040 000001E0
 ;
 ; tick_update (8000C040): writes the new delta time to the game's variable
 ; (800B5CC0), adds it to the accumulator at 8000C000, and marks the frames that
@@ -172,119 +405,93 @@ AE410010 00000000 ; sw at,0x10(s2) / nop
 00410823 03E00008 ; subu at,v0,at / jr ra
 AE010010 00000000 ; sw at,0x10(s0) / nop
 ;
-; splithead_contact_on_tick (8000C330): Split Head's contact damage to Harry,
+; splithead_turn (8000C330): returns the angle that Split Head turns by on this
+; frame, in whole units, and saves the fraction for the next frame.
+3C018001 9422C00C ; lui at,0x8001 / lhu v0,-0x3ff4(at) -- load the fraction left over from the last frame
+00000000 00481021 ; nop / addu v0,v0,t0 -- add it to this frame's unrounded turn
+30480FFF A428C00C ; andi t0,v0,0xfff / sh t0,-0x3ff4(at) -- save the new fraction
+03E00008 00021302 ; jr ra / srl v0,v0,0xc -- return the whole units
+;
+; splithead_contact_on_tick (8000C350): Split Head's contact damage to Harry,
 ; computed on tick frames from his depth inside the body scaled to 1/30 s. On
 ; other frames, Harry is only pushed out of the body.
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-3C03800C 14200004 ; lui v1,0x800c / bnez at,0x8000c350 -- branch if a tick
+3C03800C 14200004 ; lui v1,0x800c / bnez at,0x8000c370 -- branch if a tick
 00000000 AC6445B0 ; nop / sw a0,0x45b0(v1) -- not a tick: only push Harry out
 03E00008 AC6545B8 ; jr ra / sw a1,0x45b8(v1)
-3C03800B 8C635CC0 ; 8000C350: lui v1,0x800b / lw v1,0x5cc0(v1) -- load delta time
+3C03800B 8C635CC0 ; 8000C370: lui v1,0x800b / lw v1,0x5cc0(v1) -- load delta time
 3C02800D 90425AAF ; lui v0,0x800d / lbu v0,0x5aaf(v0) -- load the game's zero-strength flag
-2461FFFF 1440002A ; addiu at,v1,-1 / bnez v0,0x8000c410 -- strength zeroed by the game: keep it
-2C210087 10200028 ; sltiu at,at,135 / beqz at,0x8000c410 -- no time passed or frame >= 1/30 s: as is
+2461FFFF 1440002A ; addiu at,v1,-1 / bnez v0,0x8000c430 -- strength zeroed by the game: keep it
+2C210087 10200028 ; sltiu at,at,135 / beqz at,0x8000c430 -- no time passed or frame >= 1/30 s: as is
 3C020008 34428000 ; lui v0,0x8 / ori v0,v0,0x8000 -- 1/30 s x 4096
 0043001B 00001012 ; divu zero,v0,v1 / mflo v0 -- scale = 1/30 s / delta time
 8FA80048 00000000 ; lw t0,0x48(sp) / nop -- code up to the sw: X axis push strength from the scaled depth
 01020018 00004012 ; mult t0,v0 / mflo t0
-00084303 05010002 ; sra t0,t0,0xc / bgez t0,0x8000c3a0
+00084303 05010002 ; sra t0,t0,0xc / bgez t0,0x8000c3c0
 01004825 00084823 ; move t1,t0 / negu t1,t0
-2529FFE0 05200002 ; 8000C3A0: addiu t1,t1,-32 / bltz t1,0x8000c3b0
+2529FFE0 05200002 ; 8000C3C0: addiu t1,t1,-32 / bltz t1,0x8000c3d0
 00005025 00095103 ; move t2,zero / sra t2,t1,0x4
-014A0018 00005012 ; 8000C3B0: mult t2,t2 / mflo t2
-1D000002 00000000 ; bgtz t0,0x8000c3c4 / nop
-000A5023 ACCA0000 ; negu t2,t2 / 8000C3C4: sw t2,0x0(a2)
+014A0018 00005012 ; 8000C3D0: mult t2,t2 / mflo t2
+1D000002 00000000 ; bgtz t0,0x8000c3e4 / nop
+000A5023 ACCA0000 ; negu t2,t2 / 8000C3E4: sw t2,0x0(a2)
 8FA8004C 00000000 ; lw t0,0x4c(sp) / nop -- same as above but for the Z axis
 01020018 00004012 ; mult t0,v0 / mflo t0
-00084303 05010002 ; sra t0,t0,0xc / bgez t0,0x8000c3e8
+00084303 05010002 ; sra t0,t0,0xc / bgez t0,0x8000c408
 01004825 00084823 ; move t1,t0 / negu t1,t0
-2529FFE0 05200002 ; 8000C3E8: addiu t1,t1,-32 / bltz t1,0x8000c3f8
+2529FFE0 05200002 ; 8000C408: addiu t1,t1,-32 / bltz t1,0x8000c418
 00005025 00095103 ; move t2,zero / sra t2,t1,0x4
-014A0018 00005012 ; 8000C3F8: mult t2,t2 / mflo t2
-1D000002 00000000 ; bgtz t0,0x8000c40c / nop
-000A5023 ACCA0008 ; negu t2,t2 / 8000C40C: sw t2,0x8(a2)
-08033D0B 00000000 ; 8000C410: j 0x800cf42c / nop -- call the game's push and damage function
+014A0018 00005012 ; 8000C418: mult t2,t2 / mflo t2
+1D000002 00000000 ; bgtz t0,0x8000c42c / nop
+000A5023 ACCA0008 ; negu t2,t2 / 8000C42C: sw t2,0x8(a2)
+08033D0B 00000000 ; 8000C430: j 0x800cf42c / nop -- call the game's push and damage function
 ;
-; splithead_drool_on_tick (8000C418): skips Split Head's drool spawn except on
+; splithead_drool_on_tick (8000C438): skips Split Head's drool spawn except on
 ; tick frames. On ticks it takes the branch it replaces (beqz v0), and on other
 ; frames it returns past the drool spawn.
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200004 ; nop / beqz at,0x8000c438
-240101DC 10400002 ; li at,476 / beqz v0,0x8000c438
+00000000 10200004 ; nop / beqz at,0x8000c458
+240101DC 10400002 ; li at,476 / beqz v0,0x8000c458
 240101DC 24010000 ; li at,476 / li at,0
-03E1F821 03E00008 ; 8000C438: addu ra,ra,at / jr ra
+03E1F821 03E00008 ; 8000C458: addu ra,ra,at / jr ra
 00000000 00000000 ; nop / nop
 ;
-; floatstinger_vertical_on_tick (8000C448): skips Floatstinger's vertical speed
+; floatstinger_vertical_on_tick (8000C468): skips Floatstinger's vertical speed
 ; update except on tick frames. On ticks it takes the branch it replaces (bgez
 ; t2), and on other frames it returns past the end of the update.
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200004 ; nop / beqz at,0x8000c468
-2401043C 05410002 ; li at,1084 / bgez t2,0x8000c468
+00000000 10200004 ; nop / beqz at,0x8000c488
+2401043C 05410002 ; li at,1084 / bgez t2,0x8000c488
 24010180 24010000 ; li at,384 / li at,0
-03E1F821 03E00008 ; 8000C468: addu ra,ra,at / jr ra
+03E1F821 03E00008 ; 8000C488: addu ra,ra,at / jr ra
 00000000 00000000 ; nop / nop
 ;
-; floatstinger_tick_time (8000C478): returns the time step, i.e., the larger of
+; floatstinger_tick_time (8000C498): returns the time step, i.e., the larger of
 ; 1/30 s and the delta time, for Floatstinger's vertical speed update, which now
 ; runs once per tick.
 8C425CC0 00000000 ; lw v0,0x5cc0(v0) / nop
-28410088 10200002 ; slti at,v0,136 / beqz at,0x8000c490
+28410088 10200002 ; slti at,v0,136 / beqz at,0x8000c4b0
 00000000 24020088 ; nop / li v0,136
-03E00008 00000000 ; 8000C490: jr ra / nop
+03E00008 00000000 ; 8000C4B0: jr ra / nop
 ;
-; cybil_turn_to_harry (8000C498): turns Monster Cybil toward Harry at the
+; cybil_turn_to_harry (8000C4B8): turns Monster Cybil toward Harry at the
 ; original game's rate (11.25 degrees per 1/30 s frame), but never more than
 ; that per frame.
 3C01800B 8C215CC0 ; lui at,0x800b / lw at,0x5cc0(at) -- load delta time
 24030088 000109C0 ; li v1,136 / sll at,at,0x7 -- delta time x 128
 0023001B 00000812 ; divu zero,at,v1 / mflo at -- divide by 1/30 s to get this frame's step
-28230081 14600002 ; slti v1,at,129 / bnez v1,0x8000c4c0 -- at most 128 (11.25 degrees)
+28230081 14600002 ; slti v1,at,129 / bnez v1,0x8000c4e0 -- at most 128 (11.25 degrees)
 96030026 24010080 ; lhu v1,0x26(s0) / li at,128 -- load heading
-1C400002 00000000 ; 8000C4C0: bgtz v0,0x8000c4cc / nop -- turning left or right
-00010823 00611821 ; negu at,at / 8000C4CC: addu v1,v1,at
+1C400002 00000000 ; 8000C4E0: bgtz v0,0x8000c4ec / nop -- turning left or right
+00010823 00611821 ; negu at,at / 8000C4EC: addu v1,v1,at
 03E00008 A6030026 ; jr ra / sh v1,0x26(s0) -- store heading
 ;
-; cybil_wander_turn_on_tick (8000C4D8): skips Monster Cybil's walking turn and
+; cybil_wander_turn_on_tick (8000C4F8): skips Monster Cybil's walking turn and
 ; wobble except on tick frames.
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200003 ; nop / beqz at,0x8000c4f4 -- branch if not a tick
+00000000 10200003 ; nop / beqz at,0x8000c514 -- branch if not a tick
 86040026 0801FECD ; lh a0,0x26(s0) / j 0x8007fb34 -- tick: replaced load and call
-27A60010 27FF00A0 ; addiu a2,sp,16 / 8000C4F4: addiu ra,ra,160 -- not a tick: skip turn and wobble
+27A60010 27FF00A0 ; addiu a2,sp,16 / 8000C514: addiu ra,ra,160 -- not a tick: skip turn and wobble
 03E00008 00000000 ; jr ra / nop
-;
-; cutscene_dialog_wait_for_timer (8000C500): shows a cutscene's voiced dialog as
-; the game does. If the dialog ends before the cutscene's animation, records
-; that (at 8000C00C) instead of advancing the cutscene, then shows nothing until
-; the animation ends.
-3C018001 8C28C00C ; lui at,0x8001 / lw t0,-0x3ff4(at) -- load the record and the voice index
-8C29C010 90AA0000 ; lw t1,-0x3ff0(at) / lbu t2,0x0(a1)
-15050003 27BDFFE0 ; bne t0,a1,0x8000c520 / addiu sp,sp,-32 -- recorded as ended? (yes: show nothing)
-112A001A 00000000 ; beq t1,t2,0x8000c584 / nop
-AC20C00C AFBF001C ; 8000C520: sw zero,-0x3ff4(at) / sw ra,0x1c(sp) -- no: forget any stale record
-AFA50014 3C03800C ; sw a1,0x14(sp) / lui v1,0x800c -- voice dialog flag, as the original
-8C62C260 AFA60018 ; lw v0,-0x3da0(v1) / sw a2,0x18(sp)
-34420020 0C00D96E ; ori v0,v0,0x20 / jal 0x800365b8 -- show the dialog for this frame, as the original
-AC62C260 8FA50014 ; sw v0,-0x3da0(v1) / lw a1,0x14(sp)
-8FA60018 90AA0000 ; lw a2,0x18(sp) / lbu t2,0x0(a1)
-24010001 14410003 ; li at,1 / bne v0,at,0x8000c564 -- dialog ended?
-3C018001 AC25C00C ; lui at,0x8001 / sw a1,-0x3ff4(at) -- yes: record it instead of ending the step
-AC2AC010 04410006 ; sw t2,-0x3ff0(at) / 8000C564: bgez v0,0x8000c580 -- next line starts?
-000A5840 01665821 ; sll t3,t2,0x1 / addu t3,t3,a2 -- yes: look up its voice line, as the original
-95640000 254A0001 ; lhu a0,0x0(t3) / addiu t2,t2,1
-0C01169F A0AA0000 ; jal 0x80045a7c / sb t2,0x0(a1) -- play the voice line
-8FBF001C 27BD0020 ; 8000C580: lw ra,0x1c(sp) / addiu sp,sp,32
-03E00008 00000000 ; jr ra / nop
-;
-; cutscene_dialog_skip_if_ended (8000C590): continues a cutscene's voiced dialog
-; as the game does. If the dialog has already ended (as recorded at 8000C00C),
-; advances the cutscene at once instead of showing the dialog again.
-3C018001 8C28C00C ; lui at,0x8001 / lw t0,-0x3ff4(at) -- load the record and the voice index
-8C29C010 90AA0000 ; lw t1,-0x3ff0(at) / lbu t2,0x0(a1)
-15050005 00000000 ; bne t0,a1,0x8000c5b8 / nop -- recorded as ended?
-152A0003 AC20C00C ; bne t1,t2,0x8000c5b8 / sw zero,-0x3ff4(at)
-0802175E 00002025 ; j 0x80085d78 / move a0,zero -- yes: end this step
-08021A79 00000000 ; 8000C5B8: j 0x800869e4 / nop -- no: continue the dialog (the replaced call)
 ;
 ; Snow and rain particle spawns. Each weather map keeps its spawn counter at a
 ; different address, so we need one stub per map. On tick frames, the stubs
@@ -292,87 +499,87 @@ AC2AC010 04410006 ; sw t2,-0x3ff0(at) / 8000C564: bgez v0,0x8000c580 -- next lin
 ; In MAP2_S00 and MAP3_S00/S01/S06, the hook replaces a load two instructions
 ; before the reset, so those stubs do that load themselves, and then return past
 ; the game's reset.
-; map0_s00_weather_spawn (8000C5C0)
+; map0_s00_weather_spawn (8000C520)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0413262 ; jr ra / sb at,0x3262(v0)
-; map0_s01_weather_spawn (8000C5D8)
+; map0_s01_weather_spawn (8000C538)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0412156 ; jr ra / sb at,0x2156(v0)
-; map0_s02_weather_spawn (8000C5F0)
+; map0_s02_weather_spawn (8000C550)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0813232 ; jr ra / sb at,0x3232(a0)
-; map1_s00_weather_spawn (8000C608)
+; map1_s00_weather_spawn (8000C568)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0410E86 ; jr ra / sb at,0xe86(v0)
-; map1_s02_weather_spawn (8000C620)
+; map1_s02_weather_spawn (8000C580)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A041575E ; jr ra / sb at,0x575e(v0)
-; map1_s03_weather_spawn (8000C638)
+; map1_s03_weather_spawn (8000C598)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A04160B6 ; jr ra / sb at,0x60b6(v0)
-; map1_s06_weather_spawn (8000C650)
+; map1_s06_weather_spawn (8000C5B0)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A041AE8A ; jr ra / sb at,-0x5176(v0)
-; map2_s00_weather_spawn (8000C668)
+; map2_s00_weather_spawn (8000C5C8)
 3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
 03E00008 A0415122 ; jr ra / sb at,0x5122(v0)
-; map2_s02_weather_spawn (8000C688)
+; map2_s02_weather_spawn (8000C5E8)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A081090A ; jr ra / sb at,0x90a(a0)
-; map3_s00_weather_spawn (8000C6A0)
+; map3_s00_weather_spawn (8000C600)
 3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
 03E00008 A0415C66 ; jr ra / sb at,0x5c66(v0)
-; map3_s01_weather_spawn (8000C6C0)
+; map3_s01_weather_spawn (8000C620)
 3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
 03E00008 A041841A ; jr ra / sb at,-0x7be6(v0)
-; map3_s06_weather_spawn (8000C6E0)
+; map3_s06_weather_spawn (8000C640)
 3C038002 8C634D48 ; lui v1,0x8002 / lw v1,0x4d48(v1)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 27FF0004 2421FFFF ; addiu ra,ra,4 / addiu at,at,-1
 03E00008 A0415E3E ; jr ra / sb at,0x5e3e(v0)
-; map4_s02_weather_spawn (8000C700)
+; map4_s02_weather_spawn (8000C660)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0811126 ; jr ra / sb at,0x1126(a0)
-; map4_s03_weather_spawn (8000C718)
+; map4_s03_weather_spawn (8000C678)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A081F4D6 ; jr ra / sb at,-0xb2a(a0)
-; map5_s00_weather_spawn (8000C730)
+; map5_s00_weather_spawn (8000C690)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A041E276 ; jr ra / sb at,-0x1d8a(v0)
-; map5_s01_weather_spawn (8000C748)
+; map5_s01_weather_spawn (8000C6A8)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0813BC6 ; jr ra / sb at,0x3bc6(a0)
-; map5_s03_weather_spawn (8000C760)
+; map5_s03_weather_spawn (8000C6C0)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0816E9E ; jr ra / sb at,0x6e9e(a0)
-; map6_s00_weather_spawn (8000C778)
+; map6_s00_weather_spawn (8000C6D8)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A0413D7E ; jr ra / sb at,0x3d7e(v0)
-; map6_s03_weather_spawn (8000C790)
+; map6_s03_weather_spawn (8000C6F0)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A041FDF6 ; jr ra / sb at,-0x20a(v0)
-; map7_s03_weather_spawn (8000C7A8)
+; map7_s03_weather_spawn (8000C708)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
 00000000 2421FFFF ; nop / addiu at,at,-1
 03E00008 A04123CE ; jr ra / sb at,0x23ce(v0)
@@ -382,41 +589,34 @@ AC2AC010 04410006 ; sw t2,-0x3ff0(at) / 8000C564: bgez v0,0x8000c580 -- next lin
 ; stubs call the speed update function. On other frames, they skip the call and
 ; the instructions that apply the function's result, so the run speed only
 ; changes on ticks.
-; map2_s02_romper_run_on_tick (8000C7C0)
+; map2_s02_romper_run_on_tick (8000C720)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200003 ; nop / beqz at,0x8000c7dc
+00000000 10200003 ; nop / beqz at,0x8000c73c
 00000000 0803A52D ; nop / j 0x800e94b4
-00000000 27FF0024 ; nop / 8000C7DC: addiu ra,ra,36
+00000000 27FF0024 ; nop / 8000C73C: addiu ra,ra,36
 03E00008 00000000 ; jr ra / nop
-; map4_s02_romper_run_on_tick (8000C7E8)
+; map4_s02_romper_run_on_tick (8000C748)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200003 ; nop / beqz at,0x8000c804
+00000000 10200003 ; nop / beqz at,0x8000c764
 00000000 0803A62C ; nop / j 0x800e98b0
-00000000 27FF0024 ; nop / 8000C804: addiu ra,ra,36
+00000000 27FF0024 ; nop / 8000C764: addiu ra,ra,36
 03E00008 00000000 ; jr ra / nop
-; map5_s01_romper_run_on_tick (8000C810)
+; map5_s01_romper_run_on_tick (8000C770)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200003 ; nop / beqz at,0x8000c82c
+00000000 10200003 ; nop / beqz at,0x8000c78c
 00000000 0803ABFA ; nop / j 0x800eafe8
-00000000 27FF0024 ; nop / 8000C82C: addiu ra,ra,36
+00000000 27FF0024 ; nop / 8000C78C: addiu ra,ra,36
 03E00008 00000000 ; jr ra / nop
-; map6_s00_romper_run_on_tick (8000C838)
+; map6_s00_romper_run_on_tick (8000C798)
 3C018001 8C21C004 ; lui at,0x8001 / lw at,-0x3ffc(at)
-00000000 10200003 ; nop / beqz at,0x8000c854
+00000000 10200003 ; nop / beqz at,0x8000c7b4
 00000000 0803A9A2 ; nop / j 0x800ea688
-00000000 27FF0024 ; nop / 8000C854: addiu ra,ra,36
+00000000 27FF0024 ; nop / 8000C7B4: addiu ra,ra,36
 03E00008 00000000 ; jr ra / nop
 ; ==== End of shared helpers ====
 
 ; ==== Game code patches ====
 ; Resident game code (BODYPROG) first, followed by the map overlays.
-
-; == Frame cap ==
-; On entering gameplay, the game sets its frame cap (800A8FF0, in vblanks per
-; frame) to 2, for 30 fps. Set it back to 1 (60 fps) before the next frame
-; starts. This also works if gameplay has already started (the patch was turned
-; on mid-game, or a save state was loaded).
-A70A8FF0 00020001
 
 ; == Per-frame tick update ==
 ; Replace the main loop's store of the new delta time with a call to
@@ -433,6 +633,51 @@ AA075718 00000003
 00000000 00000000 ; nop
 24420001 0C003020 ; 8007571C: addiu v0,v0,1 -> jal inc_v0_on_tick
 AC8200E8 AC8200E8 ; sw v0,0xe8(a0)
+
+; == Harry's torso after aiming ==
+; When Harry stands still after aiming up or down, his torso and arms can twitch
+; back and forth on every frame, because the game straightens his torso by a
+; fixed amount per frame, which overshoots at 60 fps. The fix scales that amount
+; by the frame time and stops it once the torso is straight.
+AA07D49C 00000026
+A4C30000 A4C30000 ; sh v1,0x0(a2)
+3C04800B 3C02800B ; 8007D4A0: lui a0,0x800b -> lui v0,0x800b
+8483F212 8C435CC0 ; 8007D4A4: lh v1,-0xdee(a0) -> lw v1,0x5cc0(v0)
+9482F212 3C047878 ; 8007D4A8: lhu v0,-0xdee(a0) -> lui a0,0x7878
+18600003 34847879 ; 8007D4AC: blez v1,0x8007d4bc -> ori a0,a0,0x7879
+00000000 00031040 ; 8007D4B0: nop -> sll v0,v1,0x1
+0801F531 00431021 ; 8007D4B4: j 0x8007d4c4 -> addu v0,v0,v1
+2442FFE0 000210C0 ; 8007D4B8: addiu v0,v0,-32 -> sll v0,v0,0x3 -- v0 is now delta time x 24
+04610002 00440018 ; 8007D4BC: bgez v1,0x8007d4c8 -> mult v0,a0
+24420020 00031180 ; 8007D4C0: addiu v0,v0,32 -> sll v0,v1,0x6
+A482F212 000318C0 ; 8007D4C4: sh v0,-0xdee(a0) -> sll v1,v1,0x3
+3C047878 00431023 ; 8007D4C8: lui a0,0x7878 -> subu v0,v0,v1 -- v0 is now delta time x 56 (32 + 24 per 1/30 s)
+3C02800B 00004810 ; 8007D4CC: lui v0,0x800b -> mfhi t1
+8C435CC0 00092983 ; 8007D4D0: lw v1,0x5cc0(v0) -> sra a1,t1,0x6 -- sideways step: delta time x 24 / 136, as before
+34847879 00000000 ; 8007D4D4: ori a0,a0,0x7879 -> nop
+00031040 00440018 ; 8007D4D8: sll v0,v1,0x1 -> mult v0,a0
+00431021 3C04800B ; 8007D4DC: addu v0,v0,v1 -> lui a0,0x800b
+000210C0 00004810 ; 8007D4E0: sll v0,v0,0x3 -> mfhi t1
+00440018 00094983 ; 8007D4E4: mult v0,a0 -> sra t1,t1,0x6 -- up-down step: delta time x 56 / 136
+000217C3 00000000 ; 8007D4E8: sra v0,v0,0x1f -> nop
+3C04800B 00000000 ; 8007D4EC: lui a0,0x800b -> nop
+00004810 00000000 ; 8007D4F0: mfhi t1 -> nop
+00091983 00000000 ; 8007D4F4: sra v1,t1,0x6 -> nop
+00622823 00000000 ; 8007D4F8: subu a1,v1,v0 -> nop
+8483F212 8483F212 ; lh v1,-0xdee(a0)
+9482F212 9482F212 ; lhu v0,-0xdee(a0)
+18600008 18600008 ; blez v1,0x8007d528
+00000000 00000000 ; nop
+00451023 00491023 ; 8007D50C: subu v0,v0,a1 -> subu v0,v0,t1 -- use the up-down step, not the sideways one
+A482F212 A482F212 ; sh v0,-0xdee(a0)
+00021400 00021400 ; sll v0,v0,0x10
+0441000A 0441000A ; bgez v0,0x8007d544
+00000000 00000000 ; nop
+0801F551 0801F551 ; j 0x8007d544
+A480F212 A480F212 ; sh zero,-0xdee(a0)
+04610006 04610006 ; bgez v1,0x8007d544
+00451021 00491021 ; 8007D52C: addu v0,v0,a1 -> addu v0,v0,t1 -- the same, when bent the other way
+A482F212 A482F212 ; sh v0,-0xdee(a0)
 
 ; == Quick turn ==
 ; A quick turn needs L1 and R1 (step left/right) pressed within 6 frames of each
@@ -568,6 +813,16 @@ AA036758 00000003
 8C42CD70 0C0030A0 ; 8003675C: lw v0,-0x3290(v0) -> jal message_chars_this_frame
 00000000 00000000 ; nop
 
+; == Music fade-out ==
+; When the music fades out, for example after a skipped cutscene, the volume
+; drops by a fixed step on every frame, so at 60 fps the fade takes half as
+; long. To fix this, the fade speed reads as 0 except on 30 Hz ticks.
+AA0486EC 00000004
+AC620004 AC620004 ; sw v0,0x4(v1)
+92020014 0C00303C ; 800486F0: lbu v0,0x14(s0) -> jal zero_v0_unless_tick
+00000000 92020014 ; 800486F4: nop -> lbu v0,0x14(s0) -- load the fade speed (delay slot)
+1040001A 1040001A ; beqz v0,0x80048764
+
 ; ==== Map overlays ====
 ; All maps load at the same address, so each map section starts with an A4 line
 ; that only applies its hooks while that map is loaded. It checks a pointer in
@@ -589,7 +844,7 @@ AC62D598 AC62D598 ; sw v0,-0x2a68(v1)
 ; spawning on 30 Hz ticks.
 AA0CC380 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A0403262 0C003170 ; 800CC384: sb zero,0x3262(v0) -> jal map0_s00_weather_spawn
+A0403262 0C003148 ; 800CC384: sb zero,0x3262(v0) -> jal map0_s00_weather_spawn
 806300A5 806300A5 ; lb v1,0xa5(v1)
 ; Landed snow/rain: a landed flake or raindrop stays on the ground for a set
 ; number of frames, so at 60 fps it fades and respawns twice as fast. Fix by
@@ -702,7 +957,7 @@ A40C9594 800DDD94
 ; Snow/rain spawn rate
 AA0CEB9C 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A0402156 0C003176 ; 800CEBA0: sb zero,0x2156(v0) -> jal map0_s01_weather_spawn
+A0402156 0C00314E ; 800CEBA0: sb zero,0x2156(v0) -> jal map0_s01_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CECDC 00000003
@@ -751,7 +1006,7 @@ A40C9594 800CFB5C
 ; Snow/rain spawn rate
 AA0CB858 00000003
 3C04800D 3C04800D ; lui a0,0x800d
-A0403232 0C00317C ; 800CB85C: sb zero,0x3232(v0) -> jal map0_s02_weather_spawn
+A0403232 0C003154 ; 800CB85C: sb zero,0x3232(v0) -> jal map0_s02_weather_spawn
 3C028002 3C028002 ; lui v0,0x8002
 ; Landed snow/rain
 AA0CBAA4 00000003
@@ -800,7 +1055,7 @@ A40C9594 800DCCA8
 ; Snow/rain spawn rate
 AA0CC30C 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A0400E86 0C003182 ; 800CC310: sb zero,0xe86(v0) -> jal map1_s00_weather_spawn
+A0400E86 0C00315A ; 800CC310: sb zero,0xe86(v0) -> jal map1_s00_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CC44C 00000003
@@ -849,7 +1104,7 @@ A40C9594 800E1264
 ; Snow/rain spawn rate
 AA0CE564 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A040575E 0C003188 ; 800CE568: sb zero,0x575e(v0) -> jal map1_s02_weather_spawn
+A040575E 0C003160 ; 800CE568: sb zero,0x575e(v0) -> jal map1_s02_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CE6A0 00000003
@@ -907,7 +1162,7 @@ A40C9594 800E1524
 ; Snow/rain spawn rate
 AA0CF868 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A04060B6 0C00318E ; 800CF86C: sb zero,0x60b6(v0) -> jal map1_s03_weather_spawn
+A04060B6 0C003166 ; 800CF86C: sb zero,0x60b6(v0) -> jal map1_s03_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CF9A4 00000003
@@ -993,7 +1248,7 @@ A40C9594 800D71F0
 ; Snow/rain spawn rate
 AA0CD3C0 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A040AE8A 0C003194 ; 800CD3C4: sb zero,-0x5176(v0) -> jal map1_s06_weather_spawn
+A040AE8A 0C00316C ; 800CD3C4: sb zero,-0x5176(v0) -> jal map1_s06_weather_spawn
 806300A5 806300A5 ; lb v1,0xa5(v1)
 ; Landed snow/rain
 AA0CD534 00000003
@@ -1042,7 +1297,7 @@ A40C9594 800F06DC
 ; Snow/rain spawn rate
 AA0CE314 00000003
 3C028002 3C028002 ; lui v0,0x8002
-8C434D48 0C00319A ; 800CE318: lw v1,0x4d48(v0) -> jal map2_s00_weather_spawn -- the stub does this load instead
+8C434D48 0C003172 ; 800CE318: lw v1,0x4d48(v0) -> jal map2_s00_weather_spawn -- the stub does this load instead
 3C02800F 3C02800F ; lui v0,0x800f
 ; Landed snow/rain
 AA0CE8B4 00000003
@@ -1091,7 +1346,7 @@ A40C9594 800ED444
 ; Snow/rain spawn rate
 AA0CD470 00000003
 3C04800F 3C04800F ; lui a0,0x800f
-A080090A 0C0031A2 ; 800CD474: sb zero,0x90a(a0) -> jal map2_s02_weather_spawn
+A080090A 0C00317A ; 800CD474: sb zero,0x90a(a0) -> jal map2_s02_weather_spawn
 804300A5 804300A5 ; lb v1,0xa5(v0)
 ; Landed snow/rain
 AA0CD5CC 00000003
@@ -1140,7 +1395,7 @@ A40C9594 800D2260
 ; Snow/rain spawn rate
 AA0CC0AC 00000003
 3C028002 3C028002 ; lui v0,0x8002
-8C434D48 0C0031A8 ; 800CC0B0: lw v1,0x4d48(v0) -> jal map3_s00_weather_spawn -- the stub does this load instead
+8C434D48 0C003180 ; 800CC0B0: lw v1,0x4d48(v0) -> jal map3_s00_weather_spawn -- the stub does this load instead
 3C02800D 3C02800D ; lui v0,0x800d
 ; Landed snow/rain
 AA0CC238 00000003
@@ -1189,7 +1444,7 @@ A40C9594 800D41E8
 ; Snow/rain spawn rate
 AA0CBEB8 00000003
 3C028002 3C028002 ; lui v0,0x8002
-8C434D48 0C0031B0 ; 800CBEBC: lw v1,0x4d48(v0) -> jal map3_s01_weather_spawn -- the stub does this load instead
+8C434D48 0C003188 ; 800CBEBC: lw v1,0x4d48(v0) -> jal map3_s01_weather_spawn -- the stub does this load instead
 3C02800E 3C02800E ; lui v0,0x800e
 ; Landed snow/rain
 AA0CC044 00000003
@@ -1238,7 +1493,7 @@ A40C9594 800D20BC
 ; Snow/rain spawn rate
 AA0CBF84 00000003
 3C028002 3C028002 ; lui v0,0x8002
-8C434D48 0C0031B8 ; 800CBF88: lw v1,0x4d48(v0) -> jal map3_s06_weather_spawn -- the stub does this load instead
+8C434D48 0C003190 ; 800CBF88: lw v1,0x4d48(v0) -> jal map3_s06_weather_spawn -- the stub does this load instead
 3C02800D 3C02800D ; lui v0,0x800d
 ; Landed snow/rain
 AA0CC110 00000003
@@ -1287,7 +1542,7 @@ A40C9594 800ED460
 ; Snow/rain spawn rate
 AA0CD328 00000003
 3C04800F 3C04800F ; lui a0,0x800f
-A0801126 0C0031C0 ; 800CD32C: sb zero,0x1126(a0) -> jal map4_s02_weather_spawn
+A0801126 0C003198 ; 800CD32C: sb zero,0x1126(a0) -> jal map4_s02_weather_spawn
 804300A5 804300A5 ; lb v1,0xa5(v0)
 ; Landed snow/rain
 AA0CD478 00000003
@@ -1363,7 +1618,7 @@ A40C9594 800DB464
 ; Snow/rain spawn rate
 AA0CD278 00000003
 3C04800E 3C04800E ; lui a0,0x800e
-A080F4D6 0C0031C6 ; 800CD27C: sb zero,-0xb2a(a0) -> jal map4_s03_weather_spawn
+A080F4D6 0C00319E ; 800CD27C: sb zero,-0xb2a(a0) -> jal map4_s03_weather_spawn
 804300A5 804300A5 ; lb v1,0xa5(v0)
 ; Landed snow/rain
 AA0CD3C4 00000003
@@ -1421,7 +1676,7 @@ A40C9594 800DA5A4
 ; Snow/rain spawn rate
 AA0CC844 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A040E276 0C0031CC ; 800CC848: sb zero,-0x1d8a(v0) -> jal map5_s00_weather_spawn
+A040E276 0C0031A4 ; 800CC848: sb zero,-0x1d8a(v0) -> jal map5_s00_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CC980 00000003
@@ -1495,7 +1750,7 @@ A40C9594 800EFCAC
 ; Snow/rain spawn rate
 AA0CEE50 00000003
 3C04800F 3C04800F ; lui a0,0x800f
-A0403BC6 0C0031D2 ; 800CEE54: sb zero,0x3bc6(v0) -> jal map5_s01_weather_spawn
+A0403BC6 0C0031AA ; 800CEE54: sb zero,0x3bc6(v0) -> jal map5_s01_weather_spawn
 3C02800C 3C02800C ; lui v0,0x800c
 ; Landed snow/rain
 AA0CF100 00000003
@@ -1544,7 +1799,7 @@ A40C9594 800D3688
 ; Snow/rain spawn rate
 AA0CC468 00000003
 3C04800D 3C04800D ; lui a0,0x800d
-A0406E9E 0C0031D8 ; 800CC46C: sb zero,0x6e9e(v0) -> jal map5_s03_weather_spawn
+A0406E9E 0C0031B0 ; 800CC46C: sb zero,0x6e9e(v0) -> jal map5_s03_weather_spawn
 3C028002 3C028002 ; lui v0,0x8002
 ; Landed snow/rain
 AA0CC63C 00000003
@@ -1598,7 +1853,7 @@ AC62D65C AC62D65C ; sw v0,-0x29a4(v1)
 ; Snow/rain spawn rate
 AA0CD6EC 00000003
 3C02800F 3C02800F ; lui v0,0x800f
-A0403D7E 0C0031DE ; 800CD6F0: sb zero,0x3d7e(v0) -> jal map6_s00_weather_spawn
+A0403D7E 0C0031B6 ; 800CD6F0: sb zero,0x3d7e(v0) -> jal map6_s00_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CD85C 00000003
@@ -1714,7 +1969,7 @@ A40C9594 800DBD1C
 ; Snow/rain spawn rate
 AA0CBD84 00000003
 3C02800E 3C02800E ; lui v0,0x800e
-A040FDF6 0C0031E4 ; 800CBD88: sb zero,-0x20a(v0) -> jal map6_s03_weather_spawn
+A040FDF6 0C0031BC ; 800CBD88: sb zero,-0x20a(v0) -> jal map6_s03_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CBEC0 00000003
@@ -1784,7 +2039,7 @@ A40C9594 800ECFAC
 ; Snow/rain spawn rate
 AA0CDCE0 00000003
 3C02800F 3C02800F ; lui v0,0x800f
-A04023CE 0C0031EA ; 800CDCE4: sb zero,0x23ce(v0) -> jal map7_s03_weather_spawn
+A04023CE 0C0031C2 ; 800CDCE4: sb zero,0x23ce(v0) -> jal map7_s03_weather_spawn
 00008821 00008821 ; move s1,zero
 ; Landed snow/rain
 AA0CDE5C 00000003
@@ -1830,6 +2085,67 @@ AA0CE6F8 0000000C
 
 ; == MAP1_S05 (Split Head) ==
 A40C9594 800D5C44
+; Split Head turns at 15, 30, or 45 degrees per second. Each frame, the game
+; rounds the turn down to a multiple of 0.088 degrees (1/4096 of a circle), so
+; the shorter the frame, the slower he turns: at 30 degrees per second, the
+; actual speed is only 26 at 60 fps and 21 at 120 fps. Fix this by carrying the
+; remainder over to the next frame.
+AA0D0364 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D0368: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D062C 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D0630: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D065C 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D0660: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D08B8 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D08BC: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D08E8 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D08EC: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D0C54 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D0C58: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D0C84 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D0C88: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D1484 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D1488: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D172C 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D1730: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D175C 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D1760: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D1C8C 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D1C90: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D1CBC 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D1CC0: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D25A8 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D25AC: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
+AA0D25DC 00000003
+00004012 00004012 ; mflo t0
+00081302 0C0030CC ; 800D25E0: srl v0,t0,0xc -> jal splithead_turn
+00092D00 00092D00 ; sll a1,t1,0x14
 ; While Split Head stands idle, a random check once per frame decides whether it
 ; starts walking again (a 1/32 chance after an attack, 1/64 while circling
 ; Harry), so at 60 fps its pauses are about half as long. Only check on 30 Hz
@@ -1849,13 +2165,13 @@ AA0D155C 00000003
 ; applied on 30 Hz ticks, based on the depth scaled to 1/30 s.
 AA0D3E78 00000003
 00E42021 00E42021 ; addu a0,a3,a0
-0C033D0B 0C0030CC ; 800D3E7C: jal 0x800cf42c -> jal splithead_contact_on_tick
+0C033D0B 0C0030D4 ; 800D3E7C: jal 0x800cf42c -> jal splithead_contact_on_tick
 00452821 00452821 ; addu a1,v0,a1
 ; Split Head's drool spawn is decided once per frame, so at 60 fps it drools
 ; twice as much. Only spawn on 30 Hz ticks.
 AA0D409C 00000003
 AFB10054 AFB10054 ; sw s1,0x54(sp)
-10400078 0C003106 ; 800D40A0: beqz v0,0x800d4284 -> jal splithead_drool_on_tick
+10400078 0C00310E ; 800D40A0: beqz v0,0x800d4284 -> jal splithead_drool_on_tick
 AFB00050 AFB00050 ; sw s0,0x50(sp)
 00000000 FFFF
 
@@ -1907,26 +2223,26 @@ AA0D23AC 00000003
 ; with the tick's time step. On other frames, the speed stays constant.
 AA0D5680 00000003
 00625023 00625023 ; subu t2,v1,v0
-05410061 0C003112 ; 800D5684: bgez t2,0x800d580c -> jal floatstinger_vertical_on_tick
+05410061 0C00311A ; 800D5684: bgez t2,0x800d580c -> jal floatstinger_vertical_on_tick
 00000000 00000000 ; nop
 ; The vertical speed update reads the delta time in four places (climbing or
 ; descending, each with a normal and a fast variant). All four now use the
 ; tick's time step, the larger of the delta time and 1/30 s.
 AA0D56A0 00000003
 3C02800B 3C02800B ; lui v0,0x800b
-8C425CC0 0C00311E ; 800D56A4: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+8C425CC0 0C003126 ; 800D56A4: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
 00000000 00000000 ; nop
 AA0D5780 00000003
 2403B000 2403B000 ; li v1,-20480
-8C425CC0 0C00311E ; 800D5784: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+8C425CC0 0C003126 ; 800D5784: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
 00000000 00000000 ; nop
 AA0D5820 00000003
 3C02800B 3C02800B ; lui v0,0x800b
-8C425CC0 0C00311E ; 800D5824: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+8C425CC0 0C003126 ; 800D5824: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
 00000000 00000000 ; nop
 AA0D5954 00000003
 3C02800B 3C02800B ; lui v0,0x800b
-8C425CC0 0C00311E ; 800D5958: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
+8C425CC0 0C003126 ; 800D5958: lw v0,0x5cc0(v0) -> jal floatstinger_tick_time
 00000000 00000000 ; nop
 00000000 FFFF
 
@@ -1946,7 +2262,7 @@ A44302A6 A44302A6 ; sh v1,0x2a6(v0)
 ; per frame (as the original, below 30 fps).
 AA0DB7E0 00000006
 00000000 00000000 ; nop
-18400004 0C003126 ; 800DB7E4: blez v0,0x800db7f8 -> jal cybil_turn_to_harry
+18400004 0C00312E ; 800DB7E4: blez v0,0x800db7f8 -> jal cybil_turn_to_harry
 00000000 00000000 ; nop
 96020026 08036E02 ; 800DB7EC: lhu v0,0x26(s0) -> j 0x800db808 -- skip the game's own turn and store
 08036E01 00000000 ; 800DB7F0: j 0x800db804 -> nop
@@ -1957,7 +2273,7 @@ AA0DB7E0 00000006
 ; wobbling only on 30 Hz ticks (her walking speed is already time-based).
 AA0DBF24 00000004
 02202821 02202821 ; move a1,s1
-86040026 0C003136 ; 800DBF28: lh a0,0x26(s0) -> jal cybil_wander_turn_on_tick
+86040026 0C00313E ; 800DBF28: lh a0,0x26(s0) -> jal cybil_wander_turn_on_tick
 0C01FECD 00000000 ; 800DBF2C: jal 0x8007fb34 -> nop -- the helper makes this call on ticks
 27A60010 27A60010 ; addiu a2,sp,16
 00000000 FFFF
@@ -2082,7 +2398,7 @@ AA0E6B3C 00000003
 AE420038 AE420038 ; sw v0,0x38(s2)
 AA0E6C5C 00000003
 AFB20020 AFB20020 ; sw s2,0x20(sp)
-0C03A52D 0C0031F0 ; 800E6C60: jal 0x800e94b4 -> jal map2_s02_romper_run_on_tick -- run
+0C03A52D 0C0031C8 ; 800E6C60: jal 0x800e94b4 -> jal map2_s02_romper_run_on_tick -- run
 AFB00018 AFB00018 ; sw s0,0x18(sp)
 00000000 FFFF
 
@@ -2095,7 +2411,7 @@ AA0E6F38 00000003
 AE420038 AE420038 ; sw v0,0x38(s2)
 AA0E7058 00000003
 AFB20020 AFB20020 ; sw s2,0x20(sp)
-0C03A62C 0C0031FA ; 800E705C: jal 0x800e98b0 -> jal map4_s02_romper_run_on_tick -- run
+0C03A62C 0C0031D2 ; 800E705C: jal 0x800e98b0 -> jal map4_s02_romper_run_on_tick -- run
 AFB00018 AFB00018 ; sw s0,0x18(sp)
 00000000 FFFF
 
@@ -2108,7 +2424,7 @@ AA0E8670 00000003
 AE420038 AE420038 ; sw v0,0x38(s2)
 AA0E8790 00000003
 AFB20020 AFB20020 ; sw s2,0x20(sp)
-0C03ABFA 0C003204 ; 800E8794: jal 0x800eafe8 -> jal map5_s01_romper_run_on_tick -- run
+0C03ABFA 0C0031DC ; 800E8794: jal 0x800eafe8 -> jal map5_s01_romper_run_on_tick -- run
 AFB00018 AFB00018 ; sw s0,0x18(sp)
 00000000 FFFF
 
@@ -2121,7 +2437,7 @@ AA0E7D10 00000003
 AE420038 AE420038 ; sw v0,0x38(s2)
 AA0E7E30 00000003
 AFB20020 AFB20020 ; sw s2,0x20(sp)
-0C03A9A2 0C00320E ; 800E7E34: jal 0x800ea688 -> jal map6_s00_romper_run_on_tick -- run
+0C03A9A2 0C0031E6 ; 800E7E34: jal 0x800ea688 -> jal map6_s00_romper_run_on_tick -- run
 AFB00018 AFB00018 ; sw s0,0x18(sp)
 00000000 FFFF
 
@@ -2233,28 +2549,84 @@ AA0D7B60 00000003
 00000000 00000000 ; nop
 00000000 FFFF
 
-; === Cutscenes ===
+
+[Fix Overclock Issues]
+Type = Gameshark
+Activation = EndFrame
+Description = Prevents cutscene hangs and stuck or missing sounds when the CPU is overclocked. The frame rate patches turn it on automatically.
+Author = Pesa
+ForceVSyncTimeoutScaling = true
+ForceSPUImmediateKeyOnOff = true
+
+; ==== Shared helpers (data 8000D000-8000D00F, code 8000D010-8000D0CF) ====
+; The data area holds a record of a dialog that ended before the cutscene's
+; animation, used by the two cutscene_dialog_* helpers.
+; - 8000D000: the address of the cutscene's voice index, which tells which
+;   cutscene it was, or 0 when nothing is recorded
+; - 8000D004: the voice index when the dialog ended, which tells a new record
+;   from a stale one, for example after skipping the cutscene with 'Start'
+A900D010 00000030
+;
+; cutscene_dialog_wait_for_timer (8000D010): shows a cutscene's voiced dialog as
+; the game does. If the dialog ends before the cutscene's animation, records
+; that (at 8000D000) instead of advancing the cutscene, then shows nothing until
+; the animation ends.
+3C018001 8C28D000 ; lui at,0x8001 / lw t0,-0x3000(at) -- load the record and the voice index
+8C29D004 90AA0000 ; lw t1,-0x2ffc(at) / lbu t2,0x0(a1)
+15050003 27BDFFE0 ; bne t0,a1,0x8000d030 / addiu sp,sp,-32 -- recorded as ended? (yes: show nothing)
+112A001A 00000000 ; beq t1,t2,0x8000d094 / nop
+AC20D000 AFBF001C ; 8000D030: sw zero,-0x3000(at) / sw ra,0x1c(sp) -- no: forget any stale record
+AFA50014 3C03800C ; sw a1,0x14(sp) / lui v1,0x800c -- voice dialog flag, as the original
+8C62C260 AFA60018 ; lw v0,-0x3da0(v1) / sw a2,0x18(sp)
+34420020 0C00D96E ; ori v0,v0,0x20 / jal 0x800365b8 -- show the dialog for this frame, as the original
+AC62C260 8FA50014 ; sw v0,-0x3da0(v1) / lw a1,0x14(sp)
+8FA60018 90AA0000 ; lw a2,0x18(sp) / lbu t2,0x0(a1)
+24010001 14410003 ; li at,1 / bne v0,at,0x8000d074 -- dialog ended?
+3C018001 AC25D000 ; lui at,0x8001 / sw a1,-0x3000(at) -- yes: record it instead of ending the step
+AC2AD004 04410006 ; sw t2,-0x2ffc(at) / 8000D074: bgez v0,0x8000d090 -- next line starts?
+000A5840 01665821 ; sll t3,t2,0x1 / addu t3,t3,a2 -- yes: look up its voice line, as the original
+95640000 254A0001 ; lhu a0,0x0(t3) / addiu t2,t2,1
+0C01169F A0AA0000 ; jal 0x80045a7c / sb t2,0x0(a1) -- play the voice line
+8FBF001C 27BD0020 ; 8000D090: lw ra,0x1c(sp) / addiu sp,sp,32
+03E00008 00000000 ; jr ra / nop
+;
+; cutscene_dialog_skip_if_ended (8000D0A0): continues a cutscene's voiced dialog
+; as the game does. If the dialog has already ended (as recorded at 8000D000),
+; advances the cutscene at once instead of showing the dialog again.
+3C018001 8C28D000 ; lui at,0x8001 / lw t0,-0x3000(at) -- load the record and the voice index
+8C29D004 90AA0000 ; lw t1,-0x2ffc(at) / lbu t2,0x0(a1)
+15050005 00000000 ; bne t0,a1,0x8000d0c8 / nop -- recorded as ended?
+152A0003 AC20D000 ; bne t1,t2,0x8000d0c8 / sw zero,-0x3000(at)
+0802175E 00002025 ; j 0x80085d78 / move a0,zero -- yes: end this step
+08021A79 00000000 ; 8000D0C8: j 0x800869e4 / nop -- no: continue the dialog (the replaced call)
+; ==== End of shared helpers ====
+
+; ==== Stuck cutscenes ====
 ; Some cutscenes play voiced lines during an animation, and advance to the next
-; part when the animation ends. With an overclocked CPU, as in this patch, the
-; lines can end first. The cutscene then advances early and shows the same lines
-; again, with the voices of later lines, until the voices run out and the
-; cutscene gets stuck. This bug is in the original game too, when overclocked;
-; this patch doesn't cause it. Fix: when the lines end first, wait for the
-; animation to end as at normal speed (cutscene_dialog_wait_for_timer), then
-; advance the cutscene without showing the lines again
-; (cutscene_dialog_skip_if_ended).
+; part when the animation ends. With an overclocked CPU, the lines can end
+; first. The cutscene then advances early and shows the same lines again, with
+; the voices of later lines, until the voices run out and the cutscene gets
+; stuck. This bug is in the original game, with an overclock of about 120% or
+; more. With this patch, when the lines end first, the cutscene waits for the
+; animation to end, as at normal speed (cutscene_dialog_wait_for_timer), and
+; then advances without showing the lines again (cutscene_dialog_skip_if_ended).
+;
+; All maps load at the same address, so each map section starts with an A4 line
+; that only applies its hooks while that map is loaded. It checks a pointer in
+; the map header (800C9594), which has a different value in every map. The
+; 00000000 FFFF line ends the section.
 
 ; == MAP3_S00 (Hospital cutscene with Kaufmann) ==
 A40C9594 800D2260
 ; When Harry says 'Hold it...'
 AA0D10B8 00000003
 3C06800D 3C06800D ; lui a2,0x800d
-0C021A79 0C003140 ; 800D10BC: jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
+0C021A79 0C003404 ; jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
 24C624F0 24C624F0 ; addiu a2,a2,9456
 ; The next part, which continues the line.
 AA0D1150 00000003
 3C06800D 3C06800D ; lui a2,0x800d
-0C021A79 0C003164 ; 800D1154: jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
+0C021A79 0C003428 ; jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
 24C624F0 24C624F0 ; addiu a2,a2,9456
 00000000 FFFF
 
@@ -2263,12 +2635,12 @@ A40C9594 800EB75C
 ; When Harry says 'What?'
 AA0E4170 00000003
 3C06800F 3C06800F ; lui a2,0x800f
-0C021A79 0C003140 ; 800E4174: jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
+0C021A79 0C003404 ; jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
 24C6BA64 24C6BA64 ; addiu a2,a2,-17820
 ; The next part, which continues the line.
 AA0E41FC 00000003
 3C06800F 3C06800F ; lui a2,0x800f
-0C021A79 0C003164 ; 800E4200: jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
+0C021A79 0C003428 ; jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
 24C6BA64 24C6BA64 ; addiu a2,a2,-17820
 00000000 FFFF
 
@@ -2277,14 +2649,15 @@ A40C9594 800D2F8C
 ; From Lisa's 'Harry... help me...' to Harry's 'Don't fret about it...'
 AA0D0E28 00000003
 3C06800D 3C06800D ; lui a2,0x800d
-0C021A79 0C003140 ; 800D0E2C: jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
+0C021A79 0C003404 ; jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
 24C63194 24C63194 ; addiu a2,a2,12692
 ; The next part, which continues the dialog.
 AA0D0EA0 00000003
 3C06800D 3C06800D ; lui a2,0x800d
-0C021A79 0C003164 ; 800D0EA4: jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
+0C021A79 0C003428 ; jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
 24C63194 24C63194 ; addiu a2,a2,12692
 00000000 FFFF
+
 
 [Larger Geometry Buffers]
 Type = Gameshark
@@ -2307,10 +2680,11 @@ AA032FD0 00000004
 0800CC06 0800CC06 ; j 0x80033018 -- jump to code that selects the frame's buffer
 00041440 000414C0 ; sll v0,a0,0x11 -> sll v0,a0,0x13 -- buffer size: 128 KiB -> 512 KiB
 
+
 [Widescreen 16:9]
 Type = Gameshark
 Activation = EndFrame
-Description = Widens the horizontal field of view to 16:9, with fixes for the flashlight, the item screen and several effects.
+Description = Widens the horizontal field of view to 16:9, with fixes for the flashlight, the item screen, and several effects.
 Author = Pesa
 OverrideAspectRatio = 16:9
 DisableWidescreenRendering = true
