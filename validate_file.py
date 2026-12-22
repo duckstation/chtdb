@@ -27,7 +27,8 @@ VALID_ACTIVATIONS = frozenset({"Manual", "EndFrame", "StartFrame"})
 VALID_METADATA_KEYS = frozenset({
     "Author", "Description", "Type", "Activation",
     "Option", "OptionRange",
-    "OverrideAspectRatio", "OverrideCPUOverclock", "OverrideVideoTiming",
+    "OverrideAspectRatio", "OverrideCPUOverclock", "OverrideCPUOverclockWith",
+    "OverrideVideoTiming",
     "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
     "ForceVSyncTimeoutScaling", "ForceSPUImmediateKeyOnOff",
     "OverrideRAMSize", "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
@@ -47,7 +48,9 @@ BOOLEAN_KEYS = frozenset({
 })
 
 # Keys that may appear more than once in a single code section.
-REPEATABLE_KEYS = frozenset({"Option", "OverrideRAMSize", "OverrideVRAMSize", "Requires"})
+REPEATABLE_KEYS = frozenset({
+    "Option", "OverrideCPUOverclockWith", "OverrideRAMSize", "OverrideVRAMSize", "Requires",
+})
 
 # Gameshark opcodes: byte -> (name, total instructions consumed including self)
 GAMESHARK_OPCODES: dict[int, tuple[str, int]] = {
@@ -323,6 +326,8 @@ class ParsedCode:
     enable_with_widescreen_line: int = 0
     expanded_vram: bool = False
     requires: list[tuple[int, str]] = field(default_factory=list)  # (line, name)
+    cpu_overclock: int = 0
+    cpu_overclock_with: list[tuple[int, str, int]] = field(default_factory=list)  # (line, name, percent)
     exclusive_group: str = ""
     hidden: bool = False
     disallow_for_achievements: bool = False
@@ -356,6 +361,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
       - OptionRange format: Start:End (u16, end > start)
       - Boolean keys have boolean values
       - OverrideCPUOverclock is a non-zero uint
+      - OverrideCPUOverclockWith is Name:Percent, with a non-zero uint
       - OverrideRAMSize and OverrideVRAMSize use DuckStation's size names
       - OverrideAspectRatio must be M:N (integer ratio)
       - OverrideAspectRatio is not combined with EnableWithWidescreen
@@ -512,6 +518,24 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                 elif pv > 0xFFFFFFFF:
                     res.error(ln,
                               f"CPU overclock exceeds u32: {pv}")
+                else:
+                    cur.cpu_overclock = pv
+
+            elif key == "OverrideCPUOverclockWith":
+                name, sep, percent = val.rpartition(':')
+                name, percent = name.strip(), percent.strip()
+                if not sep:
+                    res.error(ln,
+                              f"Invalid OverrideCPUOverclockWith (expected "
+                              f"Name:Percent): '{val}'")
+                elif not name:
+                    res.error(ln, "Empty patch name in OverrideCPUOverclockWith")
+                elif not re.fullmatch(r"[0-9]+", percent) or not 0 < int(percent) <= 0xFFFFFFFF:
+                    res.error(ln,
+                              f"Invalid CPU overclock (must be a non-zero "
+                              f"decimal u32): '{percent}'")
+                else:
+                    cur.cpu_overclock_with.append((ln, _unescape_comment(name), int(percent)))
 
             elif key == "OverrideRAMSize":
                 size = CPU_RAM_SIZES.get(val)
@@ -601,7 +625,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
 
 def validate_patch_relations(codes: list[ParsedCode]) -> Result:
     """
-    Validate Requires/ExclusiveGroup/Hidden between the codes of one file.
+    Validate Requires/ExclusiveGroup/Hidden/OverrideCPUOverclockWith between the codes of one file.
 
     Checks performed:
       - Required patches exist, and a patch does not require itself
@@ -613,6 +637,8 @@ def validate_patch_relations(codes: list[ParsedCode]) -> Result:
       - Required patches cannot set RequiresRestart to true
       - Exclusive groups have at least two members, which all agree on
         needing a restart, and none of which are enabled automatically
+      - OverrideCPUOverclockWith names another existing patch, which can be
+        enabled at the same time, and raises the clock
     """
     res = Result()
     by_name = {code.name: code for code in codes}
@@ -646,6 +672,29 @@ def validate_patch_relations(codes: list[ParsedCode]) -> Result:
             if target.requires_restart:
                 res.error(ln, f"Patch '{code.name}' requires '{req}', which has "
                               f"RequiresRestart. Only top-level patches can require a restart")
+
+    for code in codes:
+        seen: set[str] = set()
+        for ln, name, percent in code.cpu_overclock_with:
+            if name == code.name:
+                res.error(ln, f"Patch '{code.name}' has an overclock with itself")
+                continue
+            target = by_name.get(name)
+            if target is None:
+                res.error(ln, f"Patch '{code.name}' has an overclock with missing patch '{name}'")
+                continue
+            if code.exclusive_group and code.exclusive_group == target.exclusive_group:
+                res.error(ln,
+                          f"Patch '{code.name}' has an overclock with '{name}', but both are in "
+                          f"exclusive group '{code.exclusive_group}'")
+            if name in seen:
+                res.warning(ln, f"Patch '{code.name}' has more than one overclock with '{name}'")
+            seen.add(name)
+            other = max(code.cpu_overclock, target.cpu_overclock)
+            if percent <= other:
+                res.warning(ln,
+                            f"Overclock of {percent}% with '{name}' has no effect, as the patches "
+                            f"already request {other}%")
 
     # Cycles: depth-first search over the requirement graph.
     state: dict[str, int] = {}  # 1 = on the stack, 2 = done

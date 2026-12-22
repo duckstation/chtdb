@@ -73,6 +73,7 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | --- | --- |
 | `OverrideAspectRatio` | Sets the display aspect ratio. |
 | `OverrideCPUOverclock` | Sets the CPU overclock percentage. |
+| `OverrideCPUOverclockWith` | Sets the CPU overclock percentage while another patch is also active, as `Name:Percentage`. May be repeated. |
 | `OverrideVideoTiming` | Sets the video timing, i.e. the NTSC or PAL vertical refresh rate. |
 | `DisableWidescreenRendering` | Disables widescreen rendering. |
 | `ForcePGXPPreserveProjectionPrecision` | Enables PGXP "Preserve Projection Precision". |
@@ -206,6 +207,7 @@ code body (e.g. `OverrideCPUOverclock = 200`).
 | --- | --- | --- |
 | `OverrideAspectRatio` | Aspect ratio, e.g. `16:9` | Sets the display aspect ratio, if the user's aspect ratio is set to Auto. |
 | `OverrideCPUOverclock` | Percentage, e.g. `200` | Sets the CPU overclock percentage. Has no effect if the user's setting or another enabled patch already specifies a higher percentage. |
+| `OverrideCPUOverclockWith` | Patch name and percentage, e.g. `120 FPS:800` | Sets the CPU overclock percentage while the named patch in the same file is also active. May be repeated. See [Combined Overclocks](#combined-overclocks). |
 | `OverrideVideoTiming` | `NTSC`, `PAL`, `NTSC120`, `PAL100` | Sets the video timing, if the user's frame rate is set to Auto-Detect. `NTSC` and `PAL` force a 60 Hz or 50 Hz vertical refresh rate regardless of the game's region. `NTSC120` and `PAL100` also double the rate of the video timers, for patches that make the game run at 120 Hz or 100 Hz. |
 | `DisableWidescreenRendering` | `true`/`false` | Disables widescreen scaling for the GTE, if the user has it enabled. |
 | `ForcePGXPPreserveProjectionPrecision` | `true`/`false` | Enables the PGXP "Preserve Projection Precision" option. |
@@ -236,6 +238,31 @@ largest size, even if the forced request specified a smaller size. For VRAM, `2M
 A patch that needs more RAM or VRAM than is currently installed waits until the next reset.
 If enough memory is already available, the patch can run immediately unless it sets `RequiresRestart = true`.
 
+### Combined Overclocks
+
+Some patches need a higher overclock together than either of them needs alone. Use `OverrideCPUOverclockWith` for this:
+
+```ini
+[120 FPS]
+OverrideCPUOverclock = 500
+...
+
+[Widescreen Fix]
+OverrideCPUOverclock = 400
+OverrideCPUOverclockWith = 120 FPS:800
+...
+```
+
+Here `120 FPS` alone uses 500%, `Widescreen Fix` alone uses 400%, and both together use 800%.
+
+- The highest percentage is used out of the user's setting, `OverrideCPUOverclock` in all active patches, and every
+  `OverrideCPUOverclockWith` whose named patch is active. The order of patches and keys does not matter.
+- A combination can therefore only raise the overclock. Set `OverrideCPUOverclock` to what the patch needs on its own.
+- Put the key in the patch that adds the cost, so the other patch does not have to know about it.
+- The percentage is separated by the last `:`, so the patch name can contain one. Include the group in the name of a
+  grouped patch, e.g. `Frame Rate\120 FPS:800`.
+- Older versions of DuckStation ignore this key.
+
 ## Patch Relationships (Patches Only)
 
 | Key | Value | Effect |
@@ -254,6 +281,7 @@ The validator also checks that:
 - A patch must request at least as much RAM and VRAM as each patch it requires. For example, an 8MB patch can require a 4MB patch, but a 4MB patch cannot require an 8MB patch.
 - Only top-level patches can set `RequiresRestart = true`. A patch named by `Requires` follows the restart behavior of the patch that enables it, even if the required patch is visible.
 - Members of an exclusive group must agree on `RequiresRestart`. They can request different memory sizes. Automatically enabled patches (`EnableWithPGXP`, `EnableWithPGXPDepth`, `EnableWithWidescreen` or `OverrideAspectRatio`) cannot belong to an exclusive group.
+- `OverrideCPUOverclockWith` names another patch in the same file that is not in the same exclusive group. There is a warning if it names the same patch twice, or if either patch already requests that percentage or more.
 
 ```ini
 [Frame Rate\60 FPS]
