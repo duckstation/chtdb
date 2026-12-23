@@ -36,6 +36,54 @@ C40BCAA0 00FE ; only while slot 27 is empty, so that the lines below don't overw
 800BCACC 0186
 00000000 FFFF
 
+[Turbo Fire (Hold R2 + X)]
+Type = Gameshark
+Activation = EndFrame
+A7044A92 10001040
+D7200000 00000042
+A7044A92 10401000
+
+[Select Run Speed]
+Type = Gameshark
+Activation = EndFrame
+Description = Sets Harry's top running speed everywhere. In the original game it's between 3.5 and 5 m/s, depending on the area. Negative speeds make him run backwards.
+Author = Pesa
+Option = 1 m/s:0x10
+Option = 2 m/s:0x20
+Option = 3 m/s:0x30
+Option = 4 m/s:0x40
+Option = 5 m/s:0x50
+Option = 6 m/s:0x60
+Option = 7 m/s:0x70
+Option = -1 m/s:0xF0
+Option = -3 m/s:0xD0
+Option = -5 m/s:0xB0
+Option = -7 m/s:0x90
+; The game has slow, normal, and fast areas, each with its own top speed: make them all fast
+AA03BF60 00000002
+3C028002 03E00008 ; lui v0,0x8002 -> jr ra
+8C424D48 24020002 ; lw v0,0x4d48(v0) -> li v0,2
+; Set the top speed of the fast areas, originally 5 m/s
+A7078DCC 5000??00
+A7078EAC 5000??00
+A7078F88 5001??01
+A7079024 5000??00
+A7079068 5000??00
+A707909C 5000??00
+A7079160 5001??01
+A70791A0 5000??00
+; Speed up quickly to 6.4 m/s instead of 3.5
+A7078DE8 38006700
+A7078EC8 38006700
+A70790E0 38006700
+; Raise the top speed of the camera from 6 m/s to 8, so that it keeps up with Harry
+A70AFCD8 60008000
+
+[Roller Skate Mode]
+Type = Gameshark
+Activation = EndFrame
+800BA132 3800
+
 [Save Anywhere (Press R3)]
 Type = Gameshark
 Activation = EndFrame
@@ -50,11 +98,6 @@ D00BC76C 0004
 Type = Gameshark
 Activation = EndFrame
 800BCADA 0000
-
-[Roller Skate Mode]
-Type = Gameshark
-Activation = EndFrame
-800BA132 3800
 
 [Game Time 0.0.0]
 Type = Gameshark
@@ -94,6 +137,44 @@ D7010001 01000200
 53000006 01280000
 800BA222 00000FFF
 
+[One-Hit Kills]
+Type = Gameshark
+Activation = EndFrame
+Author = Pesa
+; Deal 49152 damage, more than any enemy's health, unless the target is Harry
+AA08BCF8 00000006
+12800005 8FA20010 ; beqz s4,0x8008bd10 -> lw v0,0x10(sp)
+00000000 8EC300C0 ; nop -> lw v1,0xc0(s6)
+8EC200C0 1C400002 ; lw v0,0xc0(s6) -> bgtz v0,0x8008bd0c
+00000000 3C020C00 ; nop -> lui v0,0xc00
+00541021 00741021 ; addu v0,v0,s4 -> addu v0,v1,s4
+AEC200C0 AEC200C0 ; sw v0,0xc0(s6) -> sw v0,0xc0(s6)
+; Remove Floatstinger's damage limit
+AA0D1A08 00000001
+00651823 00001821 ; subu v1,v1,a1 -> move v1,zero
+
+[No Enemies]
+Type = Gameshark
+Activation = EndFrame
+Description = Stops enemies from appearing, except for bosses and a few enemies that are part of the story. Enemies that are already nearby stay until you leave the area.
+Author = Pesa
+AA038180 0000000F
+8262FFFF 8263FFFF ; lb v0,-0x1(s3) -> lb v1,-0x1(s3)
+9263FFFF 2A820010 ; lbu v1,-0x1(s3) -> slti v0,s4,0x10
+18400003 1C600004 ; blez v0,0x80038198 -> bgtz v1,0x8003819c
+03D71021 00000000 ; addu v0,s8,s7 -> nop
+0800E06F 14400002 ; j 0x800381bc -> bnez v0,0x8003819c
+A04301A0 8FA30020 ; sb v1,0x1a0(v0) -> lw v1,0x20(sp)
+2A820010 8FA30024 ; slti v0,s4,0x10 -> lw v1,0x24(sp)
+10400004 03D73821 ; beqz v0,0x800381b0 -> addu a3,s8,s7
+03D71821 2462FFF4 ; addu v1,s8,s7 -> addiu v0,v1,-0xc
+93A70020 38420014 ; lbu a3,0x20(sp) -> xori v0,v0,0x14
+0800E06F 2442FFEB ; j 0x800381bc -> addiu v0,v0,-0x15
+A06701A0 0440002F ; sb a3,0x1a0(v1) -> bltz v0,0x8003826c
+93A70024 00000000 ; lbu a3,0x24(sp) -> nop
+00000000 A0E301A0 ; nop -> sb v1,0x1a0(a3)
+A06701A0 00000000 ; sb a3,0x1a0(v1) -> nop
+
 [Flashlight Always On Everywhere]
 Type = Gameshark
 Activation = EndFrame
@@ -111,6 +192,222 @@ C30BC402 0001
 800BC494 1000
 00000000 FFFF
 
+[Select Light Color]
+Type = Gameshark
+Activation = EndFrame
+Author = Pesa
+Option = Red:0x33F
+Option = Orange:0x38F
+Option = Yellow:0x4DF
+Option = Green:0x4F6
+Option = Cyan:0xFB5
+Option = Blue:0xF75
+Option = Purple:0xF5C
+Option = Pink:0xA6F
+; Load the selected color (0xBGR) instead of the area's original one
+A703FF78 000A0??0 ; green
+A703FF7A 86023402
+A703FF88 00080?00 ; red
+A703FF8A 86073407
+A703FF90 000C0??? ; blue
+A703FF92 86023402
+
+[Select Fog Color]
+Type = Gameshark
+Activation = EndFrame
+Description = Changes the color of the fog. Areas that are dark or have no fog don't change.
+Author = Pesa
+Option = Red:0x0080
+Option = Orange:0x70D0
+Option = Yellow:0xA3C0
+Option = Green:0x6030
+Option = Blue:0x3910
+Option = Purple:0x1760
+Option = Pink:0x79C0
+Option = White:0xDDE0
+Option = Black:0x0000
+; Load the selected color (0xGBR0) instead of the fog's original red
+A703FFA0 0014????
+A703FFA2 92053405
+; Shift the selected color to get its green and blue, instead of loading the original blue
+AA03FFAC 00000001
+92070016 00053B00 ; lbu a3,0x16(s0) -> sll a3,a1,0xc
+; Combine the shifted and unshifted colors and store the result, or black if the original green is 0 (black fog)
+AA0553C8 00000004
+24424168 00E53825 ; addiu v0,v0,0x4168 -> or a3,a3,a1
+A0440001 14C00002 ; sb a0,0x1(v0) -> bnez a2,0x800553d8
+A045001C A0444169 ; sb a1,0x1c(v0) -> sb a0,0x4169(v0)
+A046001D 00003821 ; sb a2,0x1d(v0) -> move a3,zero
+AA0553DC 00000001
+A047001E AC474184 ; sb a3,0x1e(v0) -> sw a3,0x4184(v0)
+
+[Select Fog Distance]
+Type = Gameshark
+Activation = EndFrame
+Description = Sets how far you can see through the fog. In the original game it's between 6.5 and 14 m, depending on the area. Dark areas don't change. WARNING: 24 m can freeze or crash the game, unless the Larger Geometry Buffers patch is on.
+Author = Pesa
+Option = 4 m:0x04
+Option = 8 m:0x08
+Option = 12 m:0x0C
+Option = 16 m:0x10
+Option = 20 m:0x14
+Option = 24 m:0x18
+; The game calculates a sight distance that it never uses: store the selected distance there instead
+A703F408 FFB0??01
+A703F40A 0C003402
+AA03F40C 00000001
+02402021 00021100 ; move a0,s2 -> sll v0,v0,0x4
+; Use that distance for the fog, unless its green is 0, which only happens with black fog
+AA03FFBC 0000000B
+0C015610 10C00002 ; jal 0x80055840 -> beqz a2,0x8003ffc8
+24851000 9202001D ; addiu a1,a0,0x1000 -> lbu v0,0x1d(s0)
+9202001D 8E04FEBC ; lbu v0,0x1d(s0) -> lw a0,-0x144(s0)
+92040018 0C015610 ; lbu a0,0x18(s0) -> jal 0x80055840
+92050019 AFA20010 ; lbu a1,0x19(s0) -> sw v0,0x10(sp)
+9206001A 9202001E ; lbu a2,0x1a(s0) -> lbu v0,0x1e(s0)
+9207001B 92040018 ; lbu a3,0x1b(s0) -> lbu a0,0x18(s0)
+AFA20010 AFA20014 ; sw v0,0x10(sp) -> sw v0,0x14(sp)
+9202001E 92050019 ; lbu v0,0x1e(s0) -> lbu a1,0x19(s0)
+00000000 9206001A ; nop -> lbu a2,0x1a(s0)
+AFA20014 9207001B ; sw v0,0x14(sp) -> lbu a3,0x1b(s0)
+; Stop drawing the world 1 m past the fog distance, as in the original (the code above no longer does this)
+AA055858 00000001
+00052903 26250100 ; sra a1,a1,0x4 -> addiu a1,s1,0x100
+; Don't add extra fog when the distance is larger than the original
+AA055834 00000001
+AC834180 AC804180 ; sw v1,0x4180(a0) -> sw zero,0x4180(a0)
+
+[Remove Fog]
+Type = Gameshark
+Activation = EndFrame
+Author = Pesa
+; Turn the fog off, unless its green is 0, which only happens with black fog
+AA03FFB4 00000001
+0004202B 00C4202A ; sltu a0,zero,a0 -> slt a0,a2,a0
+; For the Extended Draw Distance patch, which would otherwise stop drawing the world where the fog was
+AA03FFBC 0000000B
+0C015610 10C00002 ; jal 0x80055840 -> beqz a2,0x8003ffc8
+24851000 9202001D ; addiu a1,a0,0x1000 -> lbu v0,0x1d(s0)
+9202001D 8E04FEBC ; lbu v0,0x1d(s0) -> lw a0,-0x144(s0)
+92040018 0C015610 ; lbu a0,0x18(s0) -> jal 0x80055840
+92050019 AFA20010 ; lbu a1,0x19(s0) -> sw v0,0x10(sp)
+9206001A 9202001E ; lbu a2,0x1a(s0) -> lbu v0,0x1e(s0)
+9207001B 92040018 ; lbu a3,0x1b(s0) -> lbu a0,0x18(s0)
+AFA20010 AFA20014 ; sw v0,0x10(sp) -> sw v0,0x14(sp)
+9202001E 92050019 ; lbu v0,0x1e(s0) -> lbu a1,0x19(s0)
+00000000 9206001A ; nop -> lbu a2,0x1a(s0)
+AFA20014 9207001B ; sw v0,0x14(sp) -> lbu a3,0x1b(s0)
+; Stop drawing the world 1 m past the sight distance (the code above no longer does this)
+AA055858 00000001
+00052903 26250100 ; sra a1,a1,0x4 -> addiu a1,s1,0x100
+; Don't mix the fog's color into blood and gun smoke
+AA055AE4 00000001
+00621823 24031000 ; subu v1,v1,v0 -> li v1,0x1000
+
+[Remove Rain]
+Type = Gameshark
+Activation = EndFrame
+Author = Pesa
+; Skip drawing drops, splashes, and grate drips (beqz v0 -> b). Each map has its own copy of the code.
+AA0CF1DC 00000001 ; MAP0_S00
+1040016C 1000016C
+AA0CF4DC 00000001
+104000AC 100000AC
+AA0CF65C 00000001
+1040004C 1000004C
+AA0CE9B0 00000001 ; MAP1_S02
+1040015A 1000015A
+AA0CEC84 00000001
+104000A5 100000A5
+AA0CEDE8 00000001
+1040004C 1000004C
+AA0CFCCC 00000001 ; MAP1_S03
+1040015A 1000015A
+AA0CFFA0 00000001
+104000A5 100000A5
+AA0D0104 00000001
+1040004C 1000004C
+AA0CD82C 00000001 ; MAP4_S02
+104001A1 100001A1
+AA0CDBE4 00000001
+104000B3 100000B3
+AA0CDD80 00000001
+1040004C 1000004C
+AA0CDF0C 00000001 ; MAP6_S00
+1040015A 1000015A
+AA0CE1E0 00000001
+104000A5 100000A5
+AA0CE344 00000001
+1040004C 1000004C
+
+[Remove Snow]
+Type = Gameshark
+Activation = EndFrame
+Author = Pesa
+; Skip drawing each snowflake (beqz v0 -> b). Each map has its own copy of the snow code.
+AA0CEDC0 00000001 ; MAP0_S00
+10400087 10000087
+AA0CF070 00000001 ; MAP0_S01
+10400087 10000087
+AA0CBED4 00000001 ; MAP0_S02
+10400087 10000087
+AA0CC778 00000001 ; MAP1_S00
+10400061 10000061
+AA0CD8C8 00000001 ; MAP1_S06
+10400087 10000087
+AA0CEDF0 00000001 ; MAP2_S00
+10400087 10000087
+AA0CD9B0 00000001 ; MAP2_S02
+10400087 10000087
+AA0CC608 00000001 ; MAP3_S00
+10400087 10000087
+AA0CC414 00000001 ; MAP3_S01
+10400087 10000087
+AA0CC4E0 00000001 ; MAP3_S06
+10400087 10000087
+AA0CF4E4 00000001 ; MAP5_S01
+10400087 10000087
+AA0CC9D0 00000001 ; MAP5_S03
+10400087 10000087
+
+[Select Snow Color]
+Type = Gameshark
+Activation = EndFrame
+Author = Pesa
+Option = Red:0x00F0
+Option = Orange:0x70F0
+Option = Yellow:0xE0F0
+Option = Green:0xF000
+Option = Cyan:0xE00F
+Option = Blue:0x300F
+Option = Purple:0x009F
+Option = Pink:0x60FA
+Option = White:0xFFFF
+; Load the selected color (0xGGRB) instead of the area's original one
+A703EDE0 23C800?0 ; blue
+A703EDE2 88473C07
+A703EDE4 23C5???? ; green and red
+A703EDE6 984734E7
+; Allow colored snow in areas where the game only draws it in shades of gray
+AA0CECE8 00000001
+10620003 00000000
+AA0CEF98 00000001
+10620003 00000000
+AA0CBDFC 00000001
+10620003 00000000
+AA0CD7F0 00000001
+10620003 00000000
+AA0CED18 00000001
+10620003 00000000
+AA0CD8D8 00000001
+10620003 00000000
+AA0CC530 00000001
+10620003 00000000
+AA0CC33C 00000001
+10620003 00000000
+AA0CC408 00000001
+10620003 00000000
+
 [Solid Snow]
 Type = Gameshark
 Activation = EndFrame
@@ -126,17 +423,6 @@ Type = Gameshark
 Activation = EndFrame
 A70CE902 14401400
 
-[Remove Snow]
-Type = Gameshark
-Activation = EndFrame
-A70CEDF2 10401000
-
-[Turbo Fire (Hold R2 + X)]
-Type = Gameshark
-Activation = EndFrame
-A7044A92 10001040
-D7200000 00000042
-A7044A92 10401000
 ;#### PATCHES LISTED BELOW ####
 
 [Select Widescreen Aspect Ratio\16-9]
