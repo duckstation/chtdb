@@ -723,7 +723,7 @@ AFC1004C 3447DBF0 ; 8000D4D8: sw $at, 0x4c($fp) / ori $a3, $v0, 0xdbf0
 3C03800C 3461EDD8 ; 8000D4E0: lui $v1, 0x800c / ori $at, $v1, 0xedd8
 AFC10048 3C01000A ; 8000D4E8: sw $at, 0x48($fp) / lui $at, 0xa
 3421DCA0 AFC10044 ; 8000D4F0: ori $at, $at, 0xdca0 / sw $at, 0x44($fp)
-34615CA0 AFC10040 ; 8000D4F8: ori $at, $v1, 0x5ca0 / sw $at, 0x40($fp)
+3461BCA0 AFC10040 ; 8000D4F8: ori $at, $v1, 0xbca0 / sw $at, 0x40($fp)
 344BDBF4 346CE9D8 ; 8000D500: ori $t3, $v0, 0xdbf4 / ori $t4, $v1, 0xe9d8
 3C0100FF 342DFFFF ; 8000D508: lui $at, 0xff / ori $t5, $at, 0xffff
 3C0EFF00 3C0F1F00 ; 8000D510: lui $t6, 0xff00 / lui $t7, 0x1f00
@@ -1027,11 +1027,35 @@ AA08BC58 00000002
 AA082EC4 00000001
 0040F809 0C0036B9 ; 80082EC4: jalr $v0 -> jal 0x8000dae4
 
+[Full Detail]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Always uses the detailed car models, and keeps textures on distant scenery and in the rear view mirror.
+# Distance limits for the detailed car, simple car and shadow-only car, for each kind of view. Use the detailed car up to where cars disappear.
+AA09F228 00000007
+0C8002A0 0C802200
+FFFF2200 10002200
+10000A00 10000A00
+20001000 20002200
+01402200 22002200
+22000C80 22000C80
+0A0000A0 0A002200
+# Rear view mirror: it draws the track without textures.
+AA06F0D4 00000001
+2402FFFF 24027FFF ; 8006F0D4: addiu $v0, $zero, -1 -> addiu $v0, $zero, 0x7fff
+# Distance at which the track loses its textures.
+AA0716BC 00000001
+04610003 00000000 ; 800716BC: bgez $v1, 0x800716cc -> nop
+AA0716C8 00000001
+9442D768 24027FFF ; 800716C8: lhu $v0, -0x2898($v0) -> addiu $v0, $zero, 0x7fff
+
 [Widescreen 16:9]
 Description = Native 16:9 patch with automatic aspect-ratio matching and emulator widescreen rendering disabled.
 Author = Original patch by AEONG_AEONG
 Type = Gameshark
 Activation = EndFrame
+OverrideCPUOverclockWith = 120 FPS:500
 OverrideAspectRatio = 16:9
 DisableWidescreenRendering = true
 
