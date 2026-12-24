@@ -1,5 +1,5 @@
 # Crash Bandicoot - Warped (USA) [SCUS-94244]
-# Adapted from the Crash 2 frame rate patches. Uses scratch RAM in 8000D000-8000D9F7.
+# Adapted from the Crash 2 frame rate patches. Uses scratch RAM in 8000D000-8000DA17.
 # Use one entry at a time. See crash3-120fps.md for the timing model, tests and limitations.
 # AA blocks give the RAM offset and word count, then pairs of expected and replacement words.
 # Scratch addresses in comments omit the 8000 prefix. One original game tick is 34 timer units.
@@ -310,7 +310,7 @@ AA00D1B0 0000008F
 00000000 24180004 ; 8000D374: addiu $t8, $zero, 0x4
 00000000 1430000A ; 8000D378: bne $at, $s0, 0x8000D3A4
 00000000 8E010100 ; 8000D37C: lw $at, 0x100($s0)
-00000000 12380008 ; 8000D380: beq $s1, $t8, 0x8000D3A4
+00000000 1238019D ; 8000D380: beq $s1, $t8, 0x8000D9F8
 00000000 00000000 ; 8000D384: nop
 00000000 8E1800AC ; 8000D388: lw $t8, 0xac($s0)
 00000000 3021000C ; 8000D38C: andi $at, $at, 0xc
@@ -338,6 +338,18 @@ AA00D1B0 0000008F
 00000000 34180022 ; 8000D3E0: ori $t8, $zero, 0x22
 00000000 08005AD1 ; 8000D3E4: j 0x80016B44
 00000000 00581021 ; 8000D3E8: addu $v0, $v0, $t8
+; The game reads the pad during Crash's update, after the script copy is made. When a button changed, his per-frame block and
+; the script of the state it switched to saw different buttons, and could switch states forever (e.g. pressing or releasing
+; crouch). Cave at 8000D9F8 makes both read the same pad if the state was entered in the current tick (object+E0)
+AA00D9F8 00000008
+00000000 3C188007 ; 8000D9F8: lui $t8, 0x8007
+00000000 8F188EEC ; 8000D9FC: lw $t8, -0x7114($t8) [80068EEC]
+00000000 8E0100E0 ; 8000DA00: lw $at, 0xe0($s0)
+00000000 00000000 ; 8000DA04: nop
+00000000 1701FE66 ; 8000DA08: bne $t8, $at, 0x8000D3A4
+00000000 00000000 ; 8000DA0C: nop
+00000000 080034E2 ; 8000DA10: j 0x8000D388
+00000000 8E010100 ; 8000DA14: lw $at, 0x100($s0)
 ; Player transition scripts run before animation advances. Use the preceding tick
 ; (saved at D06C) to group calls that see the same animation update. Suppress a
 ; repeat of the same instruction ($s5) and sound ($a1), keeping the voice handle.
@@ -1008,7 +1020,7 @@ AA00D1B0 0000008F
 00000000 24180004 ; 8000D374: addiu $t8, $zero, 0x4
 00000000 1430000A ; 8000D378: bne $at, $s0, 0x8000D3A4
 00000000 8E010100 ; 8000D37C: lw $at, 0x100($s0)
-00000000 12380008 ; 8000D380: beq $s1, $t8, 0x8000D3A4
+00000000 1238019D ; 8000D380: beq $s1, $t8, 0x8000D9F8
 00000000 00000000 ; 8000D384: nop
 00000000 8E1800AC ; 8000D388: lw $t8, 0xac($s0)
 00000000 3021000C ; 8000D38C: andi $at, $at, 0xc
@@ -1036,6 +1048,18 @@ AA00D1B0 0000008F
 00000000 34180022 ; 8000D3E0: ori $t8, $zero, 0x22
 00000000 08005AD1 ; 8000D3E4: j 0x80016B44
 00000000 00581021 ; 8000D3E8: addu $v0, $v0, $t8
+; The game reads the pad during Crash's update, after the script copy is made. When a button changed, his per-frame block and
+; the script of the state it switched to saw different buttons, and could switch states forever (e.g. pressing or releasing
+; crouch). Cave at 8000D9F8 makes both read the same pad if the state was entered in the current tick (object+E0)
+AA00D9F8 00000008
+00000000 3C188007 ; 8000D9F8: lui $t8, 0x8007
+00000000 8F188EEC ; 8000D9FC: lw $t8, -0x7114($t8) [80068EEC]
+00000000 8E0100E0 ; 8000DA00: lw $at, 0xe0($s0)
+00000000 00000000 ; 8000DA04: nop
+00000000 1701FE66 ; 8000DA08: bne $t8, $at, 0x8000D3A4
+00000000 00000000 ; 8000DA0C: nop
+00000000 080034E2 ; 8000DA10: j 0x8000D388
+00000000 8E010100 ; 8000DA14: lw $at, 0x100($s0)
 ; Player transition scripts run before animation advances. Use the preceding tick
 ; (saved at D06C) to group calls that see the same animation update. Suppress a
 ; repeat of the same instruction ($s5) and sound ($a1), keeping the voice handle.

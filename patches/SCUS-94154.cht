@@ -280,7 +280,7 @@ AA00D2C0 0000003A
 00000000 24180004 ; 8000D314: addiu $t8, $zero, 0x4
 00000000 14300008 ; 8000D318: bne $at, $s0, 0x8000D33C
 00000000 2405EC90 ; 8000D31C: addiu $a1, $zero, -0x1370
-00000000 12380006 ; 8000D320: beq $s1, $t8, 0x8000D33C
+00000000 1238006A ; 8000D320: beq $s1, $t8, 0x8000D4CC
 00000000 8E010100 ; 8000D324: lw $at, 0x100($s0)
 00000000 00000000 ; 8000D328: nop
 00000000 3021000C ; 8000D32C: andi $at, $at, 0xc
@@ -314,6 +314,18 @@ AA00D2C0 0000003A
 00000000 00F93821 ; 8000D39C: addu $a3, $a3, $t9
 00000000 0800BEFE ; 8000D3A0: j 0x8002FBF8
 00000000 00073883 ; 8000D3A4: sra $a3, $a3, 0x2
+; The game reads the pad during Crash's update, after the script copy is made. When a button changed, his per-frame block and
+; the script of the state it switched to saw different buttons, and could switch states forever (e.g. pressing or releasing
+; crouch). Cave at 8000D4CC makes both read the same pad if the state was entered in the current tick (object+E0)
+AA00D4CC 00000008
+00000000 3C188007 ; 8000D4CC: lui $t8, 0x8007
+00000000 8F18CB64 ; 8000D4D0: lw $t8, -0x349c($t8) [8006CB64]
+00000000 8E0100E0 ; 8000D4D4: lw $at, 0xe0($s0)
+00000000 00000000 ; 8000D4D8: nop
+00000000 1701FF97 ; 8000D4DC: bne $t8, $at, 0x8000D33C
+00000000 00000000 ; 8000D4E0: nop
+00000000 080034CA ; 8000D4E4: j 0x8000D328
+00000000 8E010100 ; 8000D4E8: lw $at, 0x100($s0)
 AA01C304 00000002
 3C048002 080034B0 ; 8001C304: lui $a0, 0x8002 -> j 0x8000D2C0
 24848CAC 3C048002 ; 8001C308: addiu $a0, $a0, -0x7354 -> lui $a0, 0x8002
@@ -662,7 +674,7 @@ AA00D2C0 0000003A
 00000000 24180004 ; 8000D314: addiu $t8, $zero, 0x4
 00000000 14300008 ; 8000D318: bne $at, $s0, 0x8000D33C
 00000000 2405EC90 ; 8000D31C: addiu $a1, $zero, -0x1370
-00000000 12380006 ; 8000D320: beq $s1, $t8, 0x8000D33C
+00000000 1238006A ; 8000D320: beq $s1, $t8, 0x8000D4CC
 00000000 8E010100 ; 8000D324: lw $at, 0x100($s0)
 00000000 00000000 ; 8000D328: nop
 00000000 3021000C ; 8000D32C: andi $at, $at, 0xc
@@ -696,6 +708,18 @@ AA00D2C0 0000003A
 00000000 00F93821 ; 8000D39C: addu $a3, $a3, $t9
 00000000 0800BEFE ; 8000D3A0: j 0x8002FBF8
 00000000 00073843 ; 8000D3A4: sra $a3, $a3, 0x1
+; The game reads the pad during Crash's update, after the script copy is made. When a button changed, his per-frame block and
+; the script of the state it switched to saw different buttons, and could switch states forever (e.g. pressing or releasing
+; crouch). Cave at 8000D4CC makes both read the same pad if the state was entered in the current tick (object+E0)
+AA00D4CC 00000008
+00000000 3C188007 ; 8000D4CC: lui $t8, 0x8007
+00000000 8F18CB64 ; 8000D4D0: lw $t8, -0x349c($t8) [8006CB64]
+00000000 8E0100E0 ; 8000D4D4: lw $at, 0xe0($s0)
+00000000 00000000 ; 8000D4D8: nop
+00000000 1701FF97 ; 8000D4DC: bne $t8, $at, 0x8000D33C
+00000000 00000000 ; 8000D4E0: nop
+00000000 080034CA ; 8000D4E4: j 0x8000D328
+00000000 8E010100 ; 8000D4E8: lw $at, 0x100($s0)
 AA01C304 00000002
 3C048002 080034B0 ; 8001C304: lui $a0, 0x8002 -> j 0x8000D2C0
 24848CAC 3C048002 ; 8001C308: addiu $a0, $a0, -0x7354 -> lui $a0, 0x8002
