@@ -1,0 +1,57 @@
+# Ape Escape (Europe)
+; Source and details: https://github.com/vm8127/ape-escape-pal-60hz
+[60 Hz]
+Type = Gameshark
+Activation = EndFrame
+Author = vm8127
+Description = Runs the main game at the speed of the US version, with correct music tempo and timers. Turn off for the skiing and boxing minigames, which run too fast at 60 Hz.
+OverrideVideoTiming = NTSC
+RequiresRestart = true
+; Main game loaded: music driver expects 60 ticks per second instead of 50
+D0086118 88E0
+800F76BE 003C
+; Level timer: hundredths calculation, placed over unused library code
+AA0281B0 00000006
+3C02800A 3C02AEEE
+8C4271F0 3442EEEF
+3C01800A 02C20019
+03E00008 00002010
+AC2471F0 08017EBC
+3C02800A 00962021
+; Level timer: 3600 ticks per minute, 60 per second
+AA05F9C4 00000002
+3C050576 3C05048D
+34A519F1 34A5159F
+AA05F9D4 00000002
+3C0251EB 3C024444
+3442851F 34424445
+AA05FA50 00000005
+000E1040 000E1100
+004E1021 004E1023
+000210C0 00021080
+004E1021 00000000
+00021040 00000000
+AA05FAEC 00000002
+00162040 0800A06C
+00980018 00980018
+; Level timer cap: 299999 -> 359999 ticks
+AA05CF70 00000001
+3C040004 3C040005
+AA05CF88 00000001
+348493DF 34847E3F
+; 3-minute countdown: 9000 -> 10800 ticks, and its display
+AA137588 00000003
+00000000 00000000
+24022328 24022A30
+0804DD8C 0804DD8C
+AA13CC74 00000002
+3C020576 3C02048D
+344219F1 3442159F
+AA13CCF4 00000002
+3C0251EB 3C024444
+3442851F 34424445
+; Timed sequence: 620 -> 744 ticks per step (12.4 seconds)
+AA136910 00000003
+8E040014 8E040014
+2402026C 240202E8
+AE020008 AE020008
