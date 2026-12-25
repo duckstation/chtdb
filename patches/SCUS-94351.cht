@@ -1,0 +1,2616 @@
+; Wipeout XL (USA, SCUS-94351)
+
+[60 FPS]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws extra pictures with interpolated movement in races and menus. Game speed is unchanged.
+Requires = Frame Rate Common
+ExclusiveGroup = Frame Rate
+RequiresRestart = true
+OverrideRAMSize = 8MBForced
+OverrideCPUOverclock = 400
+ForceVSyncTimeoutScaling = true
+A44684D0 00000000 ; 8 MB RAM (with 2 MB this is the word at 800684D0)
+A40684D0 AFB00010 ; game code loaded
+80400000 0001 ; vblanks per 60 Hz vblank
+
+[120 FPS]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws extra pictures with interpolated movement at 120 Hz in races and menus. Game speed is unchanged.
+Requires = Frame Rate Common
+ExclusiveGroup = Frame Rate
+RequiresRestart = true
+OverrideRAMSize = 8MBForced
+OverrideVideoTiming = NTSC120
+OverrideCPUOverclock = 800
+ForceVSyncTimeoutScaling = true
+A44684D0 00000000 ; 8 MB RAM (with 2 MB this is the word at 800684D0)
+A40684D0 AFB00010 ; game code loaded
+80400000 0002 ; vblanks per 60 Hz vblank
+
+[Frame Rate Common]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Shared code of the 60 and 120 FPS patches.
+Hidden = true
+OverrideRAMSize = 8MBForced
+A44684D0 00000000 ; 8 MB RAM (with 2 MB this is the word at 800684D0)
+A40684D0 AFB00010 ; game code loaded
+# Code and constants, in the RAM that a 2 MB console does not have
+A9400010 00000E9C
+# vblank
+3C088041 8D020000 ; 80400010: lui t0, 0x8041 / lw v0, (t0)
+3C038040 8C630000 ; 80400018: lui v1, 0x8040 / lw v1, (v1)
+24420001 AD020000 ; 80400020: addiu v0, v0, 1 / sw v0, (t0)
+2463FFFF 00431024 ; 80400028: addiu v1, v1, -1 / and v0, v0, v1
+14400004 3C028009 ; 80400030: bnez v0, 0x80400044 / lui v0, 0x8009
+8C422FB4 08020A57 ; 80400038: lw v0, 0x2fb4(v0) / j 0x8008295C
+00000000 03E00008 ; 80400040: nop / jr ra
+# model
+00000000 27BDFFD8 ; 80400048: nop / addiu sp, sp, -0x28
+AFBF0024 AFA40028 ; 80400050: sw ra, 0x24(sp) / sw a0, 0x28(sp)
+AFA5002C AFA60030 ; 80400058: sw a1, 0x2c(sp) / sw a2, 0x30(sp)
+AFA70034 03E03825 ; 80400060: sw a3, 0x34(sp) / move a3, ra
+0C100040 00000000 ; 80400068: jal 0x80400100 / nop
+8FBF0024 8FA40028 ; 80400070: lw ra, 0x24(sp) / lw a0, 0x28(sp)
+8FA5002C 8FA60030 ; 80400078: lw a1, 0x2c(sp) / lw a2, 0x30(sp)
+8FA70034 27BD0028 ; 80400080: lw a3, 0x34(sp) / addiu sp, sp, 0x28
+# model_orig
+27BDFFD4 08004002 ; 80400088: addiu sp, sp, -0x2c / j 0x80010008
+# flip_race
+AFBF0000 08100455 ; 80400090: sw ra, (sp) / j 0x80401154
+# flip_menu
+03A02025 08100455 ; 80400098: move a0, sp / j 0x80401154
+# flip_other
+24040001 08100455 ; 804000A0: addiu a0, zero, 1 / j 0x80401154
+# flip_stock
+00002025 27BDFFE8 ; 804000A8: move a0, zero / addiu sp, sp, -0x18
+0801A133 AFBF0014 ; 804000B0: j 0x800684CC / sw ra, 0x14(sp)
+# flip_loading
+08100ACB 00000000 ; 804000B8: j 0x80402B2C / nop
+# flip_loading_orig
+27BDFFE8 0801A1BC ; 804000C0: addiu sp, sp, -0x18 / j 0x800686F0
+# draw_trails
+AFBF0010 27BDFF80 ; 804000C8: sw ra, 0x10(sp) / addiu sp, sp, -0x80
+AFA40010 AFBF007C ; 804000D0: sw a0, 0x10(sp) / sw ra, 0x7c(sp)
+AFBE0078 AFB70074 ; 804000D8: sw fp, 0x78(sp) / sw s7, 0x74(sp)
+AFB60070 AFB5006C ; 804000E0: sw s6, 0x70(sp) / sw s5, 0x6c(sp)
+AFB40068 AFB30064 ; 804000E8: sw s4, 0x68(sp) / sw s3, 0x64(sp)
+AFB20060 AFB1005C ; 804000F0: sw s2, 0x60(sp) / sw s1, 0x5c(sp)
+0801C95D AFB00058 ; 804000F8: j 0x80072574 / sw s0, 0x58(sp)
+# note_model
+3C018002 342103D8 ; 80400100: lui at, 0x8002 / ori at, at, 0x3d8
+10E10012 00000000 ; 80400108: beq a3, at, 0x80400154 / nop
+00070D82 2C210201 ; 80400110: srl at, a3, 0x16 / sltiu at, at, 0x201
+1020000E 00000000 ; 80400118: beqz at, 0x80400154 / nop
+27BDFFF8 AFBF0004 ; 80400120: addiu sp, sp, -8 / sw ra, 4(sp)
+00C04025 00A01025 ; 80400128: move t0, a2 / move v0, a1
+00803025 3C018040 ; 80400130: move a2, a0 / lui at, 0x8040
+24240088 24050000 ; 80400138: addiu a0, at, 0x88 / addiu a1, zero, 0
+00403825 0C100057 ; 80400140: move a3, v0 / jal 0x8040015C
+24090000 8FBF0004 ; 80400148: addiu t1, zero, 0 / lw ra, 4(sp)
+27BD0008 03E00008 ; 80400150: addiu sp, sp, 8 / jr ra
+# record
+00000000 27BDFFF8 ; 80400158: nop / addiu sp, sp, -8
+AFBF0004 AFB00000 ; 80400160: sw ra, 4(sp) / sw s0, (sp)
+3C028041 34410014 ; 80400168: lui v0, 0x8041 / ori at, v0, 0x14
+8C210000 00000000 ; 80400170: lw at, (at) / nop
+14200059 24100000 ; 80400178: bnez at, 0x804002e0 / addiu s0, zero, 0
+34410018 34420020 ; 80400180: ori at, v0, 0x18 / ori v0, v0, 0x20
+8C4A0000 00000000 ; 80400188: lw t2, (v0) / nop
+000A1080 00411021 ; 80400190: sll v0, t2, 2 / addu v0, v0, at
+8C430000 00000000 ; 80400198: lw v1, (v0) / nop
+28610040 1020004E ; 804001A0: slti at, v1, 0x40 / beqz at, 0x804002e0
+00000000 00030980 ; 804001A8: nop / sll at, v1, 6
+000A5300 3C0B8041 ; 804001B0: sll t2, t2, 0xc / lui t3, 0x8041
+01410821 356A01AC ; 804001B8: addu at, t2, at / ori t2, t3, 0x1ac
+356C0190 356D01A0 ; 804001C0: ori t4, t3, 0x190 / ori t5, t3, 0x1a0
+356E019C 356F0198 ; 804001C8: ori t6, t3, 0x19c / ori t7, t3, 0x198
+24630001 AC430000 ; 804001D0: addiu v1, v1, 1 / sw v1, (v0)
+002F1021 002E1821 ; 804001D8: addu v0, at, t7 / addu v1, at, t6
+002D6821 002C8021 ; 804001E0: addu t5, at, t5 / addu s0, at, t4
+002A5021 356C0194 ; 804001E8: addu t2, at, t2 / ori t4, t3, 0x194
+AD450000 AE040000 ; 804001F0: sw a1, (t2) / sw a0, (s0)
+ADA90000 AC680000 ; 804001F8: sw t1, (t5) / sw t0, (v1)
+AC470000 002C1021 ; 80400200: sw a3, (v0) / addu v0, at, t4
+AC460000 356301B0 ; 80400208: sw a2, (v0) / ori v1, t3, 0x1b0
+10A0000D 00232021 ; 80400210: beqz a1, 0x80400248 / addu a0, at, v1
+24010001 14A1000F ; 80400218: addiu at, zero, 1 / bne a1, at, 0x8040025c
+00000000 24C2000C ; 80400220: nop / addiu v0, a2, 0xc
+8CC10000 00000000 ; 80400228: lw at, (a2) / nop
+AC810000 24C60004 ; 80400230: sw at, (a0) / addiu a2, a2, 4
+14C2FFFB 24840004 ; 80400238: bne a2, v0, 0x80400228 / addiu a0, a0, 4
+0810009F 00000000 ; 80400240: j 0x8040027C / nop
+8CC50030 0C100AD7 ; 80400248: lw a1, 0x30(a2) / jal 0x80402B5C
+00000000 081000B8 ; 80400250: nop / j 0x804002E0
+00000000 24030010 ; 80400258: nop / addiu v1, zero, 0x10
+8C410000 00000000 ; 80400260: lw at, (v0) / nop
+AC41001C 2463FFFC ; 80400268: sw at, 0x1c(v0) / addiu v1, v1, -4
+2C610005 1020FFFA ; 80400270: sltiu at, v1, 5 / beqz at, 0x80400260
+24420004 3C018009 ; 80400278: addiu v0, v0, 4 / lui at, 0x8009
+34223DFC 8C420000 ; 80400280: ori v0, at, 0x3dfc / lw v0, (v0)
+00000000 AE02002C ; 80400288: nop / sw v0, 0x2c(s0)
+342248DC 8C420000 ; 80400290: ori v0, at, 0x48dc / lw v0, (v0)
+00000000 AE020030 ; 80400298: nop / sw v0, 0x30(s0)
+342248E4 8C420000 ; 804002A0: ori v0, at, 0x48e4 / lw v0, (v0)
+00000000 AE020034 ; 804002A8: nop / sw v0, 0x34(s0)
+342248EC 342348E0 ; 804002B0: ori v0, at, 0x48ec / ori v1, at, 0x48e0
+342148E8 8C210000 ; 804002B8: ori at, at, 0x48e8 / lw at, (at)
+00000000 AE010038 ; 804002C0: nop / sw at, 0x38(s0)
+8C610000 8C420000 ; 804002C8: lw at, (v1) / lw v0, (v0)
+00000000 00021400 ; 804002D0: nop / sll v0, v0, 0x10
+00410825 AE01003C ; 804002D8: or at, v0, at / sw at, 0x3c(s0)
+02001025 8FB00000 ; 804002E0: move v0, s0 / lw s0, (sp)
+8FBF0004 00000000 ; 804002E8: lw ra, 4(sp) / nop
+03E00008 27BD0008 ; 804002F0: jr ra / addiu sp, sp, 8
+# drone
+27BDFFD8 AFBF0024 ; 804002F8: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB40020 AFB3001C ; 80400300: sw s4, 0x20(sp) / sw s3, 0x1c(sp)
+AFB20018 AFB10014 ; 80400308: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 00E08025 ; 80400310: sw s0, 0x10(sp) / move s0, a3
+00C08825 00A09025 ; 80400318: move s1, a2 / move s2, a1
+00809825 3C018001 ; 80400320: move s3, a0 / lui at, 0x8001
+34341DE8 02802025 ; 80400328: ori s4, at, 0x1de8 / move a0, s4
+24050000 02603025 ; 80400330: addiu a1, zero, 0 / move a2, s3
+02403825 02204025 ; 80400338: move a3, s2 / move t0, s1
+0C100057 02004825 ; 80400340: jal 0x8040015C / move t1, s0
+02602025 02402825 ; 80400348: move a0, s3 / move a1, s2
+02203025 0280C825 ; 80400350: move a2, s1 / move t9, s4
+0320F809 02003825 ; 80400358: jalr t9 / move a3, s0
+8FB00010 8FB10014 ; 80400360: lw s0, 0x10(sp) / lw s1, 0x14(sp)
+8FB20018 8FB3001C ; 80400368: lw s2, 0x18(sp) / lw s3, 0x1c(sp)
+8FB40020 8FBF0024 ; 80400370: lw s4, 0x20(sp) / lw ra, 0x24(sp)
+00000000 03E00008 ; 80400378: nop / jr ra
+# shield
+27BD0028 27BDFFD0 ; 80400380: addiu sp, sp, 0x28 / addiu sp, sp, -0x30
+AFBF002C AFB60028 ; 80400388: sw ra, 0x2c(sp) / sw s6, 0x28(sp)
+AFB50024 AFB40020 ; 80400390: sw s5, 0x24(sp) / sw s4, 0x20(sp)
+AFB3001C AFB20018 ; 80400398: sw s3, 0x1c(sp) / sw s2, 0x18(sp)
+AFB10014 AFB00010 ; 804003A0: sw s1, 0x14(sp) / sw s0, 0x10(sp)
+00C08025 00A08825 ; 804003A8: move s0, a2 / move s1, a1
+00809025 3C018009 ; 804003B0: move s2, a0 / lui at, 0x8009
+34344ADC 34354C6C ; 804003B8: ori s4, at, 0x4adc / ori s5, at, 0x4c6c
+86A10000 00000000 ; 804003C0: lh at, (s5) / nop
+00010880 00340821 ; 804003C8: sll at, at, 2 / addu at, at, s4
+8C210000 00000000 ; 804003D0: lw at, (at) / nop
+8C360000 3C018002 ; 804003D8: lw s6, (at) / lui at, 0x8002
+3433CC68 02602025 ; 804003E0: ori s3, at, 0xcc68 / move a0, s3
+24050000 02403025 ; 804003E8: addiu a1, zero, 0 / move a2, s2
+02203825 02004025 ; 804003F0: move a3, s1 / move t0, s0
+0C100057 24090000 ; 804003F8: jal 0x8040015C / addiu t1, zero, 0
+02402025 02202825 ; 80400400: move a0, s2 / move a1, s1
+0260C825 0320F809 ; 80400408: move t9, s3 / jalr t9
+02003025 3C0100FF ; 80400410: move a2, s0 / lui at, 0xff
+3421FFFF 86A20000 ; 80400418: ori at, at, 0xffff / lh v0, (s5)
+02C12824 00021080 ; 80400420: and a1, s6, at / sll v0, v0, 2
+00541021 8C420000 ; 80400428: addu v0, v0, s4 / lw v0, (v0)
+00000000 8C420000 ; 80400430: nop / lw v0, (v0)
+0C1003DD 00412024 ; 80400438: jal 0x80400F74 / and a0, v0, at
+8FB00010 8FB10014 ; 80400440: lw s0, 0x10(sp) / lw s1, 0x14(sp)
+8FB20018 8FB3001C ; 80400448: lw s2, 0x18(sp) / lw s3, 0x1c(sp)
+8FB40020 8FB50024 ; 80400450: lw s4, 0x20(sp) / lw s5, 0x24(sp)
+8FB60028 8FBF002C ; 80400458: lw s6, 0x28(sp) / lw ra, 0x2c(sp)
+00000000 03E00008 ; 80400460: nop / jr ra
+# shiny_model
+27BD0030 27BDFFC8 ; 80400468: addiu sp, sp, 0x30 / addiu sp, sp, -0x38
+AFBF0034 AFB60030 ; 80400470: sw ra, 0x34(sp) / sw s6, 0x30(sp)
+AFB5002C AFB40028 ; 80400478: sw s5, 0x2c(sp) / sw s4, 0x28(sp)
+AFB30024 AFB20020 ; 80400480: sw s3, 0x24(sp) / sw s2, 0x20(sp)
+AFB1001C AFB00018 ; 80400488: sw s1, 0x1c(sp) / sw s0, 0x18(sp)
+00E08025 00C08825 ; 80400490: move s0, a3 / move s1, a2
+00A09025 00809825 ; 80400498: move s2, a1 / move s3, a0
+8FB6004C 8FB50048 ; 804004A0: lw s6, 0x4c(sp) / lw s5, 0x48(sp)
+3C018001 3434C104 ; 804004A8: lui at, 0x8001 / ori s4, at, 0xc104
+02802025 24050000 ; 804004B0: move a0, s4 / addiu a1, zero, 0
+02603025 02403825 ; 804004B8: move a2, s3 / move a3, s2
+02204025 0C100057 ; 804004C0: move t0, s1 / jal 0x8040015C
+02004825 10400003 ; 804004C8: move t1, s0 / beqz v0, 0x804004dc
+00000000 AC560018 ; 804004D0: nop / sw s6, 0x18(v0)
+AC550014 AFB60014 ; 804004D8: sw s5, 0x14(v0) / sw s6, 0x14(sp)
+AFB50010 02602025 ; 804004E0: sw s5, 0x10(sp) / move a0, s3
+02402825 02203025 ; 804004E8: move a1, s2 / move a2, s1
+0280C825 0320F809 ; 804004F0: move t9, s4 / jalr t9
+02003825 8FB00018 ; 804004F8: move a3, s0 / lw s0, 0x18(sp)
+8FB1001C 8FB20020 ; 80400500: lw s1, 0x1c(sp) / lw s2, 0x20(sp)
+8FB30024 8FB40028 ; 80400508: lw s3, 0x24(sp) / lw s4, 0x28(sp)
+8FB5002C 8FB60030 ; 80400510: lw s5, 0x2c(sp) / lw s6, 0x30(sp)
+8FBF0034 00000000 ; 80400518: lw ra, 0x34(sp) / nop
+03E00008 27BD0038 ; 80400520: jr ra / addiu sp, sp, 0x38
+# sparks
+27BDFFD0 AFBF002C ; 80400528: addiu sp, sp, -0x30 / sw ra, 0x2c(sp)
+AFB50028 AFB40024 ; 80400530: sw s5, 0x28(sp) / sw s4, 0x24(sp)
+AFB30020 AFB2001C ; 80400538: sw s3, 0x20(sp) / sw s2, 0x1c(sp)
+AFB10018 AFB00014 ; 80400540: sw s1, 0x18(sp) / sw s0, 0x14(sp)
+00A08025 00808825 ; 80400548: move s0, a1 / move s1, a0
+3C018009 34334ADC ; 80400550: lui at, 0x8009 / ori s3, at, 0x4adc
+34344C6C 86810000 ; 80400558: ori s4, at, 0x4c6c / lh at, (s4)
+00000000 00010880 ; 80400560: nop / sll at, at, 2
+00330821 8C210000 ; 80400568: addu at, at, s3 / lw at, (at)
+00000000 8C350000 ; 80400570: nop / lw s5, (at)
+3C018006 3432ECC0 ; 80400578: lui at, 0x8006 / ori s2, at, 0xecc0
+02402025 24050001 ; 80400580: move a0, s2 / addiu a1, zero, 1
+02203025 02003825 ; 80400588: move a2, s1 / move a3, s0
+24080000 0C100057 ; 80400590: addiu t0, zero, 0 / jal 0x8040015C
+24090000 02202025 ; 80400598: addiu t1, zero, 0 / move a0, s1
+0240C825 0320F809 ; 804005A0: move t9, s2 / jalr t9
+02002825 3C0100FF ; 804005A8: move a1, s0 / lui at, 0xff
+3421FFFF 86820000 ; 804005B0: ori at, at, 0xffff / lh v0, (s4)
+02A12824 00021080 ; 804005B8: and a1, s5, at / sll v0, v0, 2
+00531021 8C420000 ; 804005C0: addu v0, v0, s3 / lw v0, (v0)
+00000000 8C420000 ; 804005C8: nop / lw v0, (v0)
+0C1003DD 00412024 ; 804005D0: jal 0x80400F74 / and a0, v0, at
+8FB00014 8FB10018 ; 804005D8: lw s0, 0x14(sp) / lw s1, 0x18(sp)
+8FB2001C 8FB30020 ; 804005E0: lw s2, 0x1c(sp) / lw s3, 0x20(sp)
+8FB40024 8FB50028 ; 804005E8: lw s4, 0x24(sp) / lw s5, 0x28(sp)
+8FBF002C 00000000 ; 804005F0: lw ra, 0x2c(sp) / nop
+03E00008 27BD0030 ; 804005F8: jr ra / addiu sp, sp, 0x30
+# glow1
+27BDFFD0 AFBF002C ; 80400600: addiu sp, sp, -0x30 / sw ra, 0x2c(sp)
+AFB60028 AFB50024 ; 80400608: sw s6, 0x28(sp) / sw s5, 0x24(sp)
+AFB40020 AFB3001C ; 80400610: sw s4, 0x20(sp) / sw s3, 0x1c(sp)
+AFB20018 AFB10014 ; 80400618: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 00C08025 ; 80400620: sw s0, 0x10(sp) / move s0, a2
+00A08825 00809025 ; 80400628: move s1, a1 / move s2, a0
+3C018009 34344ADC ; 80400630: lui at, 0x8009 / ori s4, at, 0x4adc
+34354C6C 86A10000 ; 80400638: ori s5, at, 0x4c6c / lh at, (s5)
+00000000 00010880 ; 80400640: nop / sll at, at, 2
+00340821 8C210000 ; 80400648: addu at, at, s4 / lw at, (at)
+00000000 8C360000 ; 80400650: nop / lw s6, (at)
+3C018006 3433DA74 ; 80400658: lui at, 0x8006 / ori s3, at, 0xda74
+02602025 24050002 ; 80400660: move a0, s3 / addiu a1, zero, 2
+02403025 02203825 ; 80400668: move a2, s2 / move a3, s1
+02004025 0C100057 ; 80400670: move t0, s0 / jal 0x8040015C
+24090000 02402025 ; 80400678: addiu t1, zero, 0 / move a0, s2
+02202825 0260C825 ; 80400680: move a1, s1 / move t9, s3
+0320F809 02003025 ; 80400688: jalr t9 / move a2, s0
+3C0100FF 3421FFFF ; 80400690: lui at, 0xff / ori at, at, 0xffff
+86A20000 02C12824 ; 80400698: lh v0, (s5) / and a1, s6, at
+00021080 00541021 ; 804006A0: sll v0, v0, 2 / addu v0, v0, s4
+8C420000 00000000 ; 804006A8: lw v0, (v0) / nop
+8C420000 0C1003DD ; 804006B0: lw v0, (v0) / jal 0x80400F74
+00412024 8FB00010 ; 804006B8: and a0, v0, at / lw s0, 0x10(sp)
+8FB10014 8FB20018 ; 804006C0: lw s1, 0x14(sp) / lw s2, 0x18(sp)
+8FB3001C 8FB40020 ; 804006C8: lw s3, 0x1c(sp) / lw s4, 0x20(sp)
+8FB50024 8FB60028 ; 804006D0: lw s5, 0x24(sp) / lw s6, 0x28(sp)
+8FBF002C 00000000 ; 804006D8: lw ra, 0x2c(sp) / nop
+03E00008 27BD0030 ; 804006E0: jr ra / addiu sp, sp, 0x30
+# glow2
+27BDFFD0 AFBF002C ; 804006E8: addiu sp, sp, -0x30 / sw ra, 0x2c(sp)
+AFB60028 AFB50024 ; 804006F0: sw s6, 0x28(sp) / sw s5, 0x24(sp)
+AFB40020 AFB3001C ; 804006F8: sw s4, 0x20(sp) / sw s3, 0x1c(sp)
+AFB20018 AFB10014 ; 80400700: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 00C08025 ; 80400708: sw s0, 0x10(sp) / move s0, a2
+00A08825 00809025 ; 80400710: move s1, a1 / move s2, a0
+3C018009 34344ADC ; 80400718: lui at, 0x8009 / ori s4, at, 0x4adc
+34354C6C 86A10000 ; 80400720: ori s5, at, 0x4c6c / lh at, (s5)
+00000000 00010880 ; 80400728: nop / sll at, at, 2
+00340821 8C210000 ; 80400730: addu at, at, s4 / lw at, (at)
+00000000 8C360000 ; 80400738: nop / lw s6, (at)
+3C018006 3433E2EC ; 80400740: lui at, 0x8006 / ori s3, at, 0xe2ec
+02602025 24050002 ; 80400748: move a0, s3 / addiu a1, zero, 2
+02403025 02203825 ; 80400750: move a2, s2 / move a3, s1
+02004025 0C100057 ; 80400758: move t0, s0 / jal 0x8040015C
+24090000 02402025 ; 80400760: addiu t1, zero, 0 / move a0, s2
+02202825 0260C825 ; 80400768: move a1, s1 / move t9, s3
+0320F809 02003025 ; 80400770: jalr t9 / move a2, s0
+3C0100FF 3421FFFF ; 80400778: lui at, 0xff / ori at, at, 0xffff
+86A20000 02C12824 ; 80400780: lh v0, (s5) / and a1, s6, at
+00021080 00541021 ; 80400788: sll v0, v0, 2 / addu v0, v0, s4
+8C420000 00000000 ; 80400790: lw v0, (v0) / nop
+8C420000 0C1003DD ; 80400798: lw v0, (v0) / jal 0x80400F74
+00412024 8FB00010 ; 804007A0: and a0, v0, at / lw s0, 0x10(sp)
+8FB10014 8FB20018 ; 804007A8: lw s1, 0x14(sp) / lw s2, 0x18(sp)
+8FB3001C 8FB40020 ; 804007B0: lw s3, 0x1c(sp) / lw s4, 0x20(sp)
+8FB50024 8FB60028 ; 804007B8: lw s5, 0x24(sp) / lw s6, 0x28(sp)
+8FBF002C 00000000 ; 804007C0: lw ra, 0x2c(sp) / nop
+03E00008 27BD0030 ; 804007C8: jr ra / addiu sp, sp, 0x30
+# move_pos
+27BDFFD8 AFBF0024 ; 804007D0: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB30020 AFB2001C ; 804007D8: sw s3, 0x20(sp) / sw s2, 0x1c(sp)
+AFB10018 AFB00014 ; 804007E0: sw s1, 0x18(sp) / sw s0, 0x14(sp)
+00E08025 00C08825 ; 804007E8: move s0, a3 / move s1, a2
+00A09025 0C10020E ; 804007F0: move s2, a1 / jal 0x80400838
+00809825 3C018001 ; 804007F8: move s3, a0 / lui at, 0x8001
+3439E134 02602025 ; 80400800: ori t9, at, 0xe134 / move a0, s3
+02402825 02203025 ; 80400808: move a1, s2 / move a2, s1
+0320F809 02003825 ; 80400810: jalr t9 / move a3, s0
+8FB00014 8FB10018 ; 80400818: lw s0, 0x14(sp) / lw s1, 0x18(sp)
+8FB2001C 8FB30020 ; 80400820: lw s2, 0x1c(sp) / lw s3, 0x20(sp)
+8FBF0024 00000000 ; 80400828: lw ra, 0x24(sp) / nop
+03E00008 27BD0028 ; 80400830: jr ra / addiu sp, sp, 0x28
+# note_move
+27BDFFF8 AFBF0004 ; 80400838: addiu sp, sp, -8 / sw ra, 4(sp)
+00802825 3C048041 ; 80400840: move a1, a0 / lui a0, 0x8041
+34820024 8C430000 ; 80400848: ori v0, a0, 0x24 / lw v1, (v0)
+00000000 18600013 ; 80400850: nop / blez v1, 0x804008a4
+00000000 00030880 ; 80400858: nop / sll at, v1, 2
+00033180 00C10821 ; 80400860: sll a2, v1, 6 / addu at, a2, at
+34862190 00262021 ; 80400868: ori a2, a0, 0x2190 / addu a0, at, a2
+00603825 8CC10000 ; 80400870: move a3, v1 / lw at, (a2)
+00000000 10250010 ; 80400878: nop / beq at, a1, 0x804008c0
+00000000 24E7FFFF ; 80400880: nop / addiu a3, a3, -1
+14E0FFFA 24C60044 ; 80400888: bnez a3, 0x80400874 / addiu a2, a2, 0x44
+2C610040 1020000A ; 80400890: sltiu at, v1, 0x40 / beqz at, 0x804008c0
+00000000 0810022B ; 80400898: nop / j 0x804008AC
+00000000 34842190 ; 804008A0: nop / ori a0, a0, 0x2190
+24030000 24610001 ; 804008A8: addiu v1, zero, 0 / addiu at, v1, 1
+AC410000 AC850000 ; 804008B0: sw at, (v0) / sw a1, (a0)
+0C100AD7 24840004 ; 804008B8: jal 0x80402B5C / addiu a0, a0, 4
+8FBF0004 00000000 ; 804008C0: lw ra, 4(sp) / nop
+03E00008 27BD0008 ; 804008C8: jr ra / addiu sp, sp, 8
+# move_rot
+27BDFFD8 AFBF0024 ; 804008D0: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB30020 AFB2001C ; 804008D8: sw s3, 0x20(sp) / sw s2, 0x1c(sp)
+AFB10018 AFB00014 ; 804008E0: sw s1, 0x18(sp) / sw s0, 0x14(sp)
+00E08025 00C08825 ; 804008E8: move s0, a3 / move s1, a2
+00A09025 0C10020E ; 804008F0: move s2, a1 / jal 0x80400838
+00809825 3C018001 ; 804008F8: move s3, a0 / lui at, 0x8001
+3439E14C 02602025 ; 80400900: ori t9, at, 0xe14c / move a0, s3
+02402825 02203025 ; 80400908: move a1, s2 / move a2, s1
+0320F809 02003825 ; 80400910: jalr t9 / move a3, s0
+8FB00014 8FB10018 ; 80400918: lw s0, 0x14(sp) / lw s1, 0x18(sp)
+8FB2001C 8FB30020 ; 80400920: lw s2, 0x1c(sp) / lw s3, 0x20(sp)
+8FBF0024 00000000 ; 80400928: lw ra, 0x24(sp) / nop
+03E00008 27BD0028 ; 80400930: jr ra / addiu sp, sp, 0x28
+# move_mat
+27BDFFD8 AFBF0024 ; 80400938: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB30020 AFB2001C ; 80400940: sw s3, 0x20(sp) / sw s2, 0x1c(sp)
+AFB10018 AFB00014 ; 80400948: sw s1, 0x18(sp) / sw s0, 0x14(sp)
+00E08025 00C08825 ; 80400950: move s0, a3 / move s1, a2
+00A09025 0C10020E ; 80400958: move s2, a1 / jal 0x80400838
+00809825 3C018001 ; 80400960: move s3, a0 / lui at, 0x8001
+3439E4FC 02602025 ; 80400968: ori t9, at, 0xe4fc / move a0, s3
+02402825 02203025 ; 80400970: move a1, s2 / move a2, s1
+0320F809 02003825 ; 80400978: jalr t9 / move a3, s0
+8FB00014 8FB10018 ; 80400980: lw s0, 0x14(sp) / lw s1, 0x18(sp)
+8FB2001C 8FB30020 ; 80400988: lw s2, 0x1c(sp) / lw s3, 0x20(sp)
+8FBF0024 00000000 ; 80400990: lw ra, 0x24(sp) / nop
+03E00008 27BD0028 ; 80400998: jr ra / addiu sp, sp, 0x28
+# lights
+27BDFFE8 AFBF0014 ; 804009A0: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+AFB00010 3C018009 ; 804009A8: sw s0, 0x10(sp) / lui at, 0x8009
+34224ADC 34214C6C ; 804009B0: ori v0, at, 0x4adc / ori at, at, 0x4c6c
+84210000 00000000 ; 804009B8: lh at, (at) / nop
+00010880 00220821 ; 804009C0: sll at, at, 2 / addu at, at, v0
+8C210000 00000000 ; 804009C8: lw at, (at) / nop
+8C300000 3C018041 ; 804009D0: lw s0, (at) / lui at, 0x8041
+3422607C 248321BC ; 804009D8: ori v0, at, 0x607c / addiu v1, a0, 0x21bc
+00803825 90E10000 ; 804009E0: move a3, a0 / lbu at, (a3)
+00000000 10200004 ; 804009E8: nop / beqz at, 0x80400a00
+00000000 90E10001 ; 804009F0: nop / lbu at, 1(a3)
+08100281 0001402B ; 804009F8: j 0x80400A04 / sltu t0, zero, at
+24080000 A0480000 ; 80400A00: addiu t0, zero, 0 / sb t0, (v0)
+24E70044 14E3FFF5 ; 80400A08: addiu a3, a3, 0x44 / bne a3, v1, 0x804009e4
+24420001 3C018041 ; 80400A10: addiu v0, v0, 1 / lui at, 0x8041
+3421002C 28C20001 ; 80400A18: ori at, at, 0x2c / slti v0, a2, 1
+AC220000 3C018001 ; 80400A20: sw v0, (at) / lui at, 0x8001
+34396110 0320F809 ; 80400A28: ori t9, at, 0x6110 / jalr t9
+00000000 3C0100FF ; 80400A30: nop / lui at, 0xff
+3421FFFF 3C028009 ; 80400A38: ori at, at, 0xffff / lui v0, 0x8009
+02012824 34434ADC ; 80400A40: and a1, s0, at / ori v1, v0, 0x4adc
+34424C6C 84420000 ; 80400A48: ori v0, v0, 0x4c6c / lh v0, (v0)
+00000000 00021080 ; 80400A50: nop / sll v0, v0, 2
+00431021 8C420000 ; 80400A58: addu v0, v0, v1 / lw v0, (v0)
+00000000 8C420000 ; 80400A60: nop / lw v0, (v0)
+0C1003DD 00412024 ; 80400A68: jal 0x80400F74 / and a0, v0, at
+8FB00010 8FBF0014 ; 80400A70: lw s0, 0x10(sp) / lw ra, 0x14(sp)
+00000000 03E00008 ; 80400A78: nop / jr ra
+# puffs
+27BD0018 27BDFFE0 ; 80400A80: addiu sp, sp, 0x18 / addiu sp, sp, -0x20
+AFBF001C AFB10018 ; 80400A88: sw ra, 0x1c(sp) / sw s1, 0x18(sp)
+AFB00014 3C018009 ; 80400A90: sw s0, 0x14(sp) / lui at, 0x8009
+34224ADC 34214C6C ; 80400A98: ori v0, at, 0x4adc / ori at, at, 0x4c6c
+84210000 00000000 ; 80400AA0: lh at, (at) / nop
+00010880 00220821 ; 80400AA8: sll at, at, 2 / addu at, at, v0
+8C210000 00000000 ; 80400AB0: lw at, (at) / nop
+8C300000 3C018041 ; 80400AB8: lw s0, (at) / lui at, 0x8041
+342260FC 3C03800C ; 80400AC0: ori v0, at, 0x60fc / lui v1, 0x800c
+34637DE0 342463FC ; 80400AC8: ori v1, v1, 0x7de0 / ori a0, at, 0x63fc
+8C610000 00000000 ; 80400AD0: lw at, (v1) / nop
+AC410000 24420004 ; 80400AD8: sw at, (v0) / addiu v0, v0, 4
+1444FFFB 24630004 ; 80400AE0: bne v0, a0, 0x80400ad0 / addiu v1, v1, 4
+3C018041 3422707C ; 80400AE8: lui at, 0x8041 / ori v0, at, 0x707c
+3C118009 362348F0 ; 80400AF0: lui s1, 0x8009 / ori v1, s1, 0x48f0
+8C630000 00000000 ; 80400AF8: lw v1, (v1) / nop
+AC430000 34210034 ; 80400B00: sw v1, (v0) / ori at, at, 0x34
+24020001 AC220000 ; 80400B08: addiu v0, zero, 1 / sw v0, (at)
+3C018006 3439BA94 ; 80400B10: lui at, 0x8006 / ori t9, at, 0xba94
+0320F809 00000000 ; 80400B18: jalr t9 / nop
+3C0100FF 3421FFFF ; 80400B20: lui at, 0xff / ori at, at, 0xffff
+02012824 36224ADC ; 80400B28: and a1, s0, at / ori v0, s1, 0x4adc
+36234C6C 84630000 ; 80400B30: ori v1, s1, 0x4c6c / lh v1, (v1)
+00000000 00031880 ; 80400B38: nop / sll v1, v1, 2
+00621021 8C420000 ; 80400B40: addu v0, v1, v0 / lw v0, (v0)
+00000000 8C420000 ; 80400B48: nop / lw v0, (v0)
+0C1003DD 00412024 ; 80400B50: jal 0x80400F74 / and a0, v0, at
+8FB00014 8FB10018 ; 80400B58: lw s0, 0x14(sp) / lw s1, 0x18(sp)
+8FBF001C 00000000 ; 80400B60: lw ra, 0x1c(sp) / nop
+03E00008 27BD0020 ; 80400B68: jr ra / addiu sp, sp, 0x20
+# rings
+27BDFFE0 AFBF001C ; 80400B70: addiu sp, sp, -0x20 / sw ra, 0x1c(sp)
+AFB10018 AFB00014 ; 80400B78: sw s1, 0x18(sp) / sw s0, 0x14(sp)
+3C018009 34224ADC ; 80400B80: lui at, 0x8009 / ori v0, at, 0x4adc
+34214C6C 84210000 ; 80400B88: ori at, at, 0x4c6c / lh at, (at)
+00000000 00010880 ; 80400B90: nop / sll at, at, 2
+00220821 8C210000 ; 80400B98: addu at, at, v0 / lw at, (at)
+00000000 8C300000 ; 80400BA0: nop / lw s0, (at)
+3C018041 342266FC ; 80400BA8: lui at, 0x8041 / ori v0, at, 0x66fc
+3C03800C 34637D0C ; 80400BB0: lui v1, 0x800c / ori v1, v1, 0x7d0c
+342467BC 8C610000 ; 80400BB8: ori a0, at, 0x67bc / lw at, (v1)
+00000000 AC410000 ; 80400BC0: nop / sw at, (v0)
+24420004 1444FFFB ; 80400BC8: addiu v0, v0, 4 / bne v0, a0, 0x80400bbc
+24630004 3C018041 ; 80400BD0: addiu v1, v1, 4 / lui at, 0x8041
+34227080 3C118009 ; 80400BD8: ori v0, at, 0x7080 / lui s1, 0x8009
+362348E0 8C630000 ; 80400BE0: ori v1, s1, 0x48e0 / lw v1, (v1)
+00000000 AC430000 ; 80400BE8: nop / sw v1, (v0)
+34227084 362348EC ; 80400BF0: ori v0, at, 0x7084 / ori v1, s1, 0x48ec
+8C630000 00000000 ; 80400BF8: lw v1, (v1) / nop
+AC430000 34210038 ; 80400C00: sw v1, (v0) / ori at, at, 0x38
+24020001 AC220000 ; 80400C08: addiu v0, zero, 1 / sw v0, (at)
+3C018006 3439CD44 ; 80400C10: lui at, 0x8006 / ori t9, at, 0xcd44
+0320F809 00000000 ; 80400C18: jalr t9 / nop
+3C0100FF 3421FFFF ; 80400C20: lui at, 0xff / ori at, at, 0xffff
+02012824 36224ADC ; 80400C28: and a1, s0, at / ori v0, s1, 0x4adc
+36234C6C 84630000 ; 80400C30: ori v1, s1, 0x4c6c / lh v1, (v1)
+00000000 00031880 ; 80400C38: nop / sll v1, v1, 2
+00621021 8C420000 ; 80400C40: addu v0, v1, v0 / lw v0, (v0)
+00000000 8C420000 ; 80400C48: nop / lw v0, (v0)
+0C1003DD 00412024 ; 80400C50: jal 0x80400F74 / and a0, v0, at
+8FB00014 8FB10018 ; 80400C58: lw s0, 0x14(sp) / lw s1, 0x18(sp)
+8FBF001C 00000000 ; 80400C60: lw ra, 0x1c(sp) / nop
+03E00008 27BD0020 ; 80400C68: jr ra / addiu sp, sp, 0x20
+# swarm
+27BDFFE8 AFBF0014 ; 80400C70: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+AFB00010 3C018009 ; 80400C78: sw s0, 0x10(sp) / lui at, 0x8009
+34224ADC 34234C6C ; 80400C80: ori v0, at, 0x4adc / ori v1, at, 0x4c6c
+84630000 00000000 ; 80400C88: lh v1, (v1) / nop
+00031880 00621021 ; 80400C90: sll v1, v1, 2 / addu v0, v1, v0
+8C420000 00000000 ; 80400C98: lw v0, (v0) / nop
+8C500000 3C048041 ; 80400CA0: lw s0, (v0) / lui a0, 0x8041
+3482687C 34214CFC ; 80400CA8: ori v0, a0, 0x687c / ori at, at, 0x4cfc
+8C230000 34846C7C ; 80400CB0: lw v1, (at) / ori a0, a0, 0x6c7c
+8C610000 00000000 ; 80400CB8: lw at, (v1) / nop
+AC410000 24420004 ; 80400CC0: sw at, (v0) / addiu v0, v0, 4
+1444FFFB 24630004 ; 80400CC8: bne v0, a0, 0x80400cb8 / addiu v1, v1, 4
+3C018041 34210030 ; 80400CD0: lui at, 0x8041 / ori at, at, 0x30
+24020001 AC220000 ; 80400CD8: addiu v0, zero, 1 / sw v0, (at)
+3C018006 3439C1E8 ; 80400CE0: lui at, 0x8006 / ori t9, at, 0xc1e8
+0320F809 00000000 ; 80400CE8: jalr t9 / nop
+3C0100FF 3421FFFF ; 80400CF0: lui at, 0xff / ori at, at, 0xffff
+3C028009 02012824 ; 80400CF8: lui v0, 0x8009 / and a1, s0, at
+34434ADC 34424C6C ; 80400D00: ori v1, v0, 0x4adc / ori v0, v0, 0x4c6c
+84420000 00000000 ; 80400D08: lh v0, (v0) / nop
+00021080 00431021 ; 80400D10: sll v0, v0, 2 / addu v0, v0, v1
+8C420000 00000000 ; 80400D18: lw v0, (v0) / nop
+8C420000 0C1003DD ; 80400D20: lw v0, (v0) / jal 0x80400F74
+00412024 8FB00010 ; 80400D28: and a0, v0, at / lw s0, 0x10(sp)
+8FBF0014 00000000 ; 80400D30: lw ra, 0x14(sp) / nop
+03E00008 27BD0018 ; 80400D38: jr ra / addiu sp, sp, 0x18
+# trails
+27BDFFD8 AFBF0024 ; 80400D40: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB40020 AFB3001C ; 80400D48: sw s4, 0x20(sp) / sw s3, 0x1c(sp)
+AFB20018 AFB10014 ; 80400D50: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 3C018009 ; 80400D58: sw s0, 0x10(sp) / lui at, 0x8009
+34304ADC 34314C6C ; 80400D60: ori s0, at, 0x4adc / ori s1, at, 0x4c6c
+86320000 00000000 ; 80400D68: lh s2, (s1) / nop
+00129880 02701021 ; 80400D70: sll s3, s2, 2 / addu v0, s3, s0
+8C420000 00000000 ; 80400D78: lw v0, (v0) / nop
+8C540000 34214900 ; 80400D80: lw s4, (v0) / ori at, at, 0x4900
+3C028007 345920E0 ; 80400D88: lui v0, 0x8007 / ori t9, v0, 0x20e0
+8C210000 3C028041 ; 80400D90: lw at, (at) / lui v0, 0x8041
+344200C4 0320F809 ; 80400D98: ori v0, v0, 0xc4 / jalr t9
+AC410000 001208C0 ; 80400DA0: sw at, (v0) / sll at, s2, 3
+00330821 3C02000F ; 80400DA8: addu at, at, s3 / lui v0, 0xf
+3442DFD4 00220821 ; 80400DB0: ori v0, v0, 0xdfd4 / addu at, at, v0
+3C0200FF 3443FFFC ; 80400DB8: lui v0, 0xff / ori v1, v0, 0xfffc
+00231824 3444FFFF ; 80400DC0: and v1, at, v1 / ori a0, v0, 0xffff
+02841024 86210000 ; 80400DC8: and v0, s4, a0 / lh at, (s1)
+00000000 00010880 ; 80400DD0: nop / sll at, at, 2
+00300821 8C260000 ; 80400DD8: addu at, at, s0 / lw a2, (at)
+3C058000 8CC10000 ; 80400DE0: lui a1, 0x8000 / lw at, (a2)
+00000000 00248024 ; 80400DE8: nop / and s0, at, a0
+12020003 00000000 ; 80400DF0: beq s0, v0, 0x80400e00 / nop
+1603FFFA 02053025 ; 80400DF8: bne s0, v1, 0x80400de4 / or a2, s0, a1
+16030044 00000000 ; 80400E00: bne s0, v1, 0x80400f14 / nop
+3C018000 00610825 ; 80400E08: lui at, 0x8000 / or at, v1, at
+8C210000 3C0300FF ; 80400E10: lw at, (at) / lui v1, 0xff
+3463FFFF 00232024 ; 80400E18: ori v1, v1, 0xffff / and a0, at, v1
+10820039 00000000 ; 80400E20: beq a0, v0, 0x80400f08 / nop
+3C01FFF0 342164A0 ; 80400E28: lui at, 0xfff0 / ori at, at, 0x64a0
+00810821 2C210400 ; 80400E30: addu at, a0, at / sltiu at, at, 0x400
+10200033 00000000 ; 80400E38: beqz at, 0x80400f08 / nop
+24030000 3C018041 ; 80400E40: addiu v1, zero, 0 / lui at, 0x8041
+34260094 3C078000 ; 80400E48: ori a2, at, 0x94 / lui a3, 0x8000
+34280084 3C0100FF ; 80400E50: ori t0, at, 0x84 / lui at, 0xff
+3429FFFF 3C01FFF0 ; 80400E58: ori t1, at, 0xffff / lui at, 0xfff0
+342A64A0 00802825 ; 80400E60: ori t2, at, 0x64a0 / move a1, a0
+2C610004 1020000E ; 80400E68: sltiu at, v1, 4 / beqz at, 0x80400ea8
+00000000 00030900 ; 80400E70: nop / sll at, v1, 4
+00265821 00A72825 ; 80400E78: addu t3, at, a2 / or a1, a1, a3
+00286021 00A06825 ; 80400E80: addu t4, at, t0 / move t5, a1
+8DA10000 00000000 ; 80400E88: lw at, (t5) / nop
+AD810000 258C0004 ; 80400E90: sw at, (t4) / addiu t4, t4, 4
+158BFFFB 25AD0004 ; 80400E98: bne t4, t3, 0x80400e88 / addiu t5, t5, 4
+081003AB 00000000 ; 80400EA0: j 0x80400EAC / nop
+00A72825 8CA10000 ; 80400EA8: or a1, a1, a3 / lw at, (a1)
+00000000 00292824 ; 80400EB0: nop / and a1, at, t1
+10A20005 24630001 ; 80400EB8: beq a1, v0, 0x80400ed0 / addiu v1, v1, 1
+00AA0821 2C210400 ; 80400EC0: addu at, a1, t2 / sltiu at, at, 0x400
+1420FFE7 00000000 ; 80400EC8: bnez at, 0x80400e68 / nop
+3C028041 34410040 ; 80400ED0: lui v0, 0x8041 / ori at, v0, 0x40
+24060004 1466000D ; 80400ED8: addiu a2, zero, 4 / bne v1, a2, 0x80400f14
+AC230000 3441003C ; 80400EE0: sw v1, (at) / ori at, v0, 0x3c
+8C210000 00000000 ; 80400EE8: lw at, (at) / nop
+14260008 00000000 ; 80400EF0: bne at, a2, 0x80400f14 / nop
+0C1003DD 00000000 ; 80400EF8: jal 0x80400F74 / nop
+081003C5 00000000 ; 80400F00: j 0x80400F14 / nop
+3C018041 34210040 ; 80400F08: lui at, 0x8041 / ori at, at, 0x40
+AC200000 3C018009 ; 80400F10: sw zero, (at) / lui at, 0x8009
+34224ADC 34214C6C ; 80400F18: ori v0, at, 0x4adc / ori at, at, 0x4c6c
+84210000 00000000 ; 80400F20: lh at, (at) / nop
+00010880 00220821 ; 80400F28: sll at, at, 2 / addu at, at, v0
+8C210000 00000000 ; 80400F30: lw at, (at) / nop
+8C210000 3C0200FF ; 80400F38: lw at, (at) / lui v0, 0xff
+3442FFFF 00222024 ; 80400F40: ori v0, v0, 0xffff / and a0, at, v0
+0C1003DD 02002825 ; 80400F48: jal 0x80400F74 / move a1, s0
+8FB00010 8FB10014 ; 80400F50: lw s0, 0x10(sp) / lw s1, 0x14(sp)
+8FB20018 8FB3001C ; 80400F58: lw s2, 0x18(sp) / lw s3, 0x1c(sp)
+8FB40020 8FBF0024 ; 80400F60: lw s4, 0x20(sp) / lw ra, 0x24(sp)
+00000000 03E00008 ; 80400F68: nop / jr ra
+# note_part
+27BD0028 1085001C ; 80400F70: addiu sp, sp, 0x28 / beq a0, a1, 0x80400fe8
+00000000 3C028041 ; 80400F78: nop / lui v0, 0x8041
+34410014 8C210000 ; 80400F80: ori at, v0, 0x14 / lw at, (at)
+00000000 14200016 ; 80400F88: nop / bnez at, 0x80400fe8
+00000000 34410028 ; 80400F90: nop / ori at, v0, 0x28
+8C220000 00000000 ; 80400F98: lw v0, (at) / nop
+28410080 10200010 ; 80400FA0: slti at, v0, 0x80 / beqz at, 0x80400fe8
+00000000 00020880 ; 80400FA8: nop / sll at, v0, 2
+000210C0 00410821 ; 80400FB0: sll v0, v0, 3 / addu at, v0, at
+3C028041 34433294 ; 80400FB8: lui v0, 0x8041 / ori v1, v0, 0x3294
+00231821 AC650000 ; 80400FC0: addu v1, at, v1 / sw a1, (v1)
+34433290 00230821 ; 80400FC8: ori v1, v0, 0x3290 / addu at, at, v1
+AC240000 34410028 ; 80400FD0: sw a0, (at) / ori at, v0, 0x28
+8C220000 00000000 ; 80400FD8: lw v0, (at) / nop
+24420001 AC220000 ; 80400FE0: addiu v0, v0, 1 / sw v0, (at)
+03E00008 00000000 ; 80400FE8: jr ra / nop
+# shadows
+27BDFFE0 AFBF001C ; 80400FF0: addiu sp, sp, -0x20 / sw ra, 0x1c(sp)
+AFB20018 AFB10014 ; 80400FF8: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 3C018009 ; 80401000: sw s0, 0x10(sp) / lui at, 0x8009
+34304ADC 34314C6C ; 80401008: ori s0, at, 0x4adc / ori s1, at, 0x4c6c
+86210000 00000000 ; 80401010: lh at, (s1) / nop
+00010880 00300821 ; 80401018: sll at, at, 2 / addu at, at, s0
+8C210000 00000000 ; 80401020: lw at, (at) / nop
+8C320000 3C018004 ; 80401028: lw s2, (at) / lui at, 0x8004
+3439A2A0 0320F809 ; 80401030: ori t9, at, 0xa2a0 / jalr t9
+00000000 3C0100FF ; 80401038: nop / lui at, 0xff
+3421FFFF 86220000 ; 80401040: ori at, at, 0xffff / lh v0, (s1)
+02412824 00021080 ; 80401048: and a1, s2, at / sll v0, v0, 2
+00501021 8C420000 ; 80401050: addu v0, v0, s0 / lw v0, (v0)
+00000000 8C420000 ; 80401058: nop / lw v0, (v0)
+0C1003DD 00412024 ; 80401060: jal 0x80400F74 / and a0, v0, at
+8FB00010 8FB10014 ; 80401068: lw s0, 0x10(sp) / lw s1, 0x14(sp)
+8FB20018 8FBF001C ; 80401070: lw s2, 0x18(sp) / lw ra, 0x1c(sp)
+00000000 03E00008 ; 80401078: nop / jr ra
+# target
+27BD0020 27BDFFE0 ; 80401080: addiu sp, sp, 0x20 / addiu sp, sp, -0x20
+AFBF001C AFB20018 ; 80401088: sw ra, 0x1c(sp) / sw s2, 0x18(sp)
+AFB10014 AFB00010 ; 80401090: sw s1, 0x14(sp) / sw s0, 0x10(sp)
+3C018009 34304ADC ; 80401098: lui at, 0x8009 / ori s0, at, 0x4adc
+34314C6C 86210000 ; 804010A0: ori s1, at, 0x4c6c / lh at, (s1)
+00000000 00010880 ; 804010A8: nop / sll at, at, 2
+00300821 8C210000 ; 804010B0: addu at, at, s0 / lw at, (at)
+00000000 8C320000 ; 804010B8: nop / lw s2, (at)
+3C018004 3439B9F0 ; 804010C0: lui at, 0x8004 / ori t9, at, 0xb9f0
+0320F809 00000000 ; 804010C8: jalr t9 / nop
+3C0100FF 3421FFFF ; 804010D0: lui at, 0xff / ori at, at, 0xffff
+86220000 02412824 ; 804010D8: lh v0, (s1) / and a1, s2, at
+00021080 00501021 ; 804010E0: sll v0, v0, 2 / addu v0, v0, s0
+8C420000 00000000 ; 804010E8: lw v0, (v0) / nop
+8C420000 0C1003DD ; 804010F0: lw v0, (v0) / jal 0x80400F74
+00412024 8FB00010 ; 804010F8: and a0, v0, at / lw s0, 0x10(sp)
+8FB10014 8FB20018 ; 80401100: lw s1, 0x14(sp) / lw s2, 0x18(sp)
+8FBF001C 00000000 ; 80401108: lw ra, 0x1c(sp) / nop
+03E00008 27BD0020 ; 80401110: jr ra / addiu sp, sp, 0x20
+# hcount
+27BDFFE8 AFBF0014 ; 80401118: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+3C018008 34391FBC ; 80401120: lui at, 0x8008 / ori t9, at, 0x1fbc
+0320F809 00000000 ; 80401128: jalr t9 / nop
+3C018040 8C210000 ; 80401130: lui at, 0x8040 / lw at, (at)
+00000000 2421FFFF ; 80401138: nop / addiu at, at, -1
+00221007 8FBF0014 ; 80401140: srav v0, v0, at / lw ra, 0x14(sp)
+00000000 03E00008 ; 80401148: nop / jr ra
+# flip
+27BD0018 27BDFF88 ; 80401150: addiu sp, sp, 0x18 / addiu sp, sp, -0x78
+AFBF0074 AFBE0070 ; 80401158: sw ra, 0x74(sp) / sw fp, 0x70(sp)
+AFB7006C AFB60068 ; 80401160: sw s7, 0x6c(sp) / sw s6, 0x68(sp)
+AFB50064 AFB40060 ; 80401168: sw s5, 0x64(sp) / sw s4, 0x60(sp)
+AFB3005C AFB20058 ; 80401170: sw s3, 0x5c(sp) / sw s2, 0x58(sp)
+AFB10054 AFB00050 ; 80401178: sw s1, 0x54(sp) / sw s0, 0x50(sp)
+24010001 00810826 ; 80401180: addiu at, zero, 1 / xor at, a0, at
+2C210001 24110000 ; 80401188: sltiu at, at, 1 / addiu s1, zero, 0
+14200002 24030000 ; 80401190: bnez at, 0x8040119c / addiu v1, zero, 0
+00801825 1080000C ; 80401198: move v1, a0 / beqz a0, 0x804011d0
+00000000 3C018009 ; 804011A0: nop / lui at, 0x8009
+34213FA4 8C210000 ; 804011A8: ori at, at, 0x3fa4 / lw at, (at)
+00000000 0001082B ; 804011B0: nop / sltu at, zero, at
+14200005 24110000 ; 804011B8: bnez at, 0x804011d0 / addiu s1, zero, 0
+24010001 00810826 ; 804011C0: addiu at, zero, 1 / xor at, a0, at
+0001082B 24310001 ; 804011C8: sltu at, zero, at / addiu s1, at, 1
+3C018009 34214C38 ; 804011D0: lui at, 0x8009 / ori at, at, 0x4c38
+90210000 00000000 ; 804011D8: lbu at, (at) / nop
+34210002 24020002 ; 804011E0: ori at, at, 2 / addiu v0, zero, 2
+1422017A 00000000 ; 804011E8: bne at, v0, 0x804017d4 / nop
+AFA3004C 3C018009 ; 804011F0: sw v1, 0x4c(sp) / lui at, 0x8009
+34223E14 3C038040 ; 804011F8: ori v0, at, 0x3e14 / lui v1, 0x8040
+94420000 34214C6C ; 80401200: lhu v0, (v0) / ori at, at, 0x4c6c
+8C630000 2C420001 ; 80401208: lw v1, (v1) / sltiu v0, v0, 1
+84300000 00439804 ; 80401210: lh s0, (at) / sllv s3, v1, v0
+3C028041 34410010 ; 80401218: lui v0, 0x8041 / ori at, v0, 0x10
+8C210000 00000000 ; 80401220: lw at, (at) / nop
+14200003 00000000 ; 80401228: bnez at, 0x80401238 / nop
+3441000C AC300000 ; 80401230: ori at, v0, 0xc / sw s0, (at)
+8C410000 34420008 ; 80401238: lw at, (v0) / ori v0, v0, 8
+8C550000 00000000 ; 80401240: lw s5, (v0) / nop
+00350823 00131080 ; 80401248: subu at, at, s5 / sll v0, s3, 2
+0022082A 10200007 ; 80401250: slt at, at, v0 / beqz at, 0x80401274
+3A120001 3C018041 ; 80401258: xori s2, s0, 1 / lui at, 0x8041
+8C210000 00000000 ; 80401260: lw at, (at) / nop
+0035082A 10200009 ; 80401268: slt at, at, s5 / beqz at, 0x80401294
+00000000 3C018041 ; 80401270: nop / lui at, 0x8041
+34220004 AC400000 ; 80401278: ori v0, at, 4 / sw zero, (v0)
+8C220000 00000000 ; 80401280: lw v0, (at) / nop
+00531023 34210008 ; 80401288: subu v0, v0, s3 / ori at, at, 8
+AC220000 3C148041 ; 80401290: sw v0, (at) / lui s4, 0x8041
+36810014 24020001 ; 80401298: ori at, s4, 0x14 / addiu v0, zero, 1
+AC220000 3C1E8009 ; 804012A0: sw v0, (at) / lui fp, 0x8009
+37D74A48 8EE10000 ; 804012A8: ori s7, fp, 0x4a48 / lw at, (s7)
+00000000 AFA1001C ; 804012B0: nop / sw at, 0x1c(sp)
+3C018007 3439BE24 ; 804012B8: lui at, 0x8007 / ori t9, at, 0xbe24
+0320F809 24040000 ; 804012C0: jalr t9 / addiu a0, zero, 0
+8FA7004C 122000E2 ; 804012C8: lw a3, 0x4c(sp) / beqz s1, 0x80401658
+0012B080 AFB60020 ; 804012D0: sll s6, s2, 2 / sw s6, 0x20(sp)
+0C10060C 00E02025 ; 804012D8: jal 0x80401830 / move a0, a3
+0C10067C 24040001 ; 804012E0: jal 0x804019F0 / addiu a0, zero, 1
+36810004 8C210000 ; 804012E8: ori at, s4, 4 / lw at, (at)
+00000000 1431009A ; 804012F0: nop / bne at, s1, 0x80401560
+AFB00048 2A610002 ; 804012F8: sw s0, 0x48(sp) / slti at, s3, 2
+14200097 00000000 ; 80401300: bnez at, 0x80401560 / nop
+8FA1004C 00000000 ; 80401308: lw at, 0x4c(sp) / nop
+1420000C 00000000 ; 80401310: bnez at, 0x80401344 / nop
+3C018041 34220018 ; 80401318: lui at, 0x8041 / ori v0, at, 0x18
+34210020 8C210000 ; 80401320: ori at, at, 0x20 / lw at, (at)
+00000000 00010880 ; 80401328: nop / sll at, at, 2
+00220821 8C210000 ; 80401330: addu at, at, v0 / lw at, (at)
+00000000 10200136 ; 80401338: nop / beqz at, 0x80401818
+00000000 AFB50014 ; 80401340: nop / sw s5, 0x14(sp)
+AFB10018 24010004 ; 80401348: sw s1, 0x18(sp) / addiu at, zero, 4
+02610826 001210C0 ; 80401350: xor at, s3, at / sll v0, s2, 3
+8FA40020 00000000 ; 80401358: lw a0, 0x20(sp) / nop
+00441021 00121940 ; 80401360: addu v0, v0, a0 / sll v1, s2, 5
+00621021 00121A00 ; 80401368: addu v0, v1, v0 / sll v1, s2, 8
+00621021 AFA20044 ; 80401370: addu v0, v1, v0 / sw v0, 0x44(sp)
+0001082B AFA10040 ; 80401378: sltu at, zero, at / sw at, 0x40(sp)
+00100880 24160000 ; 80401380: sll at, s0, 2 / addiu s6, zero, 0
+24120001 3C178041 ; 80401388: addiu s2, zero, 1 / lui s7, 0x8041
+36FE0008 3C028009 ; 80401390: ori fp, s7, 8 / lui v0, 0x8009
+34434C6C AFA3003C ; 80401398: ori v1, v0, 0x4c6c / sw v1, 0x3c(sp)
+34434C94 AFA30038 ; 804013A0: ori v1, v0, 0x4c94 / sw v1, 0x38(sp)
+34434A1C 00831821 ; 804013A8: ori v1, v0, 0x4a1c / addu v1, a0, v1
+AFA30034 34434A48 ; 804013B0: sw v1, 0x34(sp) / ori v1, v0, 0x4a48
+AFA30030 34424ADC ; 804013B8: sw v1, 0x30(sp) / ori v0, v0, 0x4adc
+00828821 3C038007 ; 804013C0: addu s1, a0, v0 / lui v1, 0x8007
+3464C254 AFA4002C ; 804013C8: ori a0, v1, 0xc254 / sw a0, 0x2c(sp)
+00220821 AFA10028 ; 804013D0: addu at, at, v0 / sw at, 0x28(sp)
+3C0100FF 3421FFFF ; 804013D8: lui at, 0xff / ori at, at, 0xffff
+AFA10024 3475BE24 ; 804013E0: sw at, 0x24(sp) / ori s5, v1, 0xbe24
+8EE10000 8FC20000 ; 804013E8: lw at, (s7) / lw v0, (fp)
+00000000 02421021 ; 804013F0: nop / addu v0, s2, v0
+0022082A 1020004B ; 804013F8: slt at, at, v0 / beqz at, 0x8040152c
+00000000 8FA10040 ; 80401400: nop / lw at, 0x40(sp)
+00000000 0032B004 ; 80401408: nop / sllv s6, s2, at
+0200A025 3A100001 ; 80401410: move s4, s0 / xori s0, s0, 1
+8FA1003C 00000000 ; 80401418: lw at, 0x3c(sp) / nop
+A4300000 8FA10044 ; 80401420: sh s0, (at) / lw at, 0x44(sp)
+8FA20038 00000000 ; 80401428: lw v0, 0x38(sp) / nop
+AC410000 8FA10034 ; 80401430: sw at, (v0) / lw at, 0x34(sp)
+00000000 8C210000 ; 80401438: nop / lw at, (at)
+8FA20030 00000000 ; 80401440: lw v0, 0x30(sp) / nop
+AC410000 8E240000 ; 80401448: sw at, (v0) / lw a0, (s1)
+8FB9002C 00000000 ; 80401450: lw t9, 0x2c(sp) / nop
+0320F809 24052000 ; 80401458: jalr t9 / addiu a1, zero, 0x2000
+8FA10028 00000000 ; 80401460: lw at, 0x28(sp) / nop
+8C210000 00000000 ; 80401468: lw at, (at) / nop
+8C210000 8FA20024 ; 80401470: lw at, (at) / lw v0, 0x24(sp)
+00000000 00220824 ; 80401478: nop / and at, at, v0
+8E220000 00000000 ; 80401480: lw v0, (s1) / nop
+AC410000 8FA4004C ; 80401488: sw at, (v0) / lw a0, 0x4c(sp)
+00000000 10800009 ; 80401490: nop / beqz a0, 0x804014bc
+00000000 36E1000C ; 80401498: nop / ori at, s7, 0xc
+8C210000 00000000 ; 804014A0: lw at, (at) / nop
+38260001 0C1006D8 ; 804014A8: xori a2, at, 1 / jal 0x80401B60
+02C02825 08100535 ; 804014B0: move a1, s6 / j 0x804014D4
+00000000 02802025 ; 804014B8: nop / move a0, s4
+0C100855 02002825 ; 804014C0: jal 0x80402154 / move a1, s0
+02C02025 0C100897 ; 804014C8: move a0, s6 / jal 0x8040225C
+24050000 02A0C825 ; 804014D0: addiu a1, zero, 0 / move t9, s5
+0320F809 24040000 ; 804014D8: jalr t9 / addiu a0, zero, 0
+8EE10000 8FC20000 ; 804014E0: lw at, (s7) / lw v0, (fp)
+00000000 02422021 ; 804014E8: nop / addu a0, s2, v0
+0024082A 1020000C ; 804014F0: slt at, at, a0 / beqz at, 0x80401528
+24160001 8FB00048 ; 804014F8: addiu s6, zero, 1 / lw s0, 0x48(sp)
+00000000 3A050001 ; 80401500: nop / xori a1, s0, 1
+8FA7004C 0C100984 ; 80401508: lw a3, 0x4c(sp) / jal 0x80402610
+02003025 02A0C825 ; 80401510: move a2, s0 / move t9, s5
+0320F809 24040000 ; 80401518: jalr t9 / addiu a0, zero, 0
+0810054B 00000000 ; 80401520: j 0x8040152C / nop
+8FB00048 26520001 ; 80401528: lw s0, 0x48(sp) / addiu s2, s2, 1
+1672FFAD 00000000 ; 80401530: bne s3, s2, 0x804013e8 / nop
+8FB10018 3A120001 ; 80401538: lw s1, 0x18(sp) / xori s2, s0, 1
+3C148041 8FB50014 ; 80401540: lui s4, 0x8041 / lw s5, 0x14(sp)
+3C1E8009 12C00004 ; 80401548: lui fp, 0x8009 / beqz s6, 0x80401560
+37D74A48 8FA4004C ; 80401550: ori s7, fp, 0x4a48 / lw a0, 0x4c(sp)
+0C1009D8 00000000 ; 80401558: jal 0x80402760 / nop
+0C10067C 24040000 ; 80401560: jal 0x804019F0 / addiu a0, zero, 0
+8FA7004C 8FB60020 ; 80401568: lw a3, 0x4c(sp) / lw s6, 0x20(sp)
+10E00039 00000000 ; 80401570: beqz a3, 0x80401658 / nop
+0C100A44 24040001 ; 80401578: jal 0x80402910 / addiu a0, zero, 1
+02001025 3C108041 ; 80401580: move v0, s0 / lui s0, 0x8041
+3601000C 8C210000 ; 80401588: ori at, s0, 0xc / lw at, (at)
+00000000 10220014 ; 80401590: nop / beq at, v0, 0x804015e8
+00000000 3C028009 ; 80401598: nop / lui v0, 0x8009
+34414B00 8C210000 ; 804015A0: ori at, v0, 0x4b00 / lw at, (at)
+00000000 90210005 ; 804015A8: nop / lbu at, 5(at)
+00000000 302100FE ; 804015B0: nop / andi at, at, 0xfe
+24030006 1423000A ; 804015B8: addiu v1, zero, 6 / bne at, v1, 0x804015e8
+00000000 34414A1C ; 804015C0: nop / ori at, v0, 0x4a1c
+8FA20048 00000000 ; 804015C8: lw v0, 0x48(sp) / nop
+00021080 00410821 ; 804015D0: sll v0, v0, 2 / addu at, v0, at
+8C240000 8FA5001C ; 804015D8: lw a0, (at) / lw a1, 0x1c(sp)
+0C100AA6 00000000 ; 804015E0: jal 0x80402A98 / nop
+36023890 360346A0 ; 804015E8: ori v0, s0, 0x3890 / ori v1, s0, 0x46a0
+00602025 8C810000 ; 804015F0: move a0, v1 / lw at, (a0)
+00000000 AC410000 ; 804015F8: nop / sw at, (v0)
+24420004 1443FFFB ; 80401600: addiu v0, v0, 4 / bne v0, v1, 0x804015f4
+24840004 3C018041 ; 80401608: addiu a0, a0, 4 / lui at, 0x8041
+34220118 34230154 ; 80401610: ori v0, at, 0x118 / ori v1, at, 0x154
+00602025 8FB00048 ; 80401618: move a0, v1 / lw s0, 0x48(sp)
+8C810000 00000000 ; 80401620: lw at, (a0) / nop
+AC410000 24420004 ; 80401628: sw at, (v0) / addiu v0, v0, 4
+1443FFFB 24840004 ; 80401630: bne v0, v1, 0x80401620 / addiu a0, a0, 4
+3C018041 342100C8 ; 80401638: lui at, 0x8041 / ori at, at, 0xc8
+3C028009 34423FB8 ; 80401640: lui v0, 0x8009 / ori v0, v0, 0x3fb8
+8C420000 00000000 ; 80401648: lw v0, (v0) / nop
+AC220000 8FA7004C ; 80401650: sw v0, (at) / lw a3, 0x4c(sp)
+36810004 AC310000 ; 80401658: ori at, s4, 4 / sw s1, (at)
+02002825 36900008 ; 80401660: move a1, s0 / ori s0, s4, 8
+8E010000 00000000 ; 80401668: lw at, (s0) / nop
+00332021 0C100984 ; 80401670: addu a0, at, s3 / jal 0x80402610
+00A03025 37C14A1C ; 80401678: move a2, a1 / ori at, fp, 0x4a1c
+3C038008 02C11021 ; 80401680: lui v1, 0x8008 / addu v0, s6, at
+347920B4 37C34D64 ; 80401688: ori t9, v1, 0x20b4 / ori v1, fp, 0x4d64
+37C44C6C 37C5479C ; 80401690: ori a0, fp, 0x4c6c / ori a1, fp, 0x479c
+8E810000 3C078040 ; 80401698: lw at, (s4) / lui a3, 0x8040
+00350823 8CE70000 ; 804016A0: subu at, at, s5 / lw a3, (a3)
+00000000 24E7FFFF ; 804016A8: nop / addiu a3, a3, -1
+00E13807 28E100FA ; 804016B0: srav a3, at, a3 / slti at, a3, 0xfa
+14200002 37C647A4 ; 804016B8: bnez at, 0x804016c4 / ori a2, fp, 0x47a4
+240700FA A0C70000 ; 804016C0: addiu a3, zero, 0xfa / sb a3, (a2)
+00070840 00073080 ; 804016C8: sll at, a3, 1 / sll a2, a3, 2
+00C10821 00073200 ; 804016D0: addu at, a2, at / sll a2, a3, 8
+00C10821 ACA10000 ; 804016D8: addu at, a2, at / sw at, (a1)
+8E810000 00000000 ; 804016E0: lw at, (s4) / nop
+AE010000 A4920000 ; 804016E8: sw at, (s0) / sh s2, (a0)
+8C410000 00000000 ; 804016F0: lw at, (v0) / nop
+AEE10000 AC600000 ; 804016F8: sw at, (s7) / sw zero, (v1)
+0320F809 24040000 ; 80401700: jalr t9 / addiu a0, zero, 0
+3C018007 34397BAC ; 80401708: lui at, 0x8007 / ori t9, at, 0x7bac
+0320F809 00000000 ; 80401710: jalr t9 / nop
+36820044 36830084 ; 80401718: ori v0, s4, 0x44 / ori v1, s4, 0x84
+36810028 36840024 ; 80401720: ori at, s4, 0x28 / ori a0, s4, 0x24
+36850018 36860020 ; 80401728: ori a1, s4, 0x18 / ori a2, s4, 0x20
+8CC70000 00000000 ; 80401730: lw a3, (a2) / nop
+38E70001 ACC70000 ; 80401738: xori a3, a3, 1 / sw a3, (a2)
+00073080 00C52821 ; 80401740: sll a2, a3, 2 / addu a1, a2, a1
+ACA00000 AC800000 ; 80401748: sw zero, (a1) / sw zero, (a0)
+AC200000 3C018041 ; 80401750: sw zero, (at) / lui at, 0x8041
+34240084 8C610000 ; 80401758: ori a0, at, 0x84 / lw at, (v1)
+00000000 AC410000 ; 80401760: nop / sw at, (v0)
+24420004 1444FFFB ; 80401768: addiu v0, v0, 4 / bne v0, a0, 0x8040175c
+24630004 3C018041 ; 80401770: addiu v1, v1, 4 / lui at, 0x8041
+3422003C 34230040 ; 80401778: ori v0, at, 0x3c / ori v1, at, 0x40
+8C640000 00000000 ; 80401780: lw a0, (v1) / nop
+AC440000 AC600000 ; 80401788: sw a0, (v0) / sw zero, (v1)
+34220038 AC400000 ; 80401790: ori v0, at, 0x38 / sw zero, (v0)
+34220034 AC400000 ; 80401798: ori v0, at, 0x34 / sw zero, (v0)
+34220014 34230010 ; 804017A0: ori v0, at, 0x14 / ori v1, at, 0x10
+342400C4 3425002C ; 804017A8: ori a0, at, 0xc4 / ori a1, at, 0x2c
+34210030 24060001 ; 804017B0: ori at, at, 0x30 / addiu a2, zero, 1
+2407FFFF AC200000 ; 804017B8: addiu a3, zero, -1 / sw zero, (at)
+ACA00000 AC870000 ; 804017C0: sw zero, (a1) / sw a3, (a0)
+AC660000 081005F9 ; 804017C8: sw a2, (v1) / j 0x804017E4
+AC400000 3C018041 ; 804017D0: sw zero, (v0) / lui at, 0x8041
+34210010 0C10002B ; 804017D8: ori at, at, 0x10 / jal 0x804000AC
+AC200000 8FB00050 ; 804017E0: sw zero, (at) / lw s0, 0x50(sp)
+8FB10054 8FB20058 ; 804017E8: lw s1, 0x54(sp) / lw s2, 0x58(sp)
+8FB3005C 8FB40060 ; 804017F0: lw s3, 0x5c(sp) / lw s4, 0x60(sp)
+8FB50064 8FB60068 ; 804017F8: lw s5, 0x64(sp) / lw s6, 0x68(sp)
+8FB7006C 8FBE0070 ; 80401800: lw s7, 0x6c(sp) / lw fp, 0x70(sp)
+8FBF0074 00000000 ; 80401808: lw ra, 0x74(sp) / nop
+03E00008 27BD0078 ; 80401810: jr ra / addiu sp, sp, 0x78
+0C10067C 24040000 ; 80401818: jal 0x804019F0 / addiu a0, zero, 0
+8FA7004C 8FB60020 ; 80401820: lw a3, 0x4c(sp) / lw s6, 0x20(sp)
+08100596 00000000 ; 80401828: j 0x80401658 / nop
+# save_state
+27BDFFE8 AFBF0014 ; 80401830: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+AFB30010 AFB2000C ; 80401838: sw s3, 0x10(sp) / sw s2, 0xc(sp)
+AFB10008 AFB00004 ; 80401840: sw s1, 8(sp) / sw s0, 4(sp)
+3C018040 24223A3C ; 80401848: lui at, 0x8040 / addiu v0, at, 0x3a3c
+3C018041 3423AB50 ; 80401850: lui at, 0x8041 / ori v1, at, 0xab50
+24450044 8C410000 ; 80401858: addiu a1, v0, 0x44 / lw at, (v0)
+00000000 8C210000 ; 80401860: nop / lw at, (at)
+00000000 AC610000 ; 80401868: nop / sw at, (v1)
+24420004 1445FFF9 ; 80401870: addiu v0, v0, 4 / bne v0, a1, 0x8040185c
+24630004 10800054 ; 80401878: addiu v1, v1, 4 / beqz a0, 0x804019d0
+00000000 3C018041 ; 80401880: nop / lui at, 0x8041
+342246A0 3C038009 ; 80401888: ori v0, at, 0x46a0 / lui v1, 0x8009
+34634D2C 8C630000 ; 80401890: ori v1, v1, 0x4d2c / lw v1, (v1)
+342454B0 8C610000 ; 80401898: ori a0, at, 0x54b0 / lw at, (v1)
+00000000 AC410000 ; 804018A0: nop / sw at, (v0)
+24420004 1444FFFB ; 804018A8: addiu v0, v0, 4 / bne v0, a0, 0x8040189c
+24630004 0C100AE9 ; 804018B0: addiu v1, v1, 4 / jal 0x80402BA4
+00000000 3C018041 ; 804018B8: nop / lui at, 0x8041
+343054B0 24110000 ; 804018C0: ori s0, at, 0x54b0 / addiu s1, zero, 0
+2412000F 0C100B13 ; 804018C8: addiu s2, zero, 0xf / jal 0x80402C4C
+02202025 00402825 ; 804018D0: move a0, s1 / move a1, v0
+0C100AD7 02002025 ; 804018D8: jal 0x80402B5C / move a0, s0
+26310001 1632FFF9 ; 804018E0: addiu s1, s1, 1 / bne s1, s2, 0x804018cc
+26100020 3C118041 ; 804018E8: addiu s0, s0, 0x20 / lui s1, 0x8041
+36320024 8E410000 ; 804018F0: ori s2, s1, 0x24 / lw at, (s2)
+00000000 1820000C ; 804018F8: nop / blez at, 0x80401930
+00000000 363021B4 ; 80401900: nop / ori s0, s1, 0x21b4
+24130000 8E05FFDC ; 80401908: addiu s3, zero, 0 / lw a1, -0x24(s0)
+0C100AD7 02002025 ; 80401910: jal 0x80402B5C / move a0, s0
+26730001 8E410000 ; 80401918: addiu s3, s3, 1 / lw at, (s2)
+00000000 0261082A ; 80401920: nop / slt at, s3, at
+1420FFF8 26100044 ; 80401928: bnez at, 0x8040190c / addiu s0, s0, 0x44
+362263FC 3C01800C ; 80401930: ori v0, s1, 0x63fc / lui at, 0x800c
+34237DE0 362466FC ; 80401938: ori v1, at, 0x7de0 / ori a0, s1, 0x66fc
+8C610000 00000000 ; 80401940: lw at, (v1) / nop
+AC410000 24420004 ; 80401948: sw at, (v0) / addiu v0, v0, 4
+1444FFFB 24630004 ; 80401950: bne v0, a0, 0x80401940 / addiu v1, v1, 4
+3C018041 342267BC ; 80401958: lui at, 0x8041 / ori v0, at, 0x67bc
+3C03800C 34637D0C ; 80401960: lui v1, 0x800c / ori v1, v1, 0x7d0c
+3424687C 8C610000 ; 80401968: ori a0, at, 0x687c / lw at, (v1)
+00000000 AC410000 ; 80401970: nop / sw at, (v0)
+24420004 1444FFFB ; 80401978: addiu v0, v0, 4 / bne v0, a0, 0x8040196c
+24630004 3C048041 ; 80401980: addiu v1, v1, 4 / lui a0, 0x8041
+34810030 8C210000 ; 80401988: ori at, a0, 0x30 / lw at, (at)
+00000000 1020000C ; 80401990: nop / beqz at, 0x804019c8
+00000000 34826C7C ; 80401998: nop / ori v0, a0, 0x6c7c
+3C018009 34214CFC ; 804019A0: lui at, 0x8009 / ori at, at, 0x4cfc
+8C230000 3484707C ; 804019A8: lw v1, (at) / ori a0, a0, 0x707c
+8C610000 00000000 ; 804019B0: lw at, (v1) / nop
+AC410000 24420004 ; 804019B8: sw at, (v0) / addiu v0, v0, 4
+1444FFFB 24630004 ; 804019C0: bne v0, a0, 0x804019b0 / addiu v1, v1, 4
+0C100A44 24040000 ; 804019C8: jal 0x80402910 / addiu a0, zero, 0
+8FB00004 8FB10008 ; 804019D0: lw s0, 4(sp) / lw s1, 8(sp)
+8FB2000C 8FB30010 ; 804019D8: lw s2, 0xc(sp) / lw s3, 0x10(sp)
+8FBF0014 00000000 ; 804019E0: lw ra, 0x14(sp) / nop
+03E00008 27BD0018 ; 804019E8: jr ra / addiu sp, sp, 0x18
+# hide_effects
+3C018041 34210028 ; 804019F0: lui at, 0x8041 / ori at, at, 0x28
+8C220000 10800041 ; 804019F8: lw v0, (at) / beqz a0, 0x80401b04
+00000000 18400054 ; 80401A00: nop / blez v0, 0x80401b58
+00000000 3C018009 ; 80401A08: nop / lui at, 0x8009
+34234ADC 34214C6C ; 80401A10: ori v1, at, 0x4adc / ori at, at, 0x4c6c
+84210000 00000000 ; 80401A18: lh at, (at) / nop
+00010880 00230821 ; 80401A20: sll at, at, 2 / addu at, at, v1
+8C260000 3C0100FF ; 80401A28: lw a2, (at) / lui at, 0xff
+3423FFFF 3C018041 ; 80401A30: ori v1, at, 0xffff / lui at, 0x8041
+34243290 3C058000 ; 80401A38: ori a0, at, 0x3290 / lui a1, 0x8000
+2447FFFF 00070880 ; 80401A40: addiu a3, v0, -1 / sll at, a3, 2
+000740C0 8CC90000 ; 80401A48: sll t0, a3, 3 / lw t1, (a2)
+00000000 01235824 ; 80401A50: nop / and t3, t1, v1
+01010821 00244021 ; 80401A58: addu at, t0, at / addu t0, at, a0
+8D090000 00000000 ; 80401A60: lw t1, (t0) / nop
+11690012 00000000 ; 80401A68: beq t3, t1, 0x80401ab4 / nop
+11630011 00C05025 ; 80401A70: beq t3, v1, 0x80401ab8 / move t2, a2
+240C0000 01655025 ; 80401A78: addiu t4, zero, 0 / or t2, t3, a1
+8D410000 00000000 ; 80401A80: lw at, (t2) / nop
+00235824 1169000A ; 80401A88: and t3, at, v1 / beq t3, t1, 0x80401ab8
+00000000 11630008 ; 80401A90: nop / beq t3, v1, 0x80401ab8
+00000000 25810001 ; 80401A98: nop / addiu at, t4, 1
+2D8D07CE 15A0FFF5 ; 80401AA0: sltiu t5, t4, 0x7ce / bnez t5, 0x80401a7c
+00206025 081006AE ; 80401AA8: move t4, at / j 0x80401AB8
+00000000 00C05025 ; 80401AB0: nop / move t2, a2
+AD000008 8D410000 ; 80401AB8: sw zero, 8(t0) / lw at, (t2)
+00000000 00230824 ; 80401AC0: nop / and at, at, v1
+14290009 00000000 ; 80401AC8: bne at, t1, 0x80401af0 / nop
+AD0A0008 8D010004 ; 80401AD0: sw t2, 8(t0) / lw at, 4(t0)
+91460003 00000000 ; 80401AD8: lbu a2, 3(t2) / nop
+00063600 00C10825 ; 80401AE0: sll a2, a2, 0x18 / or at, a2, at
+AD410000 01403025 ; 80401AE8: sw at, (t2) / move a2, t2
+2C410002 1020FFD2 ; 80401AF0: sltiu at, v0, 2 / beqz at, 0x80401a40
+00E01025 081006D6 ; 80401AF8: move v0, a3 / j 0x80401B58
+00000000 18400014 ; 80401B00: nop / blez v0, 0x80401b58
+00000000 3C018041 ; 80401B08: nop / lui at, 0x8041
+34233298 24040000 ; 80401B10: ori v1, at, 0x3298 / addiu a0, zero, 0
+34250028 8C660000 ; 80401B18: ori a1, at, 0x28 / lw a2, (v1)
+00000000 10C00008 ; 80401B20: nop / beqz a2, 0x80401b48
+00000000 8C61FFF8 ; 80401B28: nop / lw at, -8(v1)
+90C20003 00000000 ; 80401B30: lbu v0, 3(a2) / nop
+00021600 00410825 ; 80401B38: sll v0, v0, 0x18 / or at, v0, at
+ACC10000 8CA20000 ; 80401B40: sw at, (a2) / lw v0, (a1)
+24840001 0082082A ; 80401B48: addiu a0, a0, 1 / slt at, a0, v0
+1420FFF2 2463000C ; 80401B50: bnez at, 0x80401b1c / addiu v1, v1, 0xc
+03E00008 00000000 ; 80401B58: jr ra / nop
+# draw_race
+27BDFF78 AFBF0084 ; 80401B60: addiu sp, sp, -0x88 / sw ra, 0x84(sp)
+AFBE0080 AFB7007C ; 80401B68: sw fp, 0x80(sp) / sw s7, 0x7c(sp)
+AFB60078 AFB50074 ; 80401B70: sw s6, 0x78(sp) / sw s5, 0x74(sp)
+AFB40070 AFB3006C ; 80401B78: sw s4, 0x70(sp) / sw s3, 0x6c(sp)
+AFB20068 AFB10064 ; 80401B80: sw s2, 0x68(sp) / sw s1, 0x64(sp)
+AFB00060 00C09025 ; 80401B88: sw s0, 0x60(sp) / move s2, a2
+00A08825 AFA40038 ; 80401B90: move s1, a1 / sw a0, 0x38(sp)
+3C018009 34224C6C ; 80401B98: lui at, 0x8009 / ori v0, at, 0x4c6c
+84420000 00000000 ; 80401BA0: lh v0, (v0) / nop
+AFA20034 34224D2C ; 80401BA8: sw v0, 0x34(sp) / ori v0, at, 0x4d2c
+8C420000 00000000 ; 80401BB0: lw v0, (v0) / nop
+AFA2003C 34214B94 ; 80401BB8: sw v0, 0x3c(sp) / ori at, at, 0x4b94
+8C3E0000 0C100B26 ; 80401BC0: lw fp, (at) / jal 0x80402C98
+00A02025 3C178041 ; 80401BC8: move a0, a1 / lui s7, 0x8041
+36E60154 36E10174 ; 80401BD0: ori a2, s7, 0x154 / ori at, s7, 0x174
+8C210000 36E20138 ; 80401BD8: lw at, (at) / ori v0, s7, 0x138
+8C420000 00000000 ; 80401BE0: lw v0, (v0) / nop
+00410826 2C340001 ; 80401BE8: xor at, v0, at / sltiu s4, at, 1
+16800003 27B30040 ; 80401BF0: bnez s4, 0x80401c00 / addiu s3, sp, 0x40
+08100701 00C02825 ; 80401BF8: j 0x80401C04 / move a1, a2
+36E50118 02602025 ; 80401C00: ori a1, s7, 0x118 / move a0, s3
+0C100B9E 02203825 ; 80401C08: jal 0x80402E78 / move a3, s1
+16800003 36F00178 ; 80401C10: bnez s4, 0x80401c20 / ori s0, s7, 0x178
+08100709 0200A025 ; 80401C18: j 0x80401C24 / move s4, s0
+36F4013C 8E850000 ; 80401C20: ori s4, s7, 0x13c / lw a1, (s4)
+0C100BE1 02602025 ; 80401C28: jal 0x80402F84 / move a0, s3
+0040B025 8E050000 ; 80401C30: move s6, v0 / lw a1, (s0)
+0C100BE1 02602025 ; 80401C38: jal 0x80402F84 / move a0, s3
+02C2082B 14200002 ; 80401C40: sltu at, s6, v0 / bnez at, 0x80401c50
+00000000 0200A025 ; 80401C48: nop / move s4, s0
+02602025 0C100BF1 ; 80401C50: move a0, s3 / jal 0x80402FC4
+02802825 001E0900 ; 80401C58: move a1, s4 / sll at, fp, 4
+001E1200 00418023 ; 80401C60: sll v0, fp, 8 / subu s0, v0, at
+3C01800B 36E20024 ; 80401C68: lui at, 0x800b / ori v0, s7, 0x24
+3421D2E0 8C340000 ; 80401C70: ori at, at, 0xd2e0 / lw s4, (at)
+00000000 8E9E0044 ; 80401C78: nop / lw fp, 0x44(s4)
+8C410000 00000000 ; 80401C80: lw at, (v0) / nop
+18200014 00000000 ; 80401C88: blez at, 0x80401cdc / nop
+3C018041 343321B4 ; 80401C90: lui at, 0x8041 / ori s3, at, 0x21b4
+24170000 27B60040 ; 80401C98: addiu s7, zero, 0 / addiu s6, sp, 0x40
+34350024 2665FFE0 ; 80401CA0: ori s5, at, 0x24 / addiu a1, s3, -0x20
+02C02025 02603025 ; 80401CA8: move a0, s6 / move a2, s3
+0C100B9E 02203825 ; 80401CB0: jal 0x80402E78 / move a3, s1
+8E64FFDC 0C100C19 ; 80401CB8: lw a0, -0x24(s3) / jal 0x80403064
+02C02825 26F70001 ; 80401CC0: move a1, s6 / addiu s7, s7, 1
+8EA10000 00000000 ; 80401CC8: lw at, (s5) / nop
+02E1082A 1420FFF3 ; 80401CD0: slt at, s7, at / bnez at, 0x80401ca4
+26730044 8FA1003C ; 80401CD8: addiu s3, s3, 0x44 / lw at, 0x3c(sp)
+00000000 02019821 ; 80401CE0: nop / addu s3, s0, at
+3C028009 34414B00 ; 80401CE8: lui v0, 0x8009 / ori at, v0, 0x4b00
+8C210000 00000000 ; 80401CF0: lw at, (at) / nop
+90210005 00000000 ; 80401CF8: lbu at, 5(at) / nop
+302100FE 24030006 ; 80401D00: andi at, at, 0xfe / addiu v1, zero, 6
+8FB70034 1423000D ; 80401D08: lw s7, 0x34(sp) / bne at, v1, 0x80401d44
+00000000 34504C6C ; 80401D10: nop / ori s0, v0, 0x4c6c
+3A410001 A6010000 ; 80401D18: xori at, s2, 1 / sh at, (s0)
+34413FD4 84250000 ; 80401D20: ori at, v0, 0x3fd4 / lh a1, (at)
+3C01800D 34247ECC ; 80401D28: lui at, 0x800d / ori a0, at, 0x7ecc
+3C018004 34397EEC ; 80401D30: lui at, 0x8004 / ori t9, at, 0x7eec
+0320F809 00000000 ; 80401D38: jalr t9 / nop
+A6170000 9261000C ; 80401D40: sh s7, (s0) / lbu at, 0xc(s3)
+00000000 30210040 ; 80401D48: nop / andi at, at, 0x40
+1020000D 00000000 ; 80401D50: beqz at, 0x80401d88 / nop
+3C01800D 34217F30 ; 80401D58: lui at, 0x800d / ori at, at, 0x7f30
+3C028009 34434B94 ; 80401D60: lui v0, 0x8009 / ori v1, v0, 0x4b94
+8C630000 00000000 ; 80401D68: lw v1, (v1) / nop
+00031880 00610821 ; 80401D70: sll v1, v1, 2 / addu at, v1, at
+8C210000 00000000 ; 80401D78: lw at, (at) / nop
+0420005E 00000000 ; 80401D80: bltz at, 0x80401efc / nop
+3C018009 34214C60 ; 80401D88: lui at, 0x8009 / ori at, at, 0x4c60
+8C250000 3C01800B ; 80401D90: lw a1, (at) / lui at, 0x800b
+3424D2E0 3C018001 ; 80401D98: ori a0, at, 0xd2e0 / lui at, 0x8001
+3439FD10 0320F809 ; 80401DA0: ori t9, at, 0xfd10 / jalr t9
+00000000 3C168009 ; 80401DA8: nop / lui s6, 0x8009
+36C14AC4 8C260000 ; 80401DB0: ori at, s6, 0x4ac4 / lw a2, (at)
+3C01800A 343545B4 ; 80401DB8: lui at, 0x800a / ori s5, at, 0x45b4
+3C018004 3439A2A0 ; 80401DC0: lui at, 0x8004 / ori t9, at, 0xa2a0
+02A02025 8FB0003C ; 80401DC8: move a0, s5 / lw s0, 0x3c(sp)
+0320F809 02002825 ; 80401DD0: jalr t9 / move a1, s0
+3C01800B 3422D2EC ; 80401DD8: lui at, 0x800b / ori v0, at, 0xd2ec
+3423D2E8 3424D2E4 ; 80401DE0: ori v1, at, 0xd2e8 / ori a0, at, 0xd2e4
+36C54B94 8CA60000 ; 80401DE8: ori a1, s6, 0x4b94 / lw a2, (a1)
+8C840000 8C630000 ; 80401DF0: lw a0, (a0) / lw v1, (v1)
+8C420000 3425D2F0 ; 80401DF8: lw v0, (v0) / ori a1, at, 0xd2f0
+8CA50000 3427D2F4 ; 80401E00: lw a1, (a1) / ori a3, at, 0xd2f4
+8CE70000 3421D2F8 ; 80401E08: lw a3, (a3) / ori at, at, 0xd2f8
+8C210000 24080001 ; 80401E10: lw at, (at) / addiu t0, zero, 1
+3C098002 35391B90 ; 80401E18: lui t1, 0x8002 / ori t9, t1, 0x1b90
+AFA80028 AFA10024 ; 80401E20: sw t0, 0x28(sp) / sw at, 0x24(sp)
+AFA70020 AFA5001C ; 80401E28: sw a3, 0x20(sp) / sw a1, 0x1c(sp)
+AFA20018 AFA30014 ; 80401E30: sw v0, 0x18(sp) / sw v1, 0x14(sp)
+AFA40010 02002025 ; 80401E38: sw a0, 0x10(sp) / move a0, s0
+02A02825 0320F809 ; 80401E40: move a1, s5 / jalr t9
+02803825 36C13E4C ; 80401E48: move a3, s4 / ori at, s6, 0x3e4c
+90210000 00000000 ; 80401E50: lbu at, (at) / nop
+14200038 00000000 ; 80401E58: bnez at, 0x80401f3c / nop
+36C13E30 90210000 ; 80401E60: ori at, s6, 0x3e30 / lbu at, (at)
+00000000 1020002D ; 80401E68: nop / beqz at, 0x80401f24
+00000000 00110940 ; 80401E70: nop / sll at, s1, 5
+3C028009 34503E70 ; 80401E78: lui v0, 0x8009 / ori s0, v0, 0x3e70
+8E170000 00000000 ; 80401E80: lw s7, (s0) / nop
+00370821 2421FE80 ; 80401E88: addu at, at, s7 / addiu at, at, -0x180
+34523E76 92420000 ; 80401E90: ori s2, v0, 0x3e76 / lbu v0, (s2)
+00000000 AFA20030 ; 80401E98: nop / sw v0, 0x30(sp)
+AE010000 3C018002 ; 80401EA0: sw at, (s0) / lui at, 0x8002
+34352218 02A0C825 ; 80401EA8: ori s5, at, 0x2218 / move t9, s5
+0320F809 00000000 ; 80401EB0: jalr t9 / nop
+3C01800B 3425D2E0 ; 80401EB8: lui at, 0x800b / ori a1, at, 0xd2e0
+3C018002 34390128 ; 80401EC0: lui at, 0x8002 / ori t9, at, 0x128
+0320F809 02602025 ; 80401EC8: jalr t9 / move a0, s3
+8FA10030 00000000 ; 80401ED0: lw at, 0x30(sp) / nop
+2C210001 26E2FF80 ; 80401ED8: sltiu at, at, 1 / addiu v0, s7, -0x80
+8FB70034 AE020000 ; 80401EE0: lw s7, 0x34(sp) / sw v0, (s0)
+02A0C825 0320F809 ; 80401EE8: move t9, s5 / jalr t9
+A2410000 081007CF ; 80401EF0: sb at, (s2) / j 0x80401F3C
+00000000 34414C60 ; 80401EF8: nop / ori at, v0, 0x4c60
+8C250000 3C01800B ; 80401F00: lw a1, (at) / lui at, 0x800b
+3424D2E0 3C018001 ; 80401F08: ori a0, at, 0xd2e0 / lui at, 0x8001
+3439F4FC 0320F809 ; 80401F10: ori t9, at, 0xf4fc / jalr t9
+00000000 0810076B ; 80401F18: nop / j 0x80401DAC
+00000000 3C01800B ; 80401F20: nop / lui at, 0x800b
+3425D2E0 3C018002 ; 80401F28: ori a1, at, 0xd2e0 / lui at, 0x8002
+34390128 0320F809 ; 80401F30: ori t9, at, 0x128 / jalr t9
+02602025 8FD50018 ; 80401F38: move a0, s3 / lw s5, 0x18(fp)
+36C14B00 8C210000 ; 80401F40: ori at, s6, 0x4b00 / lw at, (at)
+00000000 90210005 ; 80401F48: nop / lbu at, 5(at)
+24020011 14220021 ; 80401F50: addiu v0, zero, 0x11 / bne at, v0, 0x80401fdc
+00000000 8E900018 ; 80401F58: nop / lw s0, 0x18(s4)
+00000000 1A00001D ; 80401F60: nop / blez s0, 0x80401fdc
+00000000 3C018041 ; 80401F68: nop / lui at, 0x8041
+24020004 00511023 ; 80401F70: addiu v0, zero, 4 / subu v0, v0, s1
+342100C8 8C210000 ; 80401F78: ori at, at, 0xc8 / lw at, (at)
+3C038009 34633FB8 ; 80401F80: lui v1, 0x8009 / ori v1, v1, 0x3fb8
+8C630000 00000000 ; 80401F88: lw v1, (v1) / nop
+00611823 30630FFF ; 80401F90: subu v1, v1, at / andi v1, v1, 0xfff
+00620018 00001012 ; 80401F98: mult v1, v0 / mflo v0
+00021082 3C038007 ; 80401FA0: srl v0, v0, 2 / lui v1, 0x8007
+3479EF1C 00220823 ; 80401FA8: ori t9, v1, 0xef1c / subu at, at, v0
+0320F809 30240FFF ; 80401FB0: jalr t9 / andi a0, at, 0xfff
+001008C2 00410018 ; 80401FB8: srl at, s0, 3 / mult v0, at
+00000812 24020001 ; 80401FC0: mflo at / addiu v0, zero, 1
+A7C20040 00010B03 ; 80401FC8: sh v0, 0x40(fp) / sra at, at, 0xc
+02A10821 24210400 ; 80401FD0: addu at, s5, at / addiu at, at, 0x400
+AFC10018 3C01800F ; 80401FD8: sw at, 0x18(fp) / lui at, 0x800f
+34216434 8FA20038 ; 80401FE0: ori at, at, 0x6434 / lw v0, 0x38(sp)
+00000000 84420F40 ; 80401FE8: nop / lh v0, 0xf40(v0)
+00000000 00021080 ; 80401FF0: nop / sll v0, v0, 2
+00410821 8C240000 ; 80401FF8: addu at, v0, at / lw a0, (at)
+00000000 8C810030 ; 80402000: nop / lw at, 0x30(a0)
+24100001 A4300040 ; 80402008: addiu s0, zero, 1 / sh s0, 0x40(at)
+3C018001 34392ED4 ; 80402010: lui at, 0x8001 / ori t9, at, 0x2ed4
+A6900040 02802825 ; 80402018: sh s0, 0x40(s4) / move a1, s4
+0320F809 24061FFF ; 80402020: jalr t9 / addiu a2, zero, 0x1fff
+A7D00040 AFD50018 ; 80402028: sh s0, 0x40(fp) / sw s5, 0x18(fp)
+0C100C30 02202025 ; 80402030: jal 0x804030C0 / move a0, s1
+0C100CAA 02202025 ; 80402038: jal 0x804032A8 / move a0, s1
+3C148009 36814C38 ; 80402040: lui s4, 0x8009 / ori at, s4, 0x4c38
+24020002 90210000 ; 80402048: addiu v0, zero, 2 / lbu at, (at)
+00000000 10220013 ; 80402050: nop / beq at, v0, 0x804020a4
+00000000 36814A18 ; 80402058: nop / ori at, s4, 0x4a18
+8C210000 00000000 ; 80402060: lw at, (at) / nop
+00011100 00010A00 ; 80402068: sll v0, at, 4 / sll at, at, 8
+00220823 8FA2003C ; 80402070: subu at, at, v0 / lw v0, 0x3c(sp)
+00000000 00410821 ; 80402078: nop / addu at, v0, at
+842100AC 00000000 ; 80402080: lh at, 0xac(at) / nop
+04200006 00000000 ; 80402088: bltz at, 0x804020a4 / nop
+3C018004 3439B9F0 ; 80402090: lui at, 0x8004 / ori t9, at, 0xb9f0
+8FA4003C 0320F809 ; 80402098: lw a0, 0x3c(sp) / jalr t9
+00000000 0C100D6F ; 804020A0: nop / jal 0x804035BC
+02202025 36814900 ; 804020A8: move a0, s1 / ori at, s4, 0x4900
+3C028041 344200C4 ; 804020B0: lui v0, 0x8041 / ori v0, v0, 0xc4
+8C420000 00000000 ; 804020B8: lw v0, (v0) / nop
+AC220000 927000BA ; 804020C0: sw v0, (at) / lbu s0, 0xba(s3)
+A26000BA 3C01800B ; 804020C8: sb zero, 0xba(s3) / lui at, 0x800b
+0C100033 3424D2E0 ; 804020D0: jal 0x804000CC / ori a0, at, 0xd2e0
+A27000BA 0C100E02 ; 804020D8: sb s0, 0xba(s3) / jal 0x80403808
+02202025 02202025 ; 804020E0: move a0, s1 / move a0, s1
+0C100897 24050001 ; 804020E8: jal 0x8040225C / addiu a1, zero, 1
+36814ADC 00171080 ; 804020F0: ori at, s4, 0x4adc / sll v0, s7, 2
+00410821 8FA30038 ; 804020F8: addu at, v0, at / lw v1, 0x38(sp)
+00000000 00621021 ; 80402100: nop / addu v0, v1, v0
+3C038007 3479B430 ; 80402108: lui v1, 0x8007 / ori t9, v1, 0xb430
+8C450050 8C210000 ; 80402110: lw a1, 0x50(v0) / lw at, (at)
+0320F809 24247FFC ; 80402118: jalr t9 / addiu a0, at, 0x7ffc
+8FB00060 8FB10064 ; 80402120: lw s0, 0x60(sp) / lw s1, 0x64(sp)
+8FB20068 8FB3006C ; 80402128: lw s2, 0x68(sp) / lw s3, 0x6c(sp)
+8FB40070 8FB50074 ; 80402130: lw s4, 0x70(sp) / lw s5, 0x74(sp)
+8FB60078 8FB7007C ; 80402138: lw s6, 0x78(sp) / lw s7, 0x7c(sp)
+8FBE0080 8FBF0084 ; 80402140: lw fp, 0x80(sp) / lw ra, 0x84(sp)
+00000000 03E00008 ; 80402148: nop / jr ra
+# copy_background
+27BD0088 3C068009 ; 80402150: addiu sp, sp, 0x88 / lui a2, 0x8009
+34C74ADC 00040880 ; 80402158: ori a3, a2, 0x4adc / sll at, a0, 2
+00270821 8C210000 ; 80402160: addu at, at, a3 / lw at, (at)
+00000000 8C233FFC ; 80402168: nop / lw v1, 0x3ffc(at)
+3C0200FF 3442FFFF ; 80402170: lui v0, 0xff / ori v0, v0, 0xffff
+00624824 24213FF8 ; 80402178: and t1, v1, v0 / addiu at, at, 0x3ff8
+00221824 11230033 ; 80402180: and v1, at, v0 / beq t1, v1, 0x80402254
+00000000 00050880 ; 80402188: nop / sll at, a1, 2
+00270821 8C210000 ; 80402190: addu at, at, a3 / lw at, (at)
+00000000 24273FFC ; 80402198: nop / addiu a3, at, 0x3ffc
+3C048000 34850003 ; 804021A0: lui a0, 0x8000 / ori a1, a0, 3
+34C64A48 01255021 ; 804021A8: ori a2, a2, 0x4a48 / addu t2, t1, a1
+91410000 01244825 ; 804021B0: lbu at, (t2) / or t1, t1, a0
+00010880 302103FC ; 804021B8: sll at, at, 2 / andi at, at, 0x3fc
+8CC80000 00000000 ; 804021C0: lw t0, (a2) / nop
+01010821 242B0004 ; 804021C8: addu at, t0, at / addiu t3, at, 4
+01206025 01006825 ; 804021D0: move t4, t1 / move t5, t0
+8D810000 00000000 ; 804021D8: lw at, (t4) / nop
+ADA10000 25AD0004 ; 804021E0: sw at, (t5) / addiu t5, t5, 4
+15ABFFFB 258C0004 ; 804021E8: bne t5, t3, 0x804021d8 / addiu t4, t4, 4
+91410000 00000000 ; 804021F0: lbu at, (t2) / nop
+00010880 01010821 ; 804021F8: sll at, at, 2 / addu at, t0, at
+24210004 01025824 ; 80402200: addiu at, at, 4 / and t3, t0, v0
+ACC10000 8CE10000 ; 80402208: sw at, (a2) / lw at, (a3)
+00000000 00220824 ; 80402210: nop / and at, at, v0
+914A0000 00000000 ; 80402218: lbu t2, (t2) / nop
+000A5600 01410825 ; 80402220: sll t2, t2, 0x18 / or at, t2, at
+AD010000 90E10003 ; 80402228: sw at, (t0) / lbu at, 3(a3)
+00000000 00010E00 ; 80402230: nop / sll at, at, 0x18
+002B0825 ACE10000 ; 80402238: or at, at, t3 / sw at, (a3)
+8D210000 00000000 ; 80402240: lw at, (t1) / nop
+00224824 1523FFD7 ; 80402248: and t1, at, v0 / bne t1, v1, 0x804021ac
+01003825 03E00008 ; 80402250: move a3, t0 / jr ra
+# draw_records
+00000000 27BDFF98 ; 80402258: nop / addiu sp, sp, -0x68
+AFBF0064 AFBE0060 ; 80402260: sw ra, 0x64(sp) / sw fp, 0x60(sp)
+AFB7005C AFB60058 ; 80402268: sw s7, 0x5c(sp) / sw s6, 0x58(sp)
+AFB50054 AFB40050 ; 80402270: sw s5, 0x54(sp) / sw s4, 0x50(sp)
+AFB3004C AFB20048 ; 80402278: sw s3, 0x4c(sp) / sw s2, 0x48(sp)
+AFB10044 AFB00040 ; 80402280: sw s1, 0x44(sp) / sw s0, 0x40(sp)
+00A09025 00808825 ; 80402288: move s2, a1 / move s1, a0
+3C028041 345E0020 ; 80402290: lui v0, 0x8041 / ori fp, v0, 0x20
+8FC40000 34430018 ; 80402298: lw a0, (fp) / ori v1, v0, 0x18
+00040880 00230821 ; 804022A0: sll at, a0, 2 / addu at, at, v1
+8C250000 00000000 ; 804022A8: lw a1, (at) / nop
+18A000CA 00000000 ; 804022B0: blez a1, 0x804025dc / nop
+34500190 00040B00 ; 804022B8: ori s0, v0, 0x190 / sll at, a0, 0xc
+0030A821 00052980 ; 804022C0: addu s5, at, s0 / sll a1, a1, 6
+38840001 00042080 ; 804022C8: xori a0, a0, 1 / sll a0, a0, 2
+02A5B021 00831821 ; 804022D0: addu s6, s5, a1 / addu v1, a0, v1
+8C770000 345301B0 ; 804022D8: lw s7, (v1) / ori s3, v0, 0x1b0
+0033A021 3C017FFF ; 804022E0: addu s4, at, s3 / lui at, 0x7fff
+3421FFFF AFA1001C ; 804022E8: ori at, at, 0xffff / sw at, 0x1c(sp)
+240D0002 240E0001 ; 804022F0: addiu t5, zero, 2 / addiu t6, zero, 1
+AFB30018 1AE00044 ; 804022F8: sw s3, 0x18(sp) / blez s7, 0x80402410
+00000000 8FC10000 ; 80402300: nop / lw at, (fp)
+00000000 38210001 ; 80402308: nop / xori at, at, 1
+00010B00 00331821 ; 80402310: sll at, at, 0xc / addu v1, at, s3
+00302021 8EA50000 ; 80402318: addu a0, at, s0 / lw a1, (s5)
+24020000 24060000 ; 80402320: addiu v0, zero, 0 / addiu a2, zero, 0
+8FA7001C 8C810000 ; 80402328: lw a3, 0x1c(sp) / lw at, (a0)
+00000000 1425002E ; 80402330: nop / bne at, a1, 0x804023f0
+00000000 8C88001C ; 80402338: nop / lw t0, 0x1c(a0)
+8EA1001C 00000000 ; 80402340: lw at, 0x1c(s5) / nop
+15010029 00000000 ; 80402348: bne t0, at, 0x804023f0 / nop
+150D001B 00000000 ; 80402350: bne t0, t5, 0x804023c0 / nop
+24080000 24090003 ; 80402358: addiu t0, zero, 0 / addiu t1, zero, 3
+00605025 02805825 ; 80402360: move t2, v1 / move t3, s4
+8D410000 8D6C0000 ; 80402368: lw at, (t2) / lw t4, (t3)
+00000000 01810823 ; 80402370: nop / subu at, t4, at
+000167C3 002C0826 ; 80402378: sra t4, at, 0x1f / xor at, at, t4
+002C0823 00284021 ; 80402380: subu at, at, t4 / addu t0, at, t0
+254A0004 2529FFFF ; 80402388: addiu t2, t2, 4 / addiu t1, t1, -1
+1520FFF5 256B0004 ; 80402390: bnez t1, 0x80402368 / addiu t3, t3, 4
+0107482B 15200002 ; 80402398: sltu t1, t0, a3 / bnez t1, 0x804023a8
+00000000 00E04025 ; 804023A0: nop / move t0, a3
+15200002 00803825 ; 804023A8: bnez t1, 0x804023b4 / move a3, a0
+00403825 00E01025 ; 804023B0: move a3, v0 / move v0, a3
+081008FC 01003825 ; 804023B8: j 0x804023F0 / move a3, t0
+8EA10004 8C890004 ; 804023C0: lw at, 4(s5) / lw t1, 4(a0)
+00000000 15210008 ; 804023C8: nop / bne t1, at, 0x804023f0
+00000000 150EFFE0 ; 804023D0: nop / bne t0, t6, 0x80402358
+00000000 8EA10008 ; 804023D8: nop / lw at, 8(s5)
+8C880008 00000000 ; 804023E0: lw t0, 8(a0) / nop
+1101FFDB 00000000 ; 804023E8: beq t0, at, 0x80402358 / nop
+24630040 24C60001 ; 804023F0: addiu v1, v1, 0x40 / addiu a2, a2, 1
+14D7FFCC 24840040 ; 804023F8: bne a2, s7, 0x8040232c / addiu a0, a0, 0x40
+14400008 00000000 ; 80402400: bnez v0, 0x80402424 / nop
+08100907 00000000 ; 80402408: j 0x8040241C / nop
+24020000 14400003 ; 80402410: addiu v0, zero, 0 / bnez v0, 0x80402424
+00000000 1640006B ; 80402418: nop / bnez s2, 0x804025cc
+00000000 0002082B ; 80402420: nop / sltu at, zero, v0
+14200002 00000000 ; 80402428: bnez at, 0x80402434 / nop
+02A01025 8EA1001C ; 80402430: move v0, s5 / lw at, 0x1c(s5)
+00000000 1020003A ; 80402438: nop / beqz at, 0x80402528
+24450020 2442002C ; 80402440: addiu a1, v0, 0x20 / addiu v0, v0, 0x2c
+27A30020 02802025 ; 80402448: addiu v1, sp, 0x20 / move a0, s4
+8CA70000 8C860000 ; 80402450: lw a3, (a1) / lw a2, (a0)
+00000000 00E60823 ; 80402458: nop / subu at, a3, a2
+24210FA0 2C211F41 ; 80402460: addiu at, at, 0xfa0 / sltiu at, at, 0x1f41
+10200006 00000000 ; 80402468: beqz at, 0x80402484 / nop
+00C70823 00310018 ; 80402470: subu at, a2, a3 / mult at, s1
+00000812 00010883 ; 80402478: mflo at / sra at, at, 2
+00273021 24610004 ; 80402480: addu a2, at, a3 / addiu at, v1, 4
+24840004 24A50004 ; 80402488: addiu a0, a0, 4 / addiu a1, a1, 4
+AC660000 14A2FFEE ; 80402490: sw a2, (v1) / bne a1, v0, 0x80402450
+00201825 8EA1002C ; 80402498: move v1, at / lw at, 0x2c(s5)
+3C038009 34623DFC ; 804024A0: lui v1, 0x8009 / ori v0, v1, 0x3dfc
+AC410000 346148DC ; 804024A8: sw at, (v0) / ori at, v1, 0x48dc
+8EA20030 00000000 ; 804024B0: lw v0, 0x30(s5) / nop
+AC220000 346148E4 ; 804024B8: sw v0, (at) / ori at, v1, 0x48e4
+8EA20034 00000000 ; 804024C0: lw v0, 0x34(s5) / nop
+AC220000 346148EC ; 804024C8: sw v0, (at) / ori at, v1, 0x48ec
+346248E0 346348E8 ; 804024D0: ori v0, v1, 0x48e0 / ori v1, v1, 0x48e8
+8EA40038 00000000 ; 804024D8: lw a0, 0x38(s5) / nop
+AC640000 96A3003C ; 804024E0: sw a0, (v1) / lhu v1, 0x3c(s5)
+00000000 AC430000 ; 804024E8: nop / sw v1, (v0)
+96A2003E 00000000 ; 804024F0: lhu v0, 0x3e(s5) / nop
+AC220000 8EB90000 ; 804024F8: sw v0, (at) / lw t9, (s5)
+8EA1001C 00000000 ; 80402500: lw at, 0x1c(s5) / nop
+142E0029 00000000 ; 80402508: bne at, t6, 0x804025b0 / nop
+8EA50008 0320F809 ; 80402510: lw a1, 8(s5) / jalr t9
+27A40020 240D0002 ; 80402518: addiu a0, sp, 0x20 / addiu t5, zero, 2
+08100973 240E0001 ; 80402520: j 0x804025CC / addiu t6, zero, 1
+26A60020 02C09825 ; 80402528: addiu a2, s5, 0x20 / move s3, s6
+0200B025 03C08025 ; 80402530: move s6, s0 / move s0, fp
+0240F025 27B20020 ; 80402538: move fp, s2 / addiu s2, sp, 0x20
+02402025 0C100B9E ; 80402540: move a0, s2 / jal 0x80402E78
+02203825 8EA10004 ; 80402548: move a3, s1 / lw at, 4(s5)
+00000000 8C240030 ; 80402550: nop / lw a0, 0x30(at)
+02402825 03C09025 ; 80402558: move a1, s2 / move s2, fp
+0200F025 02C08025 ; 80402560: move fp, s0 / move s0, s6
+0260B025 8FB30018 ; 80402568: move s6, s3 / lw s3, 0x18(sp)
+0C100C19 00000000 ; 80402570: jal 0x80403064 / nop
+8EA70010 8EA6000C ; 80402578: lw a3, 0x10(s5) / lw a2, 0xc(s5)
+8EA50008 8EA40004 ; 80402580: lw a1, 8(s5) / lw a0, 4(s5)
+8EB90000 8EA10014 ; 80402588: lw t9, (s5) / lw at, 0x14(s5)
+8EA20018 00000000 ; 80402590: lw v0, 0x18(s5) / nop
+AFA20014 0320F809 ; 80402598: sw v0, 0x14(sp) / jalr t9
+AFA10010 240E0001 ; 804025A0: sw at, 0x10(sp) / addiu t6, zero, 1
+08100973 240D0002 ; 804025A8: j 0x804025CC / addiu t5, zero, 2
+8FA60028 8FA50024 ; 804025B0: lw a2, 0x28(sp) / lw a1, 0x24(sp)
+8FA40020 0320F809 ; 804025B8: lw a0, 0x20(sp) / jalr t9
+00000000 240D0002 ; 804025C0: nop / addiu t5, zero, 2
+240E0001 26B50040 ; 804025C8: addiu t6, zero, 1 / addiu s5, s5, 0x40
+02B6082B 1420FF49 ; 804025D0: sltu at, s5, s6 / bnez at, 0x804022fc
+26940040 8FB00040 ; 804025D8: addiu s4, s4, 0x40 / lw s0, 0x40(sp)
+8FB10044 8FB20048 ; 804025E0: lw s1, 0x44(sp) / lw s2, 0x48(sp)
+8FB3004C 8FB40050 ; 804025E8: lw s3, 0x4c(sp) / lw s4, 0x50(sp)
+8FB50054 8FB60058 ; 804025F0: lw s5, 0x54(sp) / lw s6, 0x58(sp)
+8FB7005C 8FBE0060 ; 804025F8: lw s7, 0x5c(sp) / lw fp, 0x60(sp)
+8FBF0064 00000000 ; 80402600: lw ra, 0x64(sp) / nop
+03E00008 27BD0068 ; 80402608: jr ra / addiu sp, sp, 0x68
+# present
+27BDFFD8 AFBF0024 ; 80402610: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB40020 AFB3001C ; 80402618: sw s4, 0x20(sp) / sw s3, 0x1c(sp)
+AFB20018 AFB10014 ; 80402620: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 3C028041 ; 80402628: sw s0, 0x10(sp) / lui v0, 0x8041
+3441000C 8C230000 ; 80402630: ori at, v0, 0xc / lw v1, (at)
+8C410000 00000000 ; 80402638: lw at, (v0) / nop
+0024082A 14200004 ; 80402640: slt at, at, a0 / bnez at, 0x80402658
+00C08025 8C410000 ; 80402648: move s0, a2 / lw at, (v0)
+00000000 24240001 ; 80402650: nop / addiu a0, at, 1
+38630001 8C410000 ; 80402658: xori v1, v1, 1 / lw at, (v0)
+00000000 0024082A ; 80402660: nop / slt at, at, a0
+1420FFFC 00000000 ; 80402668: bnez at, 0x8040265c / nop
+3C018041 3421000C ; 80402670: lui at, 0x8041 / ori at, at, 0xc
+AC230000 10E0000C ; 80402678: sw v1, (at) / beqz a3, 0x804026b0
+000390C0 00058880 ; 80402680: sll s2, v1, 3 / sll s1, a1, 2
+02270821 8C210050 ; 80402688: addu at, s1, a3 / lw at, 0x50(at)
+3C02800B 3442C8E8 ; 80402690: lui v0, 0x800b / ori v0, v0, 0xc8e8
+02421021 8C420000 ; 80402698: addu v0, s2, v0 / lw v0, (v0)
+00000000 94420002 ; 804026A0: nop / lhu v0, 2(v0)
+081009AD A422000A ; 804026A8: j 0x804026B4 / sh v0, 0xa(at)
+00058880 3C13800B ; 804026B0: sll s1, a1, 2 / lui s3, 0x800b
+3661C8E8 02410821 ; 804026B8: ori at, s3, 0xc8e8 / addu at, s2, at
+8C240000 3C148007 ; 804026C0: lw a0, (at) / lui s4, 0x8007
+3699C3A4 0320F809 ; 804026C8: ori t9, s4, 0xc3a4 / jalr t9
+00000000 3661C8EC ; 804026D0: nop / ori at, s3, 0xc8ec
+02410821 8C240000 ; 804026D8: addu at, s2, at / lw a0, (at)
+3699C4FC 0320F809 ; 804026E0: ori t9, s4, 0xc4fc / jalr t9
+00000000 3C128009 ; 804026E8: nop / lui s2, 0x8009
+36414ADC 02210821 ; 804026F0: ori at, s2, 0x4adc / addu at, s1, at
+3691C334 8C210000 ; 804026F8: ori s1, s4, 0xc334 / lw at, (at)
+0220C825 0320F809 ; 80402700: move t9, s1 / jalr t9
+24247FFC 36413DE5 ; 80402708: addiu a0, at, 0x7ffc / ori at, s2, 0x3de5
+90210000 00000000 ; 80402710: lbu at, (at) / nop
+10200008 00000000 ; 80402718: beqz at, 0x8040273c / nop
+36414B28 00101080 ; 80402720: ori at, s2, 0x4b28 / sll v0, s0, 2
+00410821 8C210000 ; 80402728: addu at, v0, at / lw at, (at)
+0220C825 0320F809 ; 80402730: move t9, s1 / jalr t9
+242418FC 8FB00010 ; 80402738: addiu a0, at, 0x18fc / lw s0, 0x10(sp)
+8FB10014 8FB20018 ; 80402740: lw s1, 0x14(sp) / lw s2, 0x18(sp)
+8FB3001C 8FB40020 ; 80402748: lw s3, 0x1c(sp) / lw s4, 0x20(sp)
+8FBF0024 00000000 ; 80402750: lw ra, 0x24(sp) / nop
+03E00008 27BD0028 ; 80402758: jr ra / addiu sp, sp, 0x28
+# restore_state
+27BDFFE8 AFBF0014 ; 80402760: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+AFB40010 AFB3000C ; 80402768: sw s4, 0x10(sp) / sw s3, 0xc(sp)
+AFB20008 AFB10004 ; 80402770: sw s2, 8(sp) / sw s1, 4(sp)
+AFB00000 3C038041 ; 80402778: sw s0, (sp) / lui v1, 0x8041
+34720018 34730020 ; 80402780: ori s2, v1, 0x18 / ori s3, v1, 0x20
+8E620000 00000000 ; 80402788: lw v0, (s3) / nop
+00020880 00320821 ; 80402790: sll at, v0, 2 / addu at, at, s2
+8C210000 00000000 ; 80402798: lw at, (at) / nop
+18200017 00808025 ; 804027A0: blez at, 0x80402800 / move s0, a0
+346101B0 00021B00 ; 804027A8: ori at, v1, 0x1b0 / sll v1, v0, 0xc
+00618821 24140000 ; 804027B0: addu s1, v1, at / addiu s4, zero, 0
+8E21FFFC 00000000 ; 804027B8: lw at, -4(s1) / nop
+14200008 00000000 ; 804027C0: bnez at, 0x804027e4 / nop
+8E21FFE4 00000000 ; 804027C8: lw at, -0x1c(s1) / nop
+8C240030 0C100C19 ; 804027D0: lw a0, 0x30(at) / jal 0x80403064
+02202825 8E620000 ; 804027D8: move a1, s1 / lw v0, (s3)
+00000000 00020880 ; 804027E0: nop / sll at, v0, 2
+00320821 8C210000 ; 804027E8: addu at, at, s2 / lw at, (at)
+26940001 0281082A ; 804027F0: addiu s4, s4, 1 / slt at, s4, at
+1420FFEF 26310040 ; 804027F8: bnez at, 0x804027b8 / addiu s1, s1, 0x40
+1200002E 00000000 ; 80402800: beqz s0, 0x804028bc / nop
+3C018041 342246A0 ; 80402808: lui at, 0x8041 / ori v0, at, 0x46a0
+3C018009 34214D2C ; 80402810: lui at, 0x8009 / ori at, at, 0x4d2c
+8C230000 00000000 ; 80402818: lw v1, (at) / nop
+24640E10 8C410000 ; 80402820: addiu a0, v1, 0xe10 / lw at, (v0)
+00000000 AC610000 ; 80402828: nop / sw at, (v1)
+24630004 1464FFFB ; 80402830: addiu v1, v1, 4 / bne v1, a0, 0x80402824
+24420004 3C108041 ; 80402838: addiu v0, v0, 4 / lui s0, 0x8041
+36040154 0C100BF1 ; 80402840: ori a0, s0, 0x154 / jal 0x80402FC4
+36050178 361054B0 ; 80402848: ori a1, s0, 0x178 / ori s0, s0, 0x54b0
+24110000 2412000F ; 80402850: addiu s1, zero, 0 / addiu s2, zero, 0xf
+0C100B13 02202025 ; 80402858: jal 0x80402C4C / move a0, s1
+00402025 0C100C19 ; 80402860: move a0, v0 / jal 0x80403064
+02002825 26310001 ; 80402868: move a1, s0 / addiu s1, s1, 1
+1632FFF9 26100020 ; 80402870: bne s1, s2, 0x80402858 / addiu s0, s0, 0x20
+3C028041 34510024 ; 80402878: lui v0, 0x8041 / ori s1, v0, 0x24
+8E210000 00000000 ; 80402880: lw at, (s1) / nop
+1820000C 00000000 ; 80402888: blez at, 0x804028bc / nop
+345021B4 24120000 ; 80402890: ori s0, v0, 0x21b4 / addiu s2, zero, 0
+8E04FFDC 0C100C19 ; 80402898: lw a0, -0x24(s0) / jal 0x80403064
+02002825 26520001 ; 804028A0: move a1, s0 / addiu s2, s2, 1
+8E210000 00000000 ; 804028A8: lw at, (s1) / nop
+0241082A 1420FFF8 ; 804028B0: slt at, s2, at / bnez at, 0x80402898
+26100044 3C018041 ; 804028B8: addiu s0, s0, 0x44 / lui at, 0x8041
+3422AB50 3C038040 ; 804028C0: ori v0, at, 0xab50 / lui v1, 0x8040
+24633A3C 3424AB94 ; 804028C8: addiu v1, v1, 0x3a3c / ori a0, at, 0xab94
+8C410000 8C650000 ; 804028D0: lw at, (v0) / lw a1, (v1)
+00000000 ACA10000 ; 804028D8: nop / sw at, (a1)
+24420004 1444FFFA ; 804028E0: addiu v0, v0, 4 / bne v0, a0, 0x804028d0
+24630004 8FB00000 ; 804028E8: addiu v1, v1, 4 / lw s0, (sp)
+8FB10004 8FB20008 ; 804028F0: lw s1, 4(sp) / lw s2, 8(sp)
+8FB3000C 8FB40010 ; 804028F8: lw s3, 0xc(sp) / lw s4, 0x10(sp)
+8FBF0014 00000000 ; 80402900: lw ra, 0x14(sp) / nop
+03E00008 27BD0018 ; 80402908: jr ra / addiu sp, sp, 0x18
+# save_trails
+27BDFFE8 AFB50014 ; 80402910: addiu sp, sp, -0x18 / sw s5, 0x14(sp)
+AFB40010 AFB3000C ; 80402918: sw s4, 0x10(sp) / sw s3, 0xc(sp)
+AFB20008 AFB10004 ; 80402920: sw s2, 8(sp) / sw s1, 4(sp)
+AFB00000 24020000 ; 80402928: sw s0, (sp) / addiu v0, zero, 0
+2403018C 3C018009 ; 80402930: addiu v1, zero, 0x18c / lui at, 0x8009
+34254D34 3C068041 ; 80402938: ori a1, at, 0x4d34 / lui a2, 0x8041
+34C77088 34C88DEC ; 80402940: ori a3, a2, 0x7088 / ori t0, a2, 0x8dec
+2409000A 240A0013 ; 80402948: addiu t1, zero, 0xa / addiu t2, zero, 0x13
+3C01800B 342B1CA8 ; 80402950: lui at, 0x800b / ori t3, at, 0x1ca8
+00430018 00007812 ; 80402958: mult v0, v1 / mflo t7
+2C41000F 10200007 ; 80402960: sltiu at, v0, 0xf / beqz at, 0x80402984
+00000000 00020A00 ; 80402968: nop / sll at, v0, 8
+000262C0 01810821 ; 80402970: sll t4, v0, 0xb / addu at, t4, at
+8CAC0000 08100A65 ; 80402978: lw t4, (a1) / j 0x80402994
+01816021 00020A00 ; 80402980: addu t4, t4, at / sll at, v0, 8
+000262C0 01810821 ; 80402988: sll t4, v0, 0xb / addu at, t4, at
+002B6021 25ED0024 ; 80402990: addu t4, at, t3 / addiu t5, t7, 0x24
+01E77021 01E87821 ; 80402998: addu t6, t7, a3 / addu t7, t7, t0
+25980010 24190000 ; 804029A0: addiu t8, t4, 0x10 / addiu t9, zero, 0
+00190900 00198140 ; 804029A8: sll at, t9, 4 / sll s0, t9, 5
+02010821 00198A00 ; 804029B0: addu at, s0, at / sll s1, t9, 8
+02210823 00198880 ; 804029B8: subu at, s1, at / sll s1, t9, 2
+02119021 01F28021 ; 804029C0: addu s2, s0, s1 / addu s0, t7, s2
+03019821 10800016 ; 804029C8: addu s3, t8, at / beqz a0, 0x80402a28
+01B28821 02278821 ; 804029D0: addu s1, t5, s2 / addu s1, s1, a3
+26740024 26150008 ; 804029D8: addiu s4, s3, 0x24 / addiu s5, s0, 8
+26730008 8EA10000 ; 804029E0: addiu s3, s3, 8 / lw at, (s5)
+00000000 AE610000 ; 804029E8: nop / sw at, (s3)
+26730004 1674FFFB ; 804029F0: addiu s3, s3, 4 / bne s3, s4, 0x804029e4
+26B50004 01D29021 ; 804029F8: addiu s5, s5, 4 / addu s2, t6, s2
+8E010000 00000000 ; 80402A00: lw at, (s0) / nop
+AE410000 26520004 ; 80402A08: sw at, (s2) / addiu s2, s2, 4
+1651FFFB 26100004 ; 80402A10: bne s2, s1, 0x80402a00 / addiu s0, s0, 4
+1729000C 00000000 ; 80402A18: bne t9, t1, 0x80402a4c / nop
+08100A95 00000000 ; 80402A20: j 0x80402A54 / nop
+02288821 8E610000 ; 80402A28: addu s1, s1, t0 / lw at, (s3)
+00000000 AE010000 ; 80402A30: nop / sw at, (s0)
+26100004 1611FFFB ; 80402A38: addiu s0, s0, 4 / bne s0, s1, 0x80402a2c
+26730004 13290009 ; 80402A40: addiu s3, s3, 4 / beq t9, t1, 0x80402a6c
+00000000 08100A6A ; 80402A48: nop / j 0x804029A8
+27390001 34C100CC ; 80402A50: addiu t9, t9, 1 / ori at, a2, 0xcc
+00026880 01A10821 ; 80402A58: sll t5, v0, 2 / addu at, t5, at
+8D8C000C 00000000 ; 80402A60: lw t4, 0xc(t4) / nop
+AC2C0000 24420001 ; 80402A68: sw t4, (at) / addiu v0, v0, 1
+144AFFB9 00000000 ; 80402A70: bne v0, t2, 0x80402958 / nop
+8FB00000 8FB10004 ; 80402A78: lw s0, (sp) / lw s1, 4(sp)
+8FB20008 8FB3000C ; 80402A80: lw s2, 8(sp) / lw s3, 0xc(sp)
+8FB40010 8FB50014 ; 80402A88: lw s4, 0x10(sp) / lw s5, 0x14(sp)
+03E00008 27BD0018 ; 80402A90: jr ra / addiu sp, sp, 0x18
+# fix_screens
+0085082A 10200021 ; 80402A98: slt at, a0, a1 / beqz at, 0x80402b24
+00000000 2402002F ; 80402AA0: nop / addiu v0, zero, 0x2f
+24030120 90860007 ; 80402AA8: addiu v1, zero, 0x120 / lbu a2, 7(a0)
+00000000 24C1FFC0 ; 80402AB0: nop / addiu at, a2, -0x40
+302100FF 2C2100E4 ; 80402AB8: andi at, at, 0xff / sltiu at, at, 0xe4
+14200010 00000000 ; 80402AC0: bnez at, 0x80402b04 / nop
+30C10004 1020000D ; 80402AC8: andi at, a2, 4 / beqz at, 0x80402b04
+00000000 0046082B ; 80402AD0: nop / sltu at, v0, a2
+14200002 2406001A ; 80402AD8: bnez at, 0x80402ae4 / addiu a2, zero, 0x1a
+24060016 00C43021 ; 80402AE0: addiu a2, zero, 0x16 / addu a2, a2, a0
+94C70000 00000000 ; 80402AE8: lhu a3, (a2) / nop
+30E1FFEF 14230003 ; 80402AF0: andi at, a3, 0xffef / bne at, v1, 0x80402b04
+00000000 38E10010 ; 80402AF8: nop / xori at, a3, 0x10
+A4C10000 90810003 ; 80402B00: sh at, (a2) / lbu at, 3(a0)
+00000000 00010880 ; 80402B08: nop / sll at, at, 2
+00810821 24240004 ; 80402B10: addu at, a0, at / addiu a0, at, 4
+0085082A 1420FFE3 ; 80402B18: slt at, a0, a1 / bnez at, 0x80402aac
+00000000 03E00008 ; 80402B20: nop / jr ra
+# flip_unknown
+00000000 27BDFFE8 ; 80402B28: nop / addiu sp, sp, -0x18
+AFBF0014 3C018041 ; 80402B30: sw ra, 0x14(sp) / lui at, 0x8041
+34220010 AC400000 ; 80402B38: ori v0, at, 0x10 / sw zero, (v0)
+34210004 0C100030 ; 80402B40: ori at, at, 4 / jal 0x804000C0
+AC200000 8FBF0014 ; 80402B48: sw zero, (at) / lw ra, 0x14(sp)
+00000000 03E00008 ; 80402B50: nop / jr ra
+# get_node
+27BD0018 2482000C ; 80402B58: addiu sp, sp, 0x18 / addiu v0, a0, 0xc
+24A30014 00803025 ; 80402B60: addiu v1, a1, 0x14 / move a2, a0
+8C610000 00000000 ; 80402B68: lw at, (v1) / nop
+ACC10000 24C60004 ; 80402B70: sw at, (a2) / addiu a2, a2, 4
+14C2FFFB 24630004 ; 80402B78: bne a2, v0, 0x80402b68 / addiu v1, v1, 4
+24830020 8CA10000 ; 80402B80: addiu v1, a0, 0x20 / lw at, (a1)
+00000000 AC410000 ; 80402B88: nop / sw at, (v0)
+24420004 1443FFFB ; 80402B90: addiu v0, v0, 4 / bne v0, v1, 0x80402b84
+24A50004 03E00008 ; 80402B98: addiu a1, a1, 4 / jr ra
+# get_camera
+00000000 3C018041 ; 80402BA0: nop / lui at, 0x8041
+34230154 3C02800B ; 80402BA8: ori v1, at, 0x154 / lui v0, 0x800b
+3442D2E0 8C420000 ; 80402BB0: ori v0, v0, 0xd2e0 / lw v0, (v0)
+00000000 24440014 ; 80402BB8: nop / addiu a0, v0, 0x14
+34250160 8C810000 ; 80402BC0: ori a1, at, 0x160 / lw at, (a0)
+00000000 AC610000 ; 80402BC8: nop / sw at, (v1)
+24630004 1465FFFB ; 80402BD0: addiu v1, v1, 4 / bne v1, a1, 0x80402bc4
+24840004 3C018041 ; 80402BD8: addiu a0, a0, 4 / lui at, 0x8041
+34230160 8C420044 ; 80402BE0: ori v1, at, 0x160 / lw v0, 0x44(v0)
+34240174 8C410000 ; 80402BE8: ori a0, at, 0x174 / lw at, (v0)
+00000000 AC610000 ; 80402BF0: nop / sw at, (v1)
+24630004 1464FFFB ; 80402BF8: addiu v1, v1, 4 / bne v1, a0, 0x80402bec
+24420004 3C018041 ; 80402C00: addiu v0, v0, 4 / lui at, 0x8041
+34220178 3C03800B ; 80402C08: ori v0, at, 0x178 / lui v1, 0x800b
+3463D2E4 34240190 ; 80402C10: ori v1, v1, 0xd2e4 / ori a0, at, 0x190
+8C610000 00000000 ; 80402C18: lw at, (v1) / nop
+AC410000 24420004 ; 80402C20: sw at, (v0) / addiu v0, v0, 4
+1444FFFB 24630004 ; 80402C28: bne v0, a0, 0x80402c18 / addiu v1, v1, 4
+3C018041 34210174 ; 80402C30: lui at, 0x8041 / ori at, at, 0x174
+3C028009 34424B10 ; 80402C38: lui v0, 0x8009 / ori v0, v0, 0x4b10
+8C420000 03E00008 ; 80402C40: lw v0, (v0) / jr ra
+# ship_node
+AC220000 00040900 ; 80402C48: sw v0, (at) / sll at, a0, 4
+00041200 00410823 ; 80402C50: sll v0, a0, 8 / subu at, v0, at
+3C028009 34424D2C ; 80402C58: lui v0, 0x8009 / ori v0, v0, 0x4d2c
+8C420000 00000000 ; 80402C60: lw v0, (v0) / nop
+00410821 84210000 ; 80402C68: addu at, v0, at / lh at, (at)
+00000000 00010880 ; 80402C70: nop / sll at, at, 2
+3C02800A 344245B4 ; 80402C78: lui v0, 0x800a / ori v0, v0, 0x45b4
+00220821 8C210000 ; 80402C80: addu at, at, v0 / lw at, (at)
+00000000 8C220030 ; 80402C88: nop / lw v0, 0x30(at)
+03E00008 00000000 ; 80402C90: jr ra / nop
+# place_ships
+27BDFFE0 AFB6001C ; 80402C98: addiu sp, sp, -0x20 / sw s6, 0x1c(sp)
+AFB50018 AFB40014 ; 80402CA0: sw s5, 0x18(sp) / sw s4, 0x14(sp)
+AFB30010 AFB2000C ; 80402CA8: sw s3, 0x10(sp) / sw s2, 0xc(sp)
+AFB10008 AFB00004 ; 80402CB0: sw s1, 8(sp) / sw s0, 4(sp)
+3C018041 342246B0 ; 80402CB8: lui at, 0x8041 / ori v0, at, 0x46b0
+342338A0 34254710 ; 80402CC0: ori v1, at, 0x38a0 / ori a1, at, 0x4710
+3C078009 34263900 ; 80402CC8: lui a3, 0x8009 / ori a2, at, 0x3900
+34E74D2C 8CF00000 ; 80402CD0: ori a3, a3, 0x4d2c / lw s0, (a3)
+24080000 342946E0 ; 80402CD8: addiu t0, zero, 0 / ori t1, at, 0x46e0
+342A38D0 342B46A0 ; 80402CE0: ori t2, at, 0x38d0 / ori t3, at, 0x46a0
+342C3890 240D0003 ; 80402CE8: ori t4, at, 0x3890 / addiu t5, zero, 3
+240E0013 240F000F ; 80402CF0: addiu t6, zero, 0x13 / addiu t7, zero, 0xf
+00080900 0008C200 ; 80402CF8: sll at, t0, 4 / sll t8, t0, 8
+03018823 02290821 ; 80402D00: subu s1, t8, at / addu at, s1, t1
+8C210000 022AC021 ; 80402D08: lw at, (at) / addu t8, s1, t2
+8F180000 00000000 ; 80402D10: lw t8, (t8) / nop
+03010823 24210FA0 ; 80402D18: subu at, t8, at / addiu at, at, 0xfa0
+2C211F41 10200045 ; 80402D20: sltiu at, at, 0x1f41 / beqz at, 0x80402e3c
+00000000 022BC821 ; 80402D28: nop / addu t9, s1, t3
+022CC021 8F210044 ; 80402D30: addu t8, s1, t4 / lw at, 0x44(t9)
+8F120044 00000000 ; 80402D38: lw s2, 0x44(t8) / nop
+02410823 24210FA0 ; 80402D40: subu at, s2, at / addiu at, at, 0xfa0
+2C211F41 1020003B ; 80402D48: sltiu at, at, 0x1f41 / beqz at, 0x80402e3c
+00000000 8F210048 ; 80402D50: nop / lw at, 0x48(t9)
+8F120048 00000000 ; 80402D58: lw s2, 0x48(t8) / nop
+02410823 24210FA0 ; 80402D60: subu at, s2, at / addiu at, at, 0xfa0
+2C211F41 10200033 ; 80402D68: sltiu at, at, 0x1f41 / beqz at, 0x80402e3c
+00000000 02118021 ; 80402D70: nop / addu s0, s0, s1
+26110010 24120004 ; 80402D78: addiu s1, s0, 0x10 / addiu s2, zero, 4
+00609825 0040A025 ; 80402D80: move s3, v1 / move s4, v0
+32410003 102D000A ; 80402D88: andi at, s2, 3 / beq at, t5, 0x80402db8
+00000000 8E610000 ; 80402D90: nop / lw at, (s3)
+8E950000 00000000 ; 80402D98: lw s5, (s4) / nop
+02A1A823 02A40018 ; 80402DA0: subu s5, s5, at / mult s5, a0
+0000A812 0015A883 ; 80402DA8: mflo s5 / sra s5, s5, 2
+02A10821 AE210000 ; 80402DB0: addu at, s5, at / sw at, (s1)
+26730004 26940004 ; 80402DB8: addiu s3, s3, 4 / addiu s4, s4, 4
+26520001 164EFFF0 ; 80402DC0: addiu s2, s2, 1 / bne s2, t6, 0x80402d88
+26310004 26110076 ; 80402DC8: addiu s1, s1, 4 / addiu s1, s0, 0x76
+26140070 00C09025 ; 80402DD0: addiu s4, s0, 0x70 / move s2, a2
+00A09825 96410000 ; 80402DD8: move s3, a1 / lhu at, (s2)
+96750000 00000000 ; 80402DE0: lhu s5, (s3) / nop
+02A1A823 0015AD00 ; 80402DE8: subu s5, s5, at / sll s5, s5, 0x14
+0015AD03 02A40018 ; 80402DF0: sra s5, s5, 0x14 / mult s5, a0
+0000A812 26520002 ; 80402DF8: mflo s5 / addiu s2, s2, 2
+26730002 26960002 ; 80402E00: addiu s3, s3, 2 / addiu s6, s4, 2
+0015A882 00350821 ; 80402E08: srl s5, s5, 2 / addu at, at, s5
+A6810000 16D1FFF1 ; 80402E10: sh at, (s4) / bne s6, s1, 0x80402ddc
+02C0A025 28810002 ; 80402E18: move s4, s6 / slti at, a0, 2
+14200002 00000000 ; 80402E20: bnez at, 0x80402e2c / nop
+0320C025 8F010004 ; 80402E28: move t8, t9 / lw at, 4(t8)
+00000000 AE010004 ; 80402E30: nop / sw at, 4(s0)
+8CF00000 24C600F0 ; 80402E38: lw s0, (a3) / addiu a2, a2, 0xf0
+24A500F0 246300F0 ; 80402E40: addiu a1, a1, 0xf0 / addiu v1, v1, 0xf0
+25080001 150FFFAA ; 80402E48: addiu t0, t0, 1 / bne t0, t7, 0x80402cf8
+244200F0 8FB00004 ; 80402E50: addiu v0, v0, 0xf0 / lw s0, 4(sp)
+8FB10008 8FB2000C ; 80402E58: lw s1, 8(sp) / lw s2, 0xc(sp)
+8FB30010 8FB40014 ; 80402E60: lw s3, 0x10(sp) / lw s4, 0x14(sp)
+8FB50018 8FB6001C ; 80402E68: lw s5, 0x18(sp) / lw s6, 0x1c(sp)
+03E00008 27BD0020 ; 80402E70: jr ra / addiu sp, sp, 0x20
+# blend
+24020000 2403000C ; 80402E78: addiu v0, zero, 0 / addiu v1, zero, 0xc
+00C20821 8C210000 ; 80402E80: addu at, a2, v0 / lw at, (at)
+00A24021 8D080000 ; 80402E88: addu t0, a1, v0 / lw t0, (t0)
+00000000 01010823 ; 80402E90: nop / subu at, t0, at
+24210FA0 2C211F41 ; 80402E98: addiu at, at, 0xfa0 / sltiu at, at, 0x1f41
+14200002 00000000 ; 80402EA0: bnez at, 0x80402eac / nop
+00C02825 24420004 ; 80402EA8: move a1, a2 / addiu v0, v0, 4
+1443FFF3 00000000 ; 80402EB0: bne v0, v1, 0x80402e80 / nop
+24C2000C 2403000C ; 80402EB8: addiu v0, a2, 0xc / addiu v1, zero, 0xc
+2408001E 00C30821 ; 80402EC0: addiu t0, zero, 0x1e / addu at, a2, v1
+84210000 00A34821 ; 80402EC8: lh at, (at) / addu t1, a1, v1
+85290000 00000000 ; 80402ED0: lh t1, (t1) / nop
+01210823 24210900 ; 80402ED8: subu at, t1, at / addiu at, at, 0x900
+2C211201 14200002 ; 80402EE0: sltiu at, at, 0x1201 / bnez at, 0x80402ef0
+00000000 00C02825 ; 80402EE8: nop / move a1, a2
+24630002 1468FFF3 ; 80402EF0: addiu v1, v1, 2 / bne v1, t0, 0x80402ec4
+00000000 24A3000C ; 80402EF8: nop / addiu v1, a1, 0xc
+00804025 8CA10000 ; 80402F00: move t0, a0 / lw at, (a1)
+8CC90000 00000000 ; 80402F08: lw t1, (a2) / nop
+01214823 01270018 ; 80402F10: subu t1, t1, at / mult t1, a3
+00004812 00094883 ; 80402F18: mflo t1 / sra t1, t1, 2
+01210821 25090004 ; 80402F20: addu at, t1, at / addiu t1, t0, 4
+24C60004 24A50004 ; 80402F28: addiu a2, a2, 4 / addiu a1, a1, 4
+AD010000 14A3FFF3 ; 80402F30: sw at, (t0) / bne a1, v1, 0x80402f04
+01204025 2485001E ; 80402F38: move t0, t1 / addiu a1, a0, 0x1e
+2484000C 84610000 ; 80402F40: addiu a0, a0, 0xc / lh at, (v1)
+84460000 00000000 ; 80402F48: lh a2, (v0) / nop
+00C13023 00C70018 ; 80402F50: subu a2, a2, at / mult a2, a3
+00003012 00063082 ; 80402F58: mflo a2 / srl a2, a2, 2
+00260821 24630002 ; 80402F60: addu at, at, a2 / addiu v1, v1, 2
+24420002 24860002 ; 80402F68: addiu v0, v0, 2 / addiu a2, a0, 2
+A4810000 14C5FFF3 ; 80402F70: sh at, (a0) / bne a2, a1, 0x80402f44
+00C02025 03E00008 ; 80402F78: move a0, a2 / jr ra
+# section_distance
+00000000 8C810000 ; 80402F80: nop / lw at, (a0)
+8CA2000C 00000000 ; 80402F88: lw v0, 0xc(a1) / nop
+00410821 00010903 ; 80402F90: addu at, v0, at / sra at, at, 4
+00210018 00000812 ; 80402F98: mult at, at / mflo at
+8C820008 8CA30014 ; 80402FA0: lw v0, 8(a0) / lw v1, 0x14(a1)
+00000000 00621021 ; 80402FA8: nop / addu v0, v1, v0
+00021103 00420018 ; 80402FB0: sra v0, v0, 4 / mult v0, v0
+00001012 03E00008 ; 80402FB8: mflo v0 / jr ra
+# put_camera
+00411021 3C01800B ; 80402FC0: addu v0, v0, at / lui at, 0x800b
+3421D2E0 8C220000 ; 80402FC8: ori at, at, 0xd2e0 / lw v0, (at)
+00000000 24460020 ; 80402FD0: nop / addiu a2, v0, 0x20
+24470014 8C430044 ; 80402FD8: addiu a3, v0, 0x14 / lw v1, 0x44(v0)
+00804025 8D010000 ; 80402FE0: move t0, a0 / lw at, (t0)
+00000000 ACE10000 ; 80402FE8: nop / sw at, (a3)
+24E70004 14E6FFFB ; 80402FF0: addiu a3, a3, 4 / bne a3, a2, 0x80402fe4
+25080004 24660010 ; 80402FF8: addiu t0, t0, 4 / addiu a2, v1, 0x10
+2487000C 00604025 ; 80403000: addiu a3, a0, 0xc / move t0, v1
+8CE10000 00000000 ; 80403008: lw at, (a3) / nop
+AD010000 25080004 ; 80403010: sw at, (t0) / addiu t0, t0, 4
+1506FFFB 24E70004 ; 80403018: bne t0, a2, 0x80403008 / addiu a3, a3, 4
+8C81001C 00000000 ; 80403020: lw at, 0x1c(a0) / nop
+A4610010 24010001 ; 80403028: sh at, 0x10(v1) / addiu at, zero, 1
+A4410040 A4610040 ; 80403030: sh at, 0x40(v0) / sh at, 0x40(v1)
+3C01800B 3422D2E4 ; 80403038: lui at, 0x800b / ori v0, at, 0xd2e4
+3423D2FC 8CA10000 ; 80403040: ori v1, at, 0xd2fc / lw at, (a1)
+00000000 AC410000 ; 80403048: nop / sw at, (v0)
+24420004 1443FFFB ; 80403050: addiu v0, v0, 4 / bne v0, v1, 0x80403044
+24A50004 03E00008 ; 80403058: addiu a1, a1, 4 / jr ra
+# put_node
+00000000 24820020 ; 80403060: nop / addiu v0, a0, 0x20
+24830014 00A03025 ; 80403068: addiu v1, a0, 0x14 / move a2, a1
+8CC10000 00000000 ; 80403070: lw at, (a2) / nop
+AC610000 24630004 ; 80403078: sw at, (v1) / addiu v1, v1, 4
+1462FFFB 24C60004 ; 80403080: bne v1, v0, 0x80403070 / addiu a2, a2, 4
+24820010 24A3000C ; 80403088: addiu v0, a0, 0x10 / addiu v1, a1, 0xc
+00803025 8C610000 ; 80403090: move a2, a0 / lw at, (v1)
+00000000 ACC10000 ; 80403098: nop / sw at, (a2)
+24C60004 14C2FFFB ; 804030A0: addiu a2, a2, 4 / bne a2, v0, 0x80403094
+24630004 8CA1001C ; 804030A8: addiu v1, v1, 4 / lw at, 0x1c(a1)
+24020001 A4820040 ; 804030B0: addiu v0, zero, 1 / sh v0, 0x40(a0)
+03E00008 A4810010 ; 804030B8: jr ra / sh at, 0x10(a0)
+# draw_lights
+27BDFFE8 AFBF0014 ; 804030C0: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+AFB00010 3C018009 ; 804030C8: sw s0, 0x10(sp) / lui at, 0x8009
+3C0B8041 24020004 ; 804030D0: lui t3, 0x8041 / addiu v0, zero, 4
+00441023 35635690 ; 804030D8: subu v0, v0, a0 / ori v1, t3, 0x5690
+34214D54 8C300000 ; 804030E0: ori at, at, 0x4d54 / lw s0, (at)
+00000000 26040014 ; 804030E8: nop / addiu a0, s0, 0x14
+26050002 26060008 ; 804030F0: addiu a1, s0, 2 / addiu a2, s0, 8
+24070000 356856A0 ; 804030F8: addiu a3, zero, 0 / ori t0, t3, 0x56a0
+2409007F 356A607C ; 80403100: addiu t1, zero, 0x7f / ori t2, t3, 0x607c
+356B002C 00606025 ; 80403108: ori t3, t3, 0x2c / move t4, v1
+00070880 00076900 ; 80403110: sll at, a3, 2 / sll t5, a3, 4
+01A16821 01A87821 ; 80403118: addu t5, t5, at / addu t7, t5, t0
+00077180 01C1C821 ; 80403120: sll t6, a3, 6 / addu t9, t6, at
+03307021 91C10000 ; 80403128: addu t6, t9, s0 / lbu at, (t6)
+00000000 ADE10000 ; 80403130: nop / sw at, (t7)
+91C10000 00000000 ; 80403138: lbu at, (t6) / nop
+1020002A 00000000 ; 80403140: beqz at, 0x804031ec / nop
+01A3C021 00996821 ; 80403148: addu t8, t5, v1 / addu t5, a0, t9
+25D90008 8F210000 ; 80403150: addiu t9, t6, 8 / lw at, (t9)
+00000000 AF010000 ; 80403158: nop / sw at, (t8)
+27180004 170FFFFB ; 80403160: addiu t8, t8, 4 / bne t8, t7, 0x80403154
+27390004 00EA0821 ; 80403168: addiu t9, t9, 4 / addu at, a3, t2
+90210000 00000000 ; 80403170: lbu at, (at) / nop
+1020001B 00000000 ; 80403178: beqz at, 0x804031e8 / nop
+91C10001 00000000 ; 80403180: lbu at, 1(t6) / nop
+10200017 00000000 ; 80403188: beqz at, 0x804031e8 / nop
+8D610000 00000000 ; 80403190: lw at, (t3) / nop
+10200014 00000000 ; 80403198: beqz at, 0x804031ec / nop
+01807025 00A07825 ; 804031A0: move t6, t4 / move t7, a1
+00C0C025 85E10000 ; 804031A8: move t8, a2 / lh at, (t7)
+00000000 00410018 ; 804031B0: nop / mult v0, at
+00000812 00010883 ; 804031B8: mflo at / sra at, at, 2
+8DD90000 00000000 ; 804031C0: lw t9, (t6) / nop
+03210823 AF010000 ; 804031C8: subu at, t9, at / sw at, (t8)
+25CE0004 27180004 ; 804031D0: addiu t6, t6, 4 / addiu t8, t8, 4
+170DFFF4 25EF0002 ; 804031D8: bne t8, t5, 0x804031ac / addiu t7, t7, 2
+08100C7B 00000000 ; 804031E0: j 0x804031EC / nop
+A1C00000 258C0014 ; 804031E8: sb zero, (t6) / addiu t4, t4, 0x14
+24A50044 24E70001 ; 804031F0: addiu a1, a1, 0x44 / addiu a3, a3, 1
+14E9FFC5 24C60044 ; 804031F8: bne a3, t1, 0x80403110 / addiu a2, a2, 0x44
+3C01800B 3421D2E0 ; 80403200: lui at, 0x800b / ori at, at, 0xd2e0
+8C250000 3C018001 ; 80403208: lw a1, (at) / lui at, 0x8001
+34396110 02002025 ; 80403210: ori t9, at, 0x6110 / move a0, s0
+0320F809 24060001 ; 80403218: jalr t9 / addiu a2, zero, 1
+24020000 3C018041 ; 80403220: addiu v0, zero, 0 / lui at, 0x8041
+34235690 342456A0 ; 80403228: ori v1, at, 0x5690 / ori a0, at, 0x56a0
+2405007F 00023880 ; 80403230: addiu a1, zero, 0x7f / sll a3, v0, 2
+00020900 00273021 ; 80403238: sll at, v0, 4 / addu a2, at, a3
+00C40821 8C280000 ; 80403240: addu at, a2, a0 / lw t0, (at)
+00000000 1100000E ; 80403248: nop / beqz t0, 0x80403288
+00000000 00C33021 ; 80403250: nop / addu a2, a2, v1
+00020980 00270821 ; 80403258: sll at, v0, 6 / addu at, at, a3
+00300821 A0280000 ; 80403260: addu at, at, s0 / sb t0, (at)
+24270018 24280008 ; 80403268: addiu a3, at, 0x18 / addiu t0, at, 8
+8CC10000 00000000 ; 80403270: lw at, (a2) / nop
+AD010000 25080004 ; 80403278: sw at, (t0) / addiu t0, t0, 4
+1507FFFB 24C60004 ; 80403280: bne t0, a3, 0x80403270 / addiu a2, a2, 4
+24420001 1445FFE9 ; 80403288: addiu v0, v0, 1 / bne v0, a1, 0x80403234
+00000000 8FB00010 ; 80403290: nop / lw s0, 0x10(sp)
+8FBF0014 00000000 ; 80403298: lw ra, 0x14(sp) / nop
+03E00008 27BD0018 ; 804032A0: jr ra / addiu sp, sp, 0x18
+# draw_effects
+27BDFFE0 AFBF001C ; 804032A8: addiu sp, sp, -0x20 / sw ra, 0x1c(sp)
+AFB10018 AFB00014 ; 804032B0: sw s1, 0x18(sp) / sw s0, 0x14(sp)
+3C118041 36210034 ; 804032B8: lui s1, 0x8041 / ori at, s1, 0x34
+8C210000 00000000 ; 804032C0: lw at, (at) / nop
+10200036 00808025 ; 804032C8: beqz at, 0x804033a4 / move s0, a0
+3C01800C 34227DE0 ; 804032D0: lui at, 0x800c / ori v0, at, 0x7de0
+362360FC 342480E0 ; 804032D8: ori v1, s1, 0x60fc / ori a0, at, 0x80e0
+8C610000 00000000 ; 804032E0: lw at, (v1) / nop
+AC410000 24420004 ; 804032E8: sw at, (v0) / addiu v0, v0, 4
+1444FFFB 24630004 ; 804032F0: bne v0, a0, 0x804032e0 / addiu v1, v1, 4
+24010004 00300823 ; 804032F8: addiu at, zero, 4 / subu at, at, s0
+3C028009 344248F0 ; 80403300: lui v0, 0x8009 / ori v0, v0, 0x48f0
+3C038041 3463707C ; 80403308: lui v1, 0x8041 / ori v1, v1, 0x707c
+8C630000 00000000 ; 80403310: lw v1, (v1) / nop
+AC430000 00011080 ; 80403318: sw v1, (v0) / sll v0, at, 2
+00010980 00220823 ; 80403320: sll at, at, 6 / subu at, at, v0
+00011083 3C01800C ; 80403328: sra v0, at, 2 / lui at, 0x800c
+34237DE4 24040001 ; 80403330: ori v1, at, 0x7de4 / addiu a0, zero, 1
+342580E4 9461000E ; 80403338: ori a1, at, 0x80e4 / lhu at, 0xe(v1)
+00000000 10240005 ; 80403340: nop / beq at, a0, 0x8040335c
+00000000 8C610000 ; 80403348: nop / lw at, (v1)
+00000000 00220821 ; 80403350: nop / addu at, at, v0
+AC610000 24630018 ; 80403358: sw at, (v1) / addiu v1, v1, 0x18
+1465FFF6 00000000 ; 80403360: bne v1, a1, 0x8040333c / nop
+3C018006 3439BA94 ; 80403368: lui at, 0x8006 / ori t9, at, 0xba94
+0320F809 00000000 ; 80403370: jalr t9 / nop
+3C01800C 34227DE0 ; 80403378: lui at, 0x800c / ori v0, at, 0x7de0
+3C038041 346363FC ; 80403380: lui v1, 0x8041 / ori v1, v1, 0x63fc
+342480E0 8C610000 ; 80403388: ori a0, at, 0x80e0 / lw at, (v1)
+00000000 AC410000 ; 80403390: nop / sw at, (v0)
+24420004 1444FFFB ; 80403398: addiu v0, v0, 4 / bne v0, a0, 0x8040338c
+24630004 36210038 ; 804033A0: addiu v1, v1, 4 / ori at, s1, 0x38
+8C210000 00000000 ; 804033A8: lw at, (at) / nop
+10200036 00000000 ; 804033B0: beqz at, 0x8040348c / nop
+3C01800C 34227D0C ; 804033B8: lui at, 0x800c / ori v0, at, 0x7d0c
+3C038041 346366FC ; 804033C0: lui v1, 0x8041 / ori v1, v1, 0x66fc
+34247DCC 8C610000 ; 804033C8: ori a0, at, 0x7dcc / lw at, (v1)
+00000000 AC410000 ; 804033D0: nop / sw at, (v0)
+24420004 1444FFFB ; 804033D8: addiu v0, v0, 4 / bne v0, a0, 0x804033cc
+24630004 3C018009 ; 804033E0: addiu v1, v1, 4 / lui at, 0x8009
+342248E0 3C038041 ; 804033E8: ori v0, at, 0x48e0 / lui v1, 0x8041
+34647080 8C840000 ; 804033F0: ori a0, v1, 0x7080 / lw a0, (a0)
+00000000 AC440000 ; 804033F8: nop / sw a0, (v0)
+24020004 00501023 ; 80403400: addiu v0, zero, 4 / subu v0, v0, s0
+342148EC 34637084 ; 80403408: ori at, at, 0x48ec / ori v1, v1, 0x7084
+8C630000 00000000 ; 80403410: lw v1, (v1) / nop
+AC230000 00020900 ; 80403418: sw v1, (at) / sll at, v0, 4
+00220823 00011083 ; 80403420: subu at, at, v0 / sra v0, at, 2
+3C01800C 34237D10 ; 80403428: lui at, 0x800c / ori v1, at, 0x7d10
+34247DD0 8C610000 ; 80403430: ori a0, at, 0x7dd0 / lw at, (v1)
+00000000 00220821 ; 80403438: nop / addu at, at, v0
+AC610000 24630018 ; 80403440: sw at, (v1) / addiu v1, v1, 0x18
+1464FFFA 00000000 ; 80403448: bne v1, a0, 0x80403434 / nop
+3C018006 3439CD44 ; 80403450: lui at, 0x8006 / ori t9, at, 0xcd44
+0320F809 00000000 ; 80403458: jalr t9 / nop
+3C01800C 34227D0C ; 80403460: lui at, 0x800c / ori v0, at, 0x7d0c
+3C038041 346367BC ; 80403468: lui v1, 0x8041 / ori v1, v1, 0x67bc
+34247DCC 8C610000 ; 80403470: ori a0, at, 0x7dcc / lw at, (v1)
+00000000 AC410000 ; 80403478: nop / sw at, (v0)
+24420004 1444FFFB ; 80403480: addiu v0, v0, 4 / bne v0, a0, 0x80403474
+24630004 3C028041 ; 80403488: addiu v1, v1, 4 / lui v0, 0x8041
+34410030 8C210000 ; 80403490: ori at, v0, 0x30 / lw at, (at)
+00000000 10200041 ; 80403498: nop / beqz at, 0x804035a4
+00000000 3442687C ; 804034A0: nop / ori v0, v0, 0x687c
+3C018009 34214CFC ; 804034A8: lui at, 0x8009 / ori at, at, 0x4cfc
+8C230000 00000000 ; 804034B0: lw v1, (at) / nop
+24640400 8C410000 ; 804034B8: addiu a0, v1, 0x400 / lw at, (v0)
+00000000 AC610000 ; 804034C0: nop / sw at, (v1)
+24630004 1464FFFB ; 804034C8: addiu v1, v1, 4 / bne v1, a0, 0x804034bc
+24420004 24020000 ; 804034D0: addiu v0, v0, 4 / addiu v0, zero, 0
+3C018041 3423687C ; 804034D8: lui at, 0x8041 / ori v1, at, 0x687c
+34246C7C 34256C88 ; 804034E0: ori a0, at, 0x6c7c / ori a1, at, 0x6c88
+3C018009 34264CFC ; 804034E8: lui at, 0x8009 / ori a2, at, 0x4cfc
+24070020 24080000 ; 804034F0: addiu a3, zero, 0x20 / addiu t0, zero, 0
+2449000C 00405025 ; 804034F8: addiu t1, v0, 0xc / move t2, v0
+01430821 8C210000 ; 80403500: addu at, t2, v1 / lw at, (at)
+01445821 8D6B0000 ; 80403508: addu t3, t2, a0 / lw t3, (t3)
+00000000 01615823 ; 80403510: nop / subu t3, t3, at
+01700018 00005812 ; 80403518: mult t3, s0 / mflo t3
+01456021 8D8C0000 ; 80403520: addu t4, t2, a1 / lw t4, (t4)
+00000000 002C0823 ; 80403528: nop / subu at, at, t4
+254C0004 000B5883 ; 80403530: addiu t4, t2, 4 / sra t3, t3, 2
+002B0821 8CCB0000 ; 80403538: addu at, at, t3 / lw t3, (a2)
+00000000 014B5021 ; 80403540: nop / addu t2, t2, t3
+AD410000 1589FFEC ; 80403548: sw at, (t2) / bne t4, t1, 0x80403500
+01805025 25080001 ; 80403550: move t2, t4 / addiu t0, t0, 1
+1507FFE7 24420020 ; 80403558: bne t0, a3, 0x804034f8 / addiu v0, v0, 0x20
+3C018006 3439C1E8 ; 80403560: lui at, 0x8006 / ori t9, at, 0xc1e8
+0320F809 00000000 ; 80403568: jalr t9 / nop
+3C018041 34226C7C ; 80403570: lui at, 0x8041 / ori v0, at, 0x6c7c
+3C018009 34214CFC ; 80403578: lui at, 0x8009 / ori at, at, 0x4cfc
+8C230000 00000000 ; 80403580: lw v1, (at) / nop
+24640400 8C410000 ; 80403588: addiu a0, v1, 0x400 / lw at, (v0)
+00000000 AC610000 ; 80403590: nop / sw at, (v1)
+24630004 1464FFFB ; 80403598: addiu v1, v1, 4 / bne v1, a0, 0x8040358c
+24420004 8FB00014 ; 804035A0: addiu v0, v0, 4 / lw s0, 0x14(sp)
+8FB10018 8FBF001C ; 804035A8: lw s1, 0x18(sp) / lw ra, 0x1c(sp)
+00000000 03E00008 ; 804035B0: nop / jr ra
+# place_trails
+27BD0020 27BDFFD8 ; 804035B8: addiu sp, sp, 0x20 / addiu sp, sp, -0x28
+AFBF0024 AFBE0020 ; 804035C0: sw ra, 0x24(sp) / sw fp, 0x20(sp)
+AFB7001C AFB60018 ; 804035C8: sw s7, 0x1c(sp) / sw s6, 0x18(sp)
+AFB50014 AFB40010 ; 804035D0: sw s5, 0x14(sp) / sw s4, 0x10(sp)
+AFB3000C AFB20008 ; 804035D8: sw s3, 0xc(sp) / sw s2, 8(sp)
+AFB10004 AFB00000 ; 804035E0: sw s1, 4(sp) / sw s0, (sp)
+3C018041 34227090 ; 804035E8: lui at, 0x8041 / ori v0, at, 0x7090
+34238DF4 24050000 ; 804035F0: ori v1, at, 0x8df4 / addiu a1, zero, 0
+3C068009 34C64D34 ; 804035F8: lui a2, 0x8009 / ori a2, a2, 0x4d34
+342700CC 24080013 ; 80403600: ori a3, at, 0xcc / addiu t0, zero, 0x13
+2409018C 342A7088 ; 80403608: addiu t1, zero, 0x18c / ori t2, at, 0x7088
+342B8DEC 240C0004 ; 80403610: ori t3, at, 0x8dec / addiu t4, zero, 4
+240D000A 240E000B ; 80403618: addiu t5, zero, 0xa / addiu t6, zero, 0xb
+3C01800B 342F1CA8 ; 80403620: lui at, 0x800b / ori t7, at, 0x1ca8
+2CA1000F 10200007 ; 80403628: sltiu at, a1, 0xf / beqz at, 0x8040364c
+00000000 00050A00 ; 80403630: nop / sll at, a1, 8
+0005C2C0 03010821 ; 80403638: sll t8, a1, 0xb / addu at, t8, at
+8CD80000 08100D97 ; 80403640: lw t8, (a2) / j 0x8040365C
+03018821 00050A00 ; 80403648: addu s1, t8, at / sll at, a1, 8
+0005C2C0 03010821 ; 80403650: sll t8, a1, 0xb / addu at, t8, at
+002F8821 8E38000C ; 80403658: addu s1, at, t7 / lw t8, 0xc(s1)
+00000000 2F01000B ; 80403660: nop / sltiu at, t8, 0xb
+10200056 00000000 ; 80403668: beqz at, 0x804037c4 / nop
+00050880 00270821 ; 80403670: sll at, a1, 2 / addu at, at, a3
+8C330000 00000000 ; 80403678: lw s3, (at) / nop
+2E61000B 1020004F ; 80403680: sltiu at, s3, 0xb / beqz at, 0x804037c4
+00000000 00A90018 ; 80403688: nop / mult a1, t1
+00000812 002AC821 ; 80403690: mflo at / addu t9, at, t2
+002B8021 26310010 ; 80403698: addu s0, at, t3 / addiu s1, s1, 0x10
+24120000 0018A940 ; 804036A0: addiu s2, zero, 0 / sll s5, t8, 5
+00180880 02A1A021 ; 804036A8: sll at, t8, 2 / addu s4, s5, at
+0214B821 92E10000 ; 804036B0: addu s7, s0, s4 / lbu at, (s7)
+00000000 10200041 ; 804036B8: nop / beqz at, 0x804037c4
+00000000 00130880 ; 804036C0: nop / sll at, s3, 2
+0013B140 02C1B021 ; 804036C8: sll s6, s3, 5 / addu s6, s6, at
+0336F021 93C10000 ; 804036D0: addu fp, t9, s6 / lbu at, (fp)
+00000000 10200039 ; 804036D8: nop / beqz at, 0x804037c4
+00000000 8EE10008 ; 804036E0: nop / lw at, 8(s7)
+8FDF0008 00000000 ; 804036E8: lw ra, 8(fp) / nop
+03E10823 24210FA0 ; 804036F0: subu at, ra, at / addiu at, at, 0xfa0
+2C211F41 10200031 ; 804036F8: sltiu at, at, 0x1f41 / beqz at, 0x804037c4
+00000000 8EE10010 ; 80403700: nop / lw at, 0x10(s7)
+8FD70010 00000000 ; 80403708: lw s7, 0x10(fp) / nop
+02E10823 24210FA0 ; 80403710: subu at, s7, at / addiu at, at, 0xfa0
+2C211F41 10200029 ; 80403718: sltiu at, at, 0x1f41 / beqz at, 0x804037c4
+00000000 00180900 ; 80403720: nop / sll at, t8, 4
+02A10821 0018AA00 ; 80403728: addu at, s5, at / sll s5, t8, 8
+02A10823 02210821 ; 80403730: subu at, s5, at / addu at, s1, at
+0074A021 0056A821 ; 80403738: addu s4, v1, s4 / addu s5, v0, s6
+24360008 24170007 ; 80403740: addiu s6, at, 8 / addiu s7, zero, 7
+12EC000A 00000000 ; 80403748: beq s7, t4, 0x80403774 / nop
+8EA10000 8E9E0000 ; 80403750: lw at, (s5) / lw fp, (s4)
+00000000 03C1F023 ; 80403758: nop / subu fp, fp, at
+03C40018 0000F012 ; 80403760: mult fp, a0 / mflo fp
+001EF083 03C10821 ; 80403768: sra fp, fp, 2 / addu at, fp, at
+AEC10000 26F7FFFF ; 80403770: sw at, (s6) / addiu s7, s7, -1
+26D60004 26940004 ; 80403778: addiu s6, s6, 4 / addiu s4, s4, 4
+16E0FFF1 26B50004 ; 80403780: bnez s7, 0x80403748 / addiu s5, s5, 4
+026D0826 2C210001 ; 80403788: xor at, s3, t5 / sltiu at, at, 1
+24140000 14200002 ; 80403790: addiu s4, zero, 0 / bnez at, 0x804037a0
+24150000 26750001 ; 80403798: addiu s5, zero, 0 / addiu s5, s3, 1
+030D0826 2C210001 ; 804037A0: xor at, t8, t5 / sltiu at, at, 1
+14200002 00000000 ; 804037A8: bnez at, 0x804037b4 / nop
+27140001 26520001 ; 804037B0: addiu s4, t8, 1 / addiu s2, s2, 1
+02A09825 164EFFB9 ; 804037B8: move s3, s5 / bne s2, t6, 0x804036a4
+0280C025 2463018C ; 804037C0: move t8, s4 / addiu v1, v1, 0x18c
+24A50001 14A8FF96 ; 804037C8: addiu a1, a1, 1 / bne a1, t0, 0x80403628
+2442018C 8FB00000 ; 804037D0: addiu v0, v0, 0x18c / lw s0, (sp)
+8FB10004 8FB20008 ; 804037D8: lw s1, 4(sp) / lw s2, 8(sp)
+8FB3000C 8FB40010 ; 804037E0: lw s3, 0xc(sp) / lw s4, 0x10(sp)
+8FB50014 8FB60018 ; 804037E8: lw s5, 0x14(sp) / lw s6, 0x18(sp)
+8FB7001C 8FBE0020 ; 804037F0: lw s7, 0x1c(sp) / lw fp, 0x20(sp)
+8FBF0024 00000000 ; 804037F8: lw ra, 0x24(sp) / nop
+03E00008 27BD0028 ; 80403800: jr ra / addiu sp, sp, 0x28
+# draw_lock
+3C028041 3441003C ; 80403808: lui v0, 0x8041 / ori at, v0, 0x3c
+8C210000 24030004 ; 80403810: lw at, (at) / addiu v1, zero, 4
+14230086 00000000 ; 80403818: bne at, v1, 0x80403a34 / nop
+34410040 8C210000 ; 80403820: ori at, v0, 0x40 / lw at, (at)
+00000000 14230081 ; 80403828: nop / bne at, v1, 0x80403a34
+00000000 27BDFFC0 ; 80403830: nop / addiu sp, sp, -0x40
+AFBF003C AFBE0038 ; 80403838: sw ra, 0x3c(sp) / sw fp, 0x38(sp)
+AFB70034 AFB60030 ; 80403840: sw s7, 0x34(sp) / sw s6, 0x30(sp)
+AFB5002C AFB40028 ; 80403848: sw s5, 0x2c(sp) / sw s4, 0x28(sp)
+AFB30024 AFB20020 ; 80403850: sw s3, 0x24(sp) / sw s2, 0x20(sp)
+AFB1001C AFB00018 ; 80403858: sw s1, 0x1c(sp) / sw s0, 0x18(sp)
+00808825 3C018009 ; 80403860: move s1, a0 / lui at, 0x8009
+34214C6C 84340000 ; 80403868: ori at, at, 0x4c6c / lh s4, (at)
+3C018041 3435008C ; 80403870: lui at, 0x8041 / ori s5, at, 0x8c
+34360050 00141880 ; 80403878: ori s6, at, 0x50 / sll v1, s4, 2
+3C018009 34224A48 ; 80403880: lui at, 0x8009 / ori v0, at, 0x4a48
+8C500000 00000000 ; 80403888: lw s0, (v0) / nop
+26170040 3C1E0300 ; 80403890: addiu s7, s0, 0x40 / lui fp, 0x300
+34214ADC 3C028007 ; 80403898: ori at, at, 0x4adc / lui v0, 0x8007
+AFA30014 00619821 ; 804038A0: sw v1, 0x14(sp) / addu s3, v1, at
+3452B430 AE1E0000 ; 804038A8: ori s2, v0, 0xb430 / sw fp, (s0)
+8EA1FFFC 00000000 ; 804038B0: lw at, -4(s5) / nop
+AE010004 8EC1FFFC ; 804038B8: sw at, 4(s0) / lw at, -4(s6)
+00000000 00011400 ; 804038C0: nop / sll v0, at, 0x10
+00021403 8EA30000 ; 804038C8: sra v0, v0, 0x10 / lw v1, (s5)
+00000000 00032400 ; 804038D0: nop / sll a0, v1, 0x10
+00042403 00821023 ; 804038D8: sra a0, a0, 0x10 / subu v0, a0, v0
+00510018 00001012 ; 804038E0: mult v0, s1 / mflo v0
+00012403 00031C03 ; 804038E8: sra a0, at, 0x10 / sra v1, v1, 0x10
+00641823 00710018 ; 804038F0: subu v1, v1, a0 / mult v1, s1
+00001812 00031882 ; 804038F8: mflo v1 / srl v1, v1, 2
+00641821 00031C00 ; 80403900: addu v1, v1, a0 / sll v1, v1, 0x10
+00021082 00410821 ; 80403908: srl v0, v0, 2 / addu at, v0, at
+3021FFFF 00230825 ; 80403910: andi at, at, 0xffff / or at, at, v1
+AE010008 8EC10000 ; 80403918: sw at, 8(s0) / lw at, (s6)
+00000000 00011400 ; 80403920: nop / sll v0, at, 0x10
+00021403 8EA30004 ; 80403928: sra v0, v0, 0x10 / lw v1, 4(s5)
+00000000 00032400 ; 80403930: nop / sll a0, v1, 0x10
+00042403 00821023 ; 80403938: sra a0, a0, 0x10 / subu v0, a0, v0
+00510018 00001012 ; 80403940: mult v0, s1 / mflo v0
+00012403 00031C03 ; 80403948: sra a0, at, 0x10 / sra v1, v1, 0x10
+00641823 00710018 ; 80403950: subu v1, v1, a0 / mult v1, s1
+00001812 00031882 ; 80403958: mflo v1 / srl v1, v1, 2
+00641821 00031C00 ; 80403960: addu v1, v1, a0 / sll v1, v1, 0x10
+00021082 00410821 ; 80403968: srl v0, v0, 2 / addu at, v0, at
+3021FFFF 00230825 ; 80403970: andi at, at, 0xffff / or at, at, v1
+AE01000C 8E640000 ; 80403978: sw at, 0xc(s0) / lw a0, (s3)
+0240C825 0320F809 ; 80403980: move t9, s2 / jalr t9
+02002825 26D60010 ; 80403988: move a1, s0 / addiu s6, s6, 0x10
+26100010 1617FFC5 ; 80403990: addiu s0, s0, 0x10 / bne s0, s7, 0x804038ac
+26B50010 3A810001 ; 80403998: addiu s5, s5, 0x10 / xori at, s4, 1
+00011080 000108C0 ; 804039A0: sll v0, at, 2 / sll at, at, 3
+00220821 3C02800F ; 804039A8: addu at, at, v0 / lui v0, 0x800f
+3442DFD4 00221021 ; 804039B0: ori v0, v0, 0xdfd4 / addu v0, at, v0
+2611000C 02001825 ; 804039B8: addiu s1, s0, 0xc / move v1, s0
+8C410000 00000000 ; 804039C0: lw at, (v0) / nop
+AC610000 24630004 ; 804039C8: sw at, (v1) / addiu v1, v1, 4
+1471FFFB 24420004 ; 804039D0: bne v1, s1, 0x804039c0 / addiu v0, v0, 4
+3C128009 36414ADC ; 804039D8: lui s2, 0x8009 / ori at, s2, 0x4adc
+8FA20014 00000000 ; 804039E0: lw v0, 0x14(sp) / nop
+00410821 8C240000 ; 804039E8: addu at, v0, at / lw a0, (at)
+3C018007 3439B430 ; 804039F0: lui at, 0x8007 / ori t9, at, 0xb430
+0320F809 02002825 ; 804039F8: jalr t9 / move a1, s0
+36414A48 AC310000 ; 80403A00: ori at, s2, 0x4a48 / sw s1, (at)
+8FB00018 8FB1001C ; 80403A08: lw s0, 0x18(sp) / lw s1, 0x1c(sp)
+8FB20020 8FB30024 ; 80403A10: lw s2, 0x20(sp) / lw s3, 0x24(sp)
+8FB40028 8FB5002C ; 80403A18: lw s4, 0x28(sp) / lw s5, 0x2c(sp)
+8FB60030 8FB70034 ; 80403A20: lw s6, 0x30(sp) / lw s7, 0x34(sp)
+8FBE0038 8FBF003C ; 80403A28: lw fp, 0x38(sp) / lw ra, 0x3c(sp)
+27BD0040 03E00008 ; 80403A30: addiu sp, sp, 0x40 / jr ra
+# vars
+00000000 80093DFC ; 80403A38: nop / 0x80093DFC
+80094C94 800948DC ; 80403A40: 0x80094C94 / 0x800948DC
+800948E0 800948E4 ; 80403A48: 0x800948E0 / 0x800948E4
+800948E8 800948EC ; 80403A50: 0x800948E8 / 0x800948EC
+800948F0 80093E58 ; 80403A58: 0x800948F0 / 0x80093E58
+80094DC4 80094900 ; 80403A60: 0x80094DC4 / 0x80094900
+80093E70 80093E74 ; 80403A68: 0x80093E70 / 0x80093E74
+80094D64 800944E4 ; 80403A70: 0x80094D64 / 0x800944E4
+800944E8 80094B14 ; 80403A78: 0x800944E8 / 0x80094B14
+# Vertical blank handler: the game sees 60 per second
+AA082954 00000002
+3C028009 08100004 ; 80082954: lui v0, 0x8009 -> j 0x80400010
+8C422FB4 00000000 ; 80082958: lw v0, 0x2fb4(v0) -> nop
+# Scanline counter: the game sees the 60 Hz rate
+AA08209C 00000001
+0C0207EF 0C100446 ; 8008209C: jal 0x80081FBC -> jal 0x80401118
+# Frame flip: new pacing
+AA0684C4 00000002
+27BDFFE8 08100029 ; 800684C4: addiu sp, sp, -0x18 -> j 0x804000A4
+AFBF0014 00000000 ; 800684C8: sw ra, 0x14(sp) -> nop
+# Loading screen's flip: note that it was used
+AA0686E8 00000002
+27BDFFE8 0810002E ; 800686E8: addiu sp, sp, -0x18 -> j 0x804000B8
+AFBF0010 00000000 ; 800686EC: sw ra, 0x10(sp) -> nop
+# Race: draw the extra pictures and flip
+AA041380 00000001
+0C01A131 0C100025 ; 80041380: jal 0x800684C4 -> jal 0x80400094
+# Menu: draw the extra pictures and flip
+AA04E404 00000001
+0C01A131 0C100027 ; 8004E404: jal 0x800684C4 -> jal 0x8040009C
+# Models: note the transform
+AA010000 00000002
+27BDFFD4 08100013 ; 80010000: addiu sp, sp, -0x2c -> j 0x8040004C
+AFBF0000 00000000 ; 80010004: sw ra, (sp) -> nop
+# Rescue drone: note the transform
+AA066FF0 00000001
+0C00477A 0C1000BE ; 80066FF0: jal 0x80011DE8 -> jal 0x804002F8
+# Shield: note the transform
+AA02C7A0 00000001
+0C00B31A 0C1000E1 ; 8002C7A0: jal 0x8002CC68 -> jal 0x80400384
+# Menu model: note the transform
+AA060E98 00000001
+0C007041 0C10011B ; 80060E98: jal 0x8001C104 -> jal 0x8040046C
+# Sparks: note the position
+AA02FC38 00000001
+0C01BB30 0C10014A ; 8002FC38: jal 0x8006ECC0 -> jal 0x80400528
+# Sparks: note the position
+AA046F5C 00000001
+0C01BB30 0C10014A ; 80046F5C: jal 0x8006ECC0 -> jal 0x80400528
+# Sparks: note the position
+AA046F68 00000001
+0C01BB30 0C10014A ; 80046F68: jal 0x8006ECC0 -> jal 0x80400528
+# Sparks: note the position
+AA046FE0 00000001
+0C01BB30 0C10014A ; 80046FE0: jal 0x8006ECC0 -> jal 0x80400528
+# Sparks: note the position
+AA046FEC 00000001
+0C01BB30 0C10014A ; 80046FEC: jal 0x8006ECC0 -> jal 0x80400528
+# Weapon effect: note the position
+AA047044 00000001
+0C01B69D 0C100180 ; 80047044: jal 0x8006DA74 -> jal 0x80400600
+# Weapon effect: note the position
+AA04708C 00000001
+0C01B8BB 0C1001BA ; 8004708C: jal 0x8006E2EC -> jal 0x804006E8
+# Moving scenery: note the old transform
+AA04858C 00000001
+0C007853 0C100234 ; 8004858C: jal 0x8001E14C -> jal 0x804008D0
+# Moving scenery: note the old transform
+AA048608 00000001
+0C007853 0C100234 ; 80048608: jal 0x8001E14C -> jal 0x804008D0
+# Moving scenery: note the old transform
+AA049C7C 00000001
+0C007853 0C100234 ; 80049C7C: jal 0x8001E14C -> jal 0x804008D0
+# Moving scenery: note the old transform
+AA049B8C 00000001
+0C00793F 0C10024E ; 80049B8C: jal 0x8001E4FC -> jal 0x80400938
+# Moving scenery: note the old transform
+AA049BDC 00000001
+0C00784D 0C1001F4 ; 80049BDC: jal 0x8001E134 -> jal 0x804007D0
+# Moving scenery: note the old transform
+AA049A20 00000001
+0C00784D 0C1001F4 ; 80049A20: jal 0x8001E134 -> jal 0x804007D0
+# Moving scenery: note the old transform
+AA049894 00000001
+0C00784D 0C1001F4 ; 80049894: jal 0x8001E134 -> jal 0x804007D0
+# Light particles: note which ones are visible
+AA0405E0 00000001
+0C005844 0C100268 ; 800405E0: jal 0x80016110 -> jal 0x804009A0
+# Smoke: keep the state before the update
+AA0405E8 00000001
+0C01AEA5 0C1002A1 ; 800405E8: jal 0x8006BA94 -> jal 0x80400A84
+# Swarm: keep the state before the update
+AA040600 00000001
+0C01B07A 0C10031C ; 80040600: jal 0x8006C1E8 -> jal 0x80400C70
+# Shock waves: keep the state before the update
+AA040608 00000001
+0C01B351 0C1002DC ; 80040608: jal 0x8006CD44 -> jal 0x80400B70
+# Shadows: note the ones in the bucket of the 2D parts
+AA0403B4 00000001
+0C0128A8 0C1003FC ; 800403B4: jal 0x8004A2A0 -> jal 0x80400FF0
+# Opponent marker: the same
+AA040670 00000001
+0C012E7C 0C100421 ; 80040670: jal 0x8004B9F0 -> jal 0x80401084
+# Exhaust trails: note the electro effect
+AA0411D0 00000001
+0C01C838 0C100350 ; 800411D0: jal 0x800720E0 -> jal 0x80400D40
+
+[Extended Detail]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws the whole track with the most detailed textures and extends the draw distance of track, scenery and ships.
+RequiresRestart = true
+OverrideRAMSize = 8MBForced
+OverrideCPUOverclock = 300
+OverrideCPUOverclockWith = 60 FPS:600
+OverrideCPUOverclockWith = 120 FPS:1200
+ForceVSyncTimeoutScaling = true
+A44684D0 00000000 ; 8 MB RAM (with 2 MB this is the word at 800684D0)
+A40684D0 AFB00010 ; game code loaded
+# Code and constants, in the RAM that a 2 MB console does not have
+A9500000 000003A8
+# rotate
+48840000 48850800 ; 80500000: mtc2 a0, zero, 0 / mtc2 a1, at, 0
+00000000 00000000 ; 80500008: nop / nop
+4A486012 4802C800 ; 80500010: 0x4A486012 / mfc2 v0, t9, 0
+4803D800 ACC20000 ; 80500018: mfc2 v1, k1, 0 / sw v0, (a2)
+03E00008 ACC30004 ; 80500020: jr ra / sw v1, 4(a2)
+# scenery_list
+27BDFFE0 AFBF001C ; 80500028: addiu sp, sp, -0x20 / sw ra, 0x1c(sp)
+AFA40018 8EE40004 ; 80500030: sw a0, 0x18(sp) / lw a0, 4(s7)
+0C140319 00000000 ; 80500038: jal 0x80500C64 / nop
+00409825 8FBF001C ; 80500040: move s3, v0 / lw ra, 0x1c(sp)
+8FA40018 3414FDE8 ; 80500048: lw a0, 0x18(sp) / ori s4, zero, 0xfde8
+03E00008 27BD0020 ; 80500050: jr ra / addiu sp, sp, 0x20
+# object
+48473800 00000000 ; 80500058: 0x48473800 / nop
+0814036A 00000000 ; 80500060: j 0x80500DA8 / nop
+# load_matrix
+27BDFFE8 AFBF0014 ; 80500068: addiu sp, sp, -0x18 / sw ra, 0x14(sp)
+0C007A7C 00000000 ; 80500070: jal 0x8001E9F0 / nop
+3C028051 8C420000 ; 80500078: lui v0, 0x8051 / lw v0, (v0)
+8FBF0014 10400037 ; 80500080: lw ra, 0x14(sp) / beqz v0, 0x80500164
+27BD0018 48420000 ; 80500088: addiu sp, sp, 0x18 / 0x48420000
+00000000 00021C00 ; 80500090: nop / sll v1, v0, 0x10
+00031C43 3063FFFF ; 80500098: sra v1, v1, 0x11 / andi v1, v1, 0xffff
+00021443 00021400 ; 805000A0: sra v0, v0, 0x11 / sll v0, v0, 0x10
+00431025 48C20000 ; 805000A8: or v0, v0, v1 / 0x48C20000
+48420800 00000000 ; 805000B0: 0x48420800 / nop
+00021C00 00031C43 ; 805000B8: sll v1, v0, 0x10 / sra v1, v1, 0x11
+3063FFFF 00021443 ; 805000C0: andi v1, v1, 0xffff / sra v0, v0, 0x11
+00021400 00431025 ; 805000C8: sll v0, v0, 0x10 / or v0, v0, v1
+48C20800 48421000 ; 805000D0: 0x48C20800 / 0x48421000
+00000000 00021C00 ; 805000D8: nop / sll v1, v0, 0x10
+00031C43 3063FFFF ; 805000E0: sra v1, v1, 0x11 / andi v1, v1, 0xffff
+00021443 00021400 ; 805000E8: sra v0, v0, 0x11 / sll v0, v0, 0x10
+00431025 48C21000 ; 805000F0: or v0, v0, v1 / 0x48C21000
+48421800 00000000 ; 805000F8: 0x48421800 / nop
+00021C00 00031C43 ; 80500100: sll v1, v0, 0x10 / sra v1, v1, 0x11
+3063FFFF 00021443 ; 80500108: andi v1, v1, 0xffff / sra v0, v0, 0x11
+00021400 00431025 ; 80500110: sll v0, v0, 0x10 / or v0, v0, v1
+48C21800 48422000 ; 80500118: 0x48C21800 / 0x48422000
+00000000 00021043 ; 80500120: nop / sra v0, v0, 1
+48C22000 48422800 ; 80500128: 0x48C22000 / 0x48422800
+00000000 00021043 ; 80500130: nop / sra v0, v0, 1
+48C22800 48423000 ; 80500138: 0x48C22800 / 0x48423000
+00000000 00021043 ; 80500140: nop / sra v0, v0, 1
+48C23000 48423800 ; 80500148: 0x48C23000 / 0x48423800
+00000000 00021043 ; 80500150: nop / sra v0, v0, 1
+48C23800 00000000 ; 80500158: 0x48C23800 / nop
+00000000 03E00008 ; 80500160: nop / jr ra
+# sprite
+00000000 3C048051 ; 80500168: nop / lui a0, 0x8051
+8C840000 240C00A0 ; 80500170: lw a0, (a0) / addiu t4, zero, 0xa0
+008C6006 03E00008 ; 80500178: srlv t4, t4, a0 / jr ra
+# ship
+004C0019 8FA80048 ; 80500180: multu v0, t4 / lw t0, 0x48(sp)
+2A020B54 14400007 ; 80500188: slti v0, s0, 0xb54 / bnez v0, 0x805001ac
+00000000 12680005 ; 80500190: nop / beq s3, t0, 0x805001ac
+00000000 8E22000C ; 80500198: nop / lw v0, 0xc(s1)
+2403FDFF 00431024 ; 805001A0: addiu v1, zero, -0x201 / and v0, v0, v1
+AE22000C 86220000 ; 805001A8: sw v0, 0xc(s1) / lh v0, (s1)
+8FA80040 08008757 ; 805001B0: lw t0, 0x40(sp) / j 0x80021D5C
+00000000 04170001 ; 805001B8: nop / 0x04170001
+# half_on
+3C018009 34224C6C ; 805001C0: lui at, 0x8009 / ori v0, at, 0x4c6c
+84420000 3C038051 ; 805001C8: lh v0, (v0) / lui v1, 0x8051
+24040001 AC640000 ; 805001D0: addiu a0, zero, 1 / sw a0, (v1)
+34214ADC 00022080 ; 805001D8: ori at, at, 0x4adc / sll a0, v0, 2
+00810821 8C240000 ; 805001E0: addu at, a0, at / lw a0, (at)
+34630004 AC640000 ; 805001E8: ori v1, v1, 4 / sw a0, (v1)
+000213C0 3C038052 ; 805001F0: sll v0, v0, 0xf / lui v1, 0x8052
+00431021 03E00008 ; 805001F8: addu v0, v0, v1 / jr ra
+# half_off
+AC220000 3C018051 ; 80500200: sw v0, (at) / lui at, 0x8051
+AC200000 3C028009 ; 80500208: sw zero, (at) / lui v0, 0x8009
+34434ADC 34424C6C ; 80500210: ori v1, v0, 0x4adc / ori v0, v0, 0x4c6c
+84420000 00000000 ; 80500218: lh v0, (v0) / nop
+00021080 00431021 ; 80500220: sll v0, v0, 2 / addu v0, v0, v1
+34210004 8C210000 ; 80500228: ori at, at, 4 / lw at, (at)
+03E00008 AC410000 ; 80500230: jr ra / sw at, (v0)
+# track_inside
+27BDFFF8 AFBF0004 ; 80500238: addiu sp, sp, -8 / sw ra, 4(sp)
+0C140096 24060000 ; 80500240: jal 0x80500258 / addiu a2, zero, 0
+8FBF0004 00000000 ; 80500248: lw ra, 4(sp) / nop
+03E00008 27BD0008 ; 80500250: jr ra / addiu sp, sp, 8
+# track
+27BDFF78 AFBF0084 ; 80500258: addiu sp, sp, -0x88 / sw ra, 0x84(sp)
+AFBE0080 AFB7007C ; 80500260: sw fp, 0x80(sp) / sw s7, 0x7c(sp)
+AFB60078 AFB50074 ; 80500268: sw s6, 0x78(sp) / sw s5, 0x74(sp)
+AFB40070 AFB3006C ; 80500270: sw s4, 0x70(sp) / sw s3, 0x6c(sp)
+AFB20068 AFB10064 ; 80500278: sw s2, 0x68(sp) / sw s1, 0x64(sp)
+AFB00060 00C0B025 ; 80500280: sw s0, 0x60(sp) / move s6, a2
+00A03825 0080A825 ; 80500288: move a3, a1 / move s5, a0
+3C018009 34224ADC ; 80500290: lui at, 0x8009 / ori v0, at, 0x4adc
+34234C6C 84640000 ; 80500298: ori v1, at, 0x4c6c / lh a0, (v1)
+00000000 00041880 ; 805002A0: nop / sll v1, a0, 2
+00621021 8C510000 ; 805002A8: addu v0, v1, v0 / lw s1, (v0)
+34029003 00A21021 ; 805002B0: ori v0, zero, 0x9003 / addu v0, a1, v0
+8EB80000 34234A10 ; 805002B8: lw t8, (s5) / ori v1, at, 0x4a10
+8C650000 00000000 ; 805002C0: lw a1, (v1) / nop
+8CB90008 8CA50014 ; 805002C8: lw t9, 8(a1) / lw a1, 0x14(a1)
+00000000 AFA50038 ; 805002D0: nop / sw a1, 0x38(sp)
+24060000 A8400000 ; 805002D8: addiu a2, zero, 0 / swl zero, (v0)
+34029004 00E21021 ; 805002E0: ori v0, zero, 0x9004 / addu v0, a3, v0
+34059000 A4400000 ; 805002E8: ori a1, zero, 0x9000 / sh zero, (v0)
+AFA70020 00E51021 ; 805002F0: sw a3, 0x20(sp) / addu v0, a3, a1
+24050001 B8400000 ; 805002F8: addiu a1, zero, 1 / swr zero, (v0)
+342744E4 342844E6 ; 80500300: ori a3, at, 0x44e4 / ori t0, at, 0x44e6
+342944E8 8C630000 ; 80500308: ori t1, at, 0x44e8 / lw v1, (v1)
+00000000 8C62000C ; 80500310: nop / lw v0, 0xc(v1)
+A5200000 A5000000 ; 80500318: sh zero, (t1) / sh zero, (t0)
+A4E00000 34274AF8 ; 80500320: sh zero, (a3) / ori a3, at, 0x4af8
+3C088020 34294BE8 ; 80500328: lui t0, 0x8020 / ori t1, at, 0x4be8
+3C0A8034 342B4A1C ; 80500330: lui t2, 0x8034 / ori t3, at, 0x4a1c
+3C0C8048 00060880 ; 80500338: lui t4, 0x8048 / sll at, a2, 2
+00276825 00067440 ; 80500340: or t5, at, a3 / sll t6, a2, 0x11
+00067CC0 01EE7021 ; 80500348: sll t7, a2, 0x13 / addu t6, t7, t6
+01C87025 ADAE0000 ; 80500350: or t6, t6, t0 / sw t6, (t5)
+00296825 00067400 ; 80500358: or t5, at, t1 / sll t6, a2, 0x10
+00063480 00CE7021 ; 80500360: sll a2, a2, 0x12 / addu t6, a2, t6
+01CA7021 ADAE0000 ; 80500368: addu t6, t6, t2 / sw t6, (t5)
+002B0821 00CC3025 ; 80500370: addu at, at, t3 / or a2, a2, t4
+AC260000 30A10001 ; 80500378: sw a2, (at) / andi at, a1, 1
+24050000 1420FFED ; 80500380: addiu a1, zero, 0 / bnez at, 0x8050033c
+24060001 3C018051 ; 80500388: addiu a2, zero, 1 / lui at, 0x8051
+3425007C 27060020 ; 80500390: ori a1, at, 0x7c / addiu a2, t8, 0x20
+27070014 8CE10000 ; 80500398: addiu a3, t8, 0x14 / lw at, (a3)
+00000000 00010843 ; 805003A0: nop / sra at, at, 1
+ACA10000 24E70004 ; 805003A8: sw at, (a1) / addiu a3, a3, 4
+14E6FFFA 24A50004 ; 805003B0: bne a3, a2, 0x8050039c / addiu a1, a1, 4
+8F010044 3C058051 ; 805003B8: lw at, 0x44(t8) / lui a1, 0x8051
+34A600AC ACC10000 ; 805003C0: ori a2, a1, 0xac / sw at, (a2)
+000483C0 34A10008 ; 805003C8: sll s0, a0, 0xf / ori at, a1, 8
+8C210000 AFB80040 ; 805003D0: lw at, (at) / sw t8, 0x40(sp)
+1423001B AFB9003C ; 805003D8: bne at, v1, 0x80500448 / sw t9, 0x3c(sp)
+8C610000 34A4000C ; 805003E0: lw at, (v1) / ori a0, a1, 0xc
+8C840000 00000000 ; 805003E8: lw a0, (a0) / nop
+14810015 00000000 ; 805003F0: bne a0, at, 0x80500448 / nop
+8C610004 3C048051 ; 805003F8: lw at, 4(v1) / lui a0, 0x8051
+34850010 8CA50000 ; 80500400: ori a1, a0, 0x10 / lw a1, (a1)
+00000000 14A1000E ; 80500408: nop / bne a1, at, 0x80500448
+00000000 8C410000 ; 80500410: nop / lw at, (v0)
+34840014 8C840000 ; 80500418: ori a0, a0, 0x14 / lw a0, (a0)
+00000000 14810008 ; 80500420: nop / bne a0, at, 0x80500448
+00000000 8C410008 ; 80500428: nop / lw at, 8(v0)
+3C048051 34840018 ; 80500430: lui a0, 0x8051 / ori a0, a0, 0x18
+8C840000 00000000 ; 80500438: lw a0, (a0) / nop
+10810046 00000000 ; 80500440: beq a0, at, 0x8050055c / nop
+3C018051 34240008 ; 80500448: lui at, 0x8051 / ori a0, at, 8
+AC830000 3424000C ; 80500450: sw v1, (a0) / ori a0, at, 0xc
+8C650000 00000000 ; 80500458: lw a1, (v1) / nop
+AC850000 34240010 ; 80500460: sw a1, (a0) / ori a0, at, 0x10
+8C650004 00000000 ; 80500468: lw a1, 4(v1) / nop
+AC850000 342400B8 ; 80500470: sw a1, (a0) / ori a0, at, 0xb8
+24650018 34260018 ; 80500478: addiu a1, v1, 0x18 / ori a2, at, 0x18
+34210014 8C470000 ; 80500480: ori at, at, 0x14 / lw a3, (v0)
+00000000 AC270000 ; 80500488: nop / sw a3, (at)
+8C410008 00000000 ; 80500490: lw at, 8(v0) / nop
+ACC10000 00603025 ; 80500498: sw at, (a2) / move a2, v1
+8CC10000 00000000 ; 805004A0: lw at, (a2) / nop
+AC810000 24C60004 ; 805004A8: sw at, (a0) / addiu a2, a2, 4
+14C5FFFB 24840004 ; 805004B0: bne a2, a1, 0x805004a0 / addiu a0, a0, 4
+3C018051 342100C4 ; 805004B8: lui at, 0x8051 / ori at, at, 0xc4
+3C048053 AC240000 ; 805004C0: lui a0, 0x8053 / sw a0, (at)
+8C630000 00000000 ; 805004C8: lw v1, (v1) / nop
+18600017 00000000 ; 805004D0: blez v1, 0x80500530 / nop
+00030900 00411821 ; 805004D8: sll at, v1, 4 / addu v1, v0, at
+8C410000 00000000 ; 805004E0: lw at, (v0) / nop
+00010843 AC810000 ; 805004E8: sra at, at, 1 / sw at, (a0)
+8C410004 00000000 ; 805004F0: lw at, 4(v0) / nop
+00010843 AC810004 ; 805004F8: sra at, at, 1 / sw at, 4(a0)
+24810010 24450010 ; 80500500: addiu at, a0, 0x10 / addiu a1, v0, 0x10
+8C460008 00000000 ; 80500508: lw a2, 8(v0) / nop
+00063043 AC860008 ; 80500510: sra a2, a2, 1 / sw a2, 8(a0)
+8C42000C 00000000 ; 80500518: lw v0, 0xc(v0) / nop
+AC82000C 00202025 ; 80500520: sw v0, 0xc(a0) / move a0, at
+14A3FFED 00A01025 ; 80500528: bne a1, v1, 0x805004e0 / move v0, a1
+3C028020 3C030900 ; 80500530: lui v0, 0x8020 / lui v1, 0x900
+3C012C80 34248080 ; 80500538: lui at, 0x2c80 / ori a0, at, 0x8080
+AC430000 AC440004 ; 80500540: sw v1, (v0) / sw a0, 4(v0)
+24420028 00020C42 ; 80500548: addiu v0, v0, 0x28 / srl at, v0, 0x11
+2C21401F 1420FFFA ; 80500550: sltiu at, at, 0x401f / bnez at, 0x80500540
+00000000 3C018052 ; 80500558: nop / lui at, 0x8052
+34211C00 0201A021 ; 80500560: ori at, at, 0x1c00 / addu s4, s0, at
+3C018007 3439C254 ; 80500568: lui at, 0x8007 / ori t9, at, 0xc254
+02802025 0320F809 ; 80500570: move a0, s4 / jalr t9
+24051900 3C010052 ; 80500578: addiu a1, zero, 0x1900 / lui at, 0x52
+34217FFC 02010821 ; 80500580: ori at, at, 0x7ffc / addu at, s0, at
+3C0200FF 3443FFFF ; 80500588: lui v0, 0xff / ori v1, v0, 0xffff
+8E247FF8 00000000 ; 80500590: lw a0, 0x7ff8(s1) / nop
+00831824 3442FFFC ; 80500598: and v1, a0, v1 / ori v0, v0, 0xfffc
+AE830000 00220824 ; 805005A0: sw v1, (s4) / and at, at, v0
+24130001 24120000 ; 805005A8: addiu s3, zero, 1 / addiu s2, zero, 0
+3C028051 34430180 ; 805005B0: lui v0, 0x8051 / ori v1, v0, 0x180
+92247FFB 00000000 ; 805005B8: lbu a0, 0x7ffb(s1) / nop
+00042600 00810825 ; 805005C0: sll a0, a0, 0x18 / or at, a0, at
+AE217FF8 8EB00004 ; 805005C8: sw at, 0x7ff8(s1) / lw s0, 4(s5)
+AFB50010 8EA10008 ; 805005D0: sw s5, 0x10(sp) / lw at, 8(s5)
+00000000 AC610000 ; 805005D8: nop / sw at, (v1)
+34410020 AFA10048 ; 805005E0: ori at, v0, 0x20 / sw at, 0x48(sp)
+3441017C AFA10044 ; 805005E8: ori at, v0, 0x17c / sw at, 0x44(sp)
+34540178 3C018002 ; 805005F0: ori s4, v0, 0x178 / lui at, 0x8002
+3435005C AFB60014 ; 805005F8: ori s5, at, 0x5c / sw s6, 0x14(sp)
+2ED70001 345E0188 ; 80500600: sltiu s7, s6, 1 / ori fp, v0, 0x188
+24110003 24160001 ; 80500608: addiu s1, zero, 3 / addiu s6, zero, 1
+00120880 8FA20048 ; 80500610: sll at, s2, 2 / lw v0, 0x48(sp)
+00000000 00220821 ; 80500618: nop / addu at, at, v0
+AC300000 8FA10044 ; 80500620: sw s0, (at) / lw at, 0x44(sp)
+00000000 AC300000 ; 80500628: nop / sw s0, (at)
+02A0C825 0320F809 ; 80500630: move t9, s5 / jalr t9
+02802025 2443FFFF ; 80500638: move a0, s4 / addiu v1, v0, -1
+306100FF 2C210004 ; 80500640: andi at, v1, 0xff / sltiu at, at, 4
+14200002 00000000 ; 80500648: bnez at, 0x80500654 / nop
+24030002 16E00003 ; 80500650: addiu v1, zero, 2 / bnez s7, 0x80500664
+00000000 0814019A ; 80500658: nop / j 0x80500668
+24040004 306400FF ; 80500660: addiu a0, zero, 4 / andi a0, v1, 0xff
+00040840 00042880 ; 80500668: sll at, a0, 1 / sll a1, a0, 2
+00A10821 02010821 ; 80500670: addu at, a1, at / addu at, s0, at
+24230060 000408C0 ; 80500678: addiu v1, at, 0x60 / sll at, a0, 3
+00250821 02010821 ; 80500680: addu at, at, a1 / addu at, s0, at
+24240024 081401A8 ; 80500688: addiu a0, at, 0x24 / j 0x805006A0
+24050000 24A50001 ; 80500690: addiu a1, zero, 0 / addiu a1, a1, 1
+10B10022 00000000 ; 80500698: beq a1, s1, 0x80500724 / nop
+00050840 00610821 ; 805006A0: sll at, a1, 1 / addu at, v1, at
+84260000 00000000 ; 805006A8: lh a2, (at) / nop
+18C0FFF8 00000000 ; 805006B0: blez a2, 0x80500694 / nop
+00050880 00810821 ; 805006B8: sll at, a1, 2 / addu at, a0, at
+8C270000 081401B8 ; 805006C0: lw a3, (at) / j 0x805006E0
+00000000 24E70004 ; 805006C8: nop / addiu a3, a3, 4
+24C1FFFE 28C80003 ; 805006D0: addiu at, a2, -2 / slti t0, a2, 3
+1500FFEE 00203025 ; 805006D8: bnez t0, 0x80500694 / move a2, at
+84E90002 00000000 ; 805006E0: lh t1, 2(a3) / nop
+1920FFF8 00000000 ; 805006E8: blez t1, 0x805006cc / nop
+84E80000 00000000 ; 805006F0: lh t0, (a3) / nop
+01094821 081401C4 ; 805006F8: addu t1, t0, t1 / j 0x80500710
+011E5021 25080001 ; 80500700: addu t2, t0, fp / addiu t0, t0, 1
+1109FFF0 254A0001 ; 80500708: beq t0, t1, 0x805006cc / addiu t2, t2, 1
+2D010400 1020FFFB ; 80500710: sltiu at, t0, 0x400 / beqz at, 0x80500704
+00000000 081401C1 ; 80500718: nop / j 0x80500704
+A1530000 2E410001 ; 80500720: sb s3, (t2) / sltiu at, s2, 1
+10200005 00000000 ; 80500728: beqz at, 0x80500740 / nop
+304100FF 24020002 ; 80500730: andi at, v0, 0xff / addiu v0, zero, 2
+00220826 0001B02B ; 80500738: xor at, at, v0 / sltu s6, zero, at
+2EC10001 14200002 ; 80500740: sltiu at, s6, 1 / bnez at, 0x80500750
+24020004 24020008 ; 80500748: addiu v0, zero, 4 / addiu v0, zero, 8
+00500821 8C300000 ; 80500750: addu at, v0, s0 / lw s0, (at)
+00000000 2A01FFFF ; 80500758: nop / slti at, s0, -1
+10200006 26520001 ; 80500760: beqz at, 0x8050077c / addiu s2, s2, 1
+24020011 1642FFA8 ; 80500768: addiu v0, zero, 0x11 / bne s2, v0, 0x80500610
+00000000 081401E0 ; 80500770: nop / j 0x80500780
+00000000 02401025 ; 80500778: nop / move v0, s2
+3C018051 3C108051 ; 80500780: lui at, 0x8051 / lui s0, 0x8051
+3421001C AC220000 ; 80500788: ori at, at, 0x1c / sw v0, (at)
+8FB20040 00000000 ; 80500790: lw s2, 0x40(sp) / nop
+8E440044 3C018001 ; 80500798: lw a0, 0x44(s2) / lui at, 0x8001
+3439E9F0 0320F809 ; 805007A0: ori t9, at, 0xe9f0 / jalr t9
+AFB90044 8FB7003C ; 805007A8: sw t9, 0x44(sp) / lw s7, 0x3c(sp)
+00000000 06E000CD ; 805007B0: nop / bltz s7, 0x80500aec
+00000000 27A10054 ; 805007B8: nop / addiu at, sp, 0x54
+AFA10034 2433000C ; 805007C0: sw at, 0x34(sp) / addiu s3, at, 0xc
+8FA10038 00000000 ; 805007C8: lw at, 0x38(sp) / nop
+2436000C 26410014 ; 805007D0: addiu s6, at, 0xc / addiu at, s2, 0x14
+AFA10030 24020000 ; 805007D8: sw at, 0x30(sp) / addiu v0, zero, 0
+36010188 AFA10048 ; 805007E0: ori at, s0, 0x188 / sw at, 0x48(sp)
+3C01FFFF 27A3004C ; 805007E8: lui at, 0xffff / addiu v1, sp, 0x4c
+AFA3002C 342110CD ; 805007F0: sw v1, 0x2c(sp) / ori at, at, 0x10cd
+AFA1001C 3C01FFFE ; 805007F8: sw at, 0x1c(sp) / lui at, 0xfffe
+3421219A AFA10018 ; 80500800: ori at, at, 0x219a / sw at, 0x18(sp)
+3C018001 342140AC ; 80500808: lui at, 0x8001 / ori at, at, 0x40ac
+AFA10028 24110000 ; 80500810: sw at, 0x28(sp) / addiu s1, zero, 0
+08140217 24100000 ; 80500818: j 0x8050085C / addiu s0, zero, 0
+02402825 8FB90028 ; 80500820: move a1, s2 / lw t9, 0x28(sp)
+00000000 0320F809 ; 80500828: nop / jalr t9
+00E03025 8E440044 ; 80500830: move a2, a3 / lw a0, 0x44(s2)
+8FB90044 00000000 ; 80500838: lw t9, 0x44(sp) / nop
+0320F809 00000000 ; 80500840: jalr t9 / nop
+02A08025 02808825 ; 80500848: move s0, s5 / move s1, s4
+26D6009C 129700A5 ; 80500850: addiu s6, s6, 0x9c / beq s4, s7, 0x80500aec
+26820001 0040A025 ; 80500858: addiu v0, s4, 1 / move s4, v0
+0057082A 10200061 ; 80500860: slt at, v0, s7 / beqz at, 0x805009ec
+24150000 8FA10048 ; 80500868: addiu s5, zero, 0 / lw at, 0x48(sp)
+00000000 02811021 ; 80500870: nop / addu v0, s4, at
+90410000 00000000 ; 80500878: lbu at, (v0) / nop
+10200057 00000000 ; 80500880: beqz at, 0x805009e0 / nop
+A0400000 02C01025 ; 80500888: sb zero, (v0) / move v0, s6
+8FA30030 8FA40034 ; 80500890: lw v1, 0x30(sp) / lw a0, 0x34(sp)
+8C410000 8C650000 ; 80500898: lw at, (v0) / lw a1, (v1)
+00000000 00A10821 ; 805008A0: nop / addu at, a1, at
+AC810000 24420004 ; 805008A8: sw at, (a0) / addiu v0, v0, 4
+24840004 1493FFF8 ; 805008B0: addiu a0, a0, 4 / bne a0, s3, 0x80500898
+24630004 8FB70058 ; 805008B8: addiu v1, v1, 4 / lw s7, 0x58(sp)
+00000000 00170B80 ; 805008C0: nop / sll at, s7, 0xe
+3C02FFFF 00220824 ; 805008C8: lui v0, 0xffff / and at, at, v0
+8FBE0054 00000000 ; 805008D0: lw fp, 0x54(sp) / nop
+001E1082 3042FFFF ; 805008D8: srl v0, fp, 2 / andi v0, v0, 0xffff
+00222025 8FB2005C ; 805008E0: or a0, at, v0 / lw s2, 0x5c(sp)
+8FA6002C 0C140000 ; 805008E8: lw a2, 0x2c(sp) / jal 0x80500000
+00122883 8FA20050 ; 805008F0: sra a1, s2, 2 / lw v0, 0x50(sp)
+00000000 2441BBCE ; 805008F8: nop / addiu at, v0, -0x4432
+2C21B79B 14200030 ; 80500900: sltiu at, at, -0x4865 / bnez at, 0x805009c8
+24150000 8FA3001C ; 80500908: addiu s5, zero, 0 / lw v1, 0x1c(sp)
+00000000 02430821 ; 80500910: nop / addu at, s2, v1
+8FA40018 00000000 ; 80500918: lw a0, 0x18(sp) / nop
+0024082B 14200028 ; 80500920: sltu at, at, a0 / bnez at, 0x805009c8
+00000000 02E30821 ; 80500928: nop / addu at, s7, v1
+0024082B 14200024 ; 80500930: sltu at, at, a0 / bnez at, 0x805009c8
+00000000 03C30821 ; 80500938: nop / addu at, fp, v1
+0024082B 14200020 ; 80500940: sltu at, at, a0 / bnez at, 0x805009c8
+00000000 8FA1004C ; 80500948: nop / lw at, 0x4c(sp)
+00000000 00011FC3 ; 80500950: nop / sra v1, at, 0x1f
+00230826 00022043 ; 80500958: xor at, at, v1 / sra a0, v0, 1
+00230823 00441821 ; 80500960: subu at, at, v1 / addu v1, v0, a0
+2463081B 0061082B ; 80500968: addiu v1, v1, 0x81b / sltu at, v1, at
+14200015 00000000 ; 80500970: bnez at, 0x805009c8 / nop
+3C01FFFF 3423219A ; 80500978: lui at, 0xffff / ori v1, at, 0x219a
+264190CD 0023082B ; 80500980: addiu at, s2, -0x6f33 / sltu at, at, v1
+1420000F 24150003 ; 80500988: bnez at, 0x805009c8 / addiu s5, zero, 3
+26E190CD 0023082B ; 80500990: addiu at, s7, -0x6f33 / sltu at, at, v1
+1420000B 00000000 ; 80500998: bnez at, 0x805009c8 / nop
+27C190CD 0023082B ; 805009A0: addiu at, fp, -0x6f33 / sltu at, at, v1
+14200007 00000000 ; 805009A8: bnez at, 0x805009c8 / nop
+28411BCC 10200004 ; 805009B0: slti at, v0, 0x1bcc / beqz at, 0x805009c8
+00000000 24011387 ; 805009B8: nop / addiu at, zero, 0x1387
+0022082A 24350001 ; 805009C0: slt at, at, v0 / addiu s5, at, 1
+8FB20040 8FB7003C ; 805009C8: lw s2, 0x40(sp) / lw s7, 0x3c(sp)
+12B0FF9F 00000000 ; 805009D0: beq s5, s0, 0x80500850 / nop
+0814027B 00000000 ; 805009D8: j 0x805009EC / nop
+24150000 12B0FF9A ; 805009E0: addiu s5, zero, 0 / beq s5, s0, 0x80500850
+00000000 12000016 ; 805009E8: nop / beqz s0, 0x80500a48
+00000000 00110880 ; 805009F0: nop / sll at, s1, 2
+00111140 00410823 ; 805009F8: sll v0, s1, 5 / subu at, v0, at
+001111C0 00410821 ; 80500A00: sll v0, s1, 7 / addu at, v0, at
+8FA20038 00000000 ; 80500A08: lw v0, 0x38(sp) / nop
+00222021 24010002 ; 80500A10: addu a0, at, v0 / addiu at, zero, 2
+1201FF81 02913823 ; 80500A18: beq s0, at, 0x80500820 / subu a3, s4, s1
+24020001 1602000B ; 80500A20: addiu v0, zero, 1 / bne s0, v0, 0x80500a54
+00000000 3C018001 ; 80500A28: nop / lui at, 0x8001
+34394AD4 8FA60020 ; 80500A30: ori t9, at, 0x4ad4 / lw a2, 0x20(sp)
+0320F809 02402825 ; 80500A38: jalr t9 / move a1, s2
+0814020D 00000000 ; 80500A40: j 0x80500834 / nop
+02A08025 08140214 ; 80500A48: move s0, s5 / j 0x80500850
+02808825 3C038009 ; 80500A50: move s1, s4 / lui v1, 0x8009
+34714A10 8E250000 ; 80500A58: ori s1, v1, 0x4a10 / lw a1, (s1)
+00000000 AFA50024 ; 80500A60: nop / sw a1, 0x24(sp)
+34774C6C 86E10000 ; 80500A68: ori s7, v1, 0x4c6c / lh at, (s7)
+3C128051 AE420000 ; 80500A70: lui s2, 0x8051 / sw v0, (s2)
+347E4ADC 00011080 ; 80500A78: ori fp, v1, 0x4adc / sll v0, at, 2
+005E1021 8C430000 ; 80500A80: addu v0, v0, fp / lw v1, (v0)
+00010BC0 36500004 ; 80500A88: sll at, at, 0xf / ori s0, s2, 4
+AE030000 3C038052 ; 80500A90: sw v1, (s0) / lui v1, 0x8052
+00230821 36450068 ; 80500A98: addu at, at, v1 / ori a1, s2, 0x68
+364300B8 AC410000 ; 80500AA0: ori v1, s2, 0xb8 / sw at, (v0)
+AE230000 8FB90028 ; 80500AA8: sw v1, (s1) / lw t9, 0x28(sp)
+00000000 0320F809 ; 80500AB0: nop / jalr t9
+00E03025 8FA10024 ; 80500AB8: move a2, a3 / lw at, 0x24(sp)
+00000000 AE210000 ; 80500AC0: nop / sw at, (s1)
+AE400000 86E10000 ; 80500AC8: sw zero, (s2) / lh at, (s7)
+8FB20040 00010880 ; 80500AD0: lw s2, 0x40(sp) / sll at, at, 2
+003E0821 8FB7003C ; 80500AD8: addu at, at, fp / lw s7, 0x3c(sp)
+8E020000 0814020D ; 80500AE0: lw v0, (s0) / j 0x80500834
+AC220000 8FA10014 ; 80500AE8: sw v0, (at) / lw at, 0x14(sp)
+00000000 1020000E ; 80500AF0: nop / beqz at, 0x80500b30
+00000000 8FB00060 ; 80500AF8: nop / lw s0, 0x60(sp)
+8FB10064 8FB20068 ; 80500B00: lw s1, 0x64(sp) / lw s2, 0x68(sp)
+8FB3006C 8FB40070 ; 80500B08: lw s3, 0x6c(sp) / lw s4, 0x70(sp)
+8FB50074 8FB60078 ; 80500B10: lw s5, 0x74(sp) / lw s6, 0x78(sp)
+8FB7007C 8FBE0080 ; 80500B18: lw s7, 0x7c(sp) / lw fp, 0x80(sp)
+8FBF0084 00000000 ; 80500B20: lw ra, 0x84(sp) / nop
+03E00008 27BD0088 ; 80500B28: jr ra / addiu sp, sp, 0x88
+3C018009 34213E56 ; 80500B30: lui at, 0x8009 / ori at, at, 0x3e56
+94210000 00000000 ; 80500B38: lhu at, (at) / nop
+1020FFEE 00000000 ; 80500B40: beqz at, 0x80500afc / nop
+3C018002 3439005C ; 80500B48: lui at, 0x8002 / ori t9, at, 0x5c
+8FA40010 0320F809 ; 80500B50: lw a0, 0x10(sp) / jalr t9
+00000000 305000FF ; 80500B58: nop / andi s0, v0, 0xff
+2601FFFD 2C21FFFE ; 80500B60: addiu at, s0, -3 / sltiu at, at, -2
+1420FFE4 00000000 ; 80500B68: bnez at, 0x80500afc / nop
+24010001 02010826 ; 80500B70: addiu at, zero, 1 / xor at, s0, at
+2C210001 14200002 ; 80500B78: sltiu at, at, 1 / bnez at, 0x80500b88
+24030086 24030088 ; 80500B80: addiu v1, zero, 0x86 / addiu v1, zero, 0x88
+8FB10010 00000000 ; 80500B88: lw s1, 0x10(sp) / nop
+8E220004 00000000 ; 80500B90: lw v0, 4(s1) / nop
+00430821 84230000 ; 80500B98: addu at, v0, v1 / lh v1, (at)
+2401FFFF 1061000E ; 80500BA0: addiu at, zero, -1 / beq v1, at, 0x80500be0
+00000000 00030880 ; 80500BA8: nop / sll at, v1, 2
+00031140 00410823 ; 80500BB0: sll v0, v1, 5 / subu at, v0, at
+000311C0 00410821 ; 80500BB8: sll v0, v1, 7 / addu at, v0, at
+8FA20038 00000000 ; 80500BC0: lw v0, 0x38(sp) / nop
+00222021 3C018006 ; 80500BC8: addu a0, at, v0 / lui at, 0x8006
+34394630 0320F809 ; 80500BD0: ori t9, at, 0x4630 / jalr t9
+02402825 8E220004 ; 80500BD8: move a1, s2 / lw v0, 4(s1)
+24010001 02010826 ; 80500BE0: addiu at, zero, 1 / xor at, s0, at
+2C210001 14200002 ; 80500BE8: sltiu at, at, 1 / bnez at, 0x80500bf8
+2403007E 24030080 ; 80500BF0: addiu v1, zero, 0x7e / addiu v1, zero, 0x80
+00430821 84220000 ; 80500BF8: addu at, v0, v1 / lh v0, (at)
+2401FFFF 1041FFBD ; 80500C00: addiu at, zero, -1 / beq v0, at, 0x80500afc
+00000000 00020880 ; 80500C08: nop / sll at, v0, 2
+00021940 00610823 ; 80500C10: sll v1, v0, 5 / subu at, v1, at
+000211C0 00410821 ; 80500C18: sll v0, v0, 7 / addu at, v0, at
+8FA20038 00000000 ; 80500C20: lw v0, 0x38(sp) / nop
+00222021 3C018006 ; 80500C28: addu a0, at, v0 / lui at, 0x8006
+34394AA0 0320F809 ; 80500C30: ori t9, at, 0x4aa0 / jalr t9
+02402825 081402BF ; 80500C38: move a1, s2 / j 0x80500AFC
+# track_outside
+00000000 27BDFFF8 ; 80500C40: nop / addiu sp, sp, -8
+AFBF0004 0C140096 ; 80500C48: sw ra, 4(sp) / jal 0x80500258
+24060001 8FBF0004 ; 80500C50: addiu a2, zero, 1 / lw ra, 4(sp)
+00000000 03E00008 ; 80500C58: nop / jr ra
+# merge_scenery
+27BD0008 3C028051 ; 80500C60: addiu sp, sp, 8 / lui v0, 0x8051
+34410020 8C210000 ; 80500C68: ori at, v0, 0x20 / lw at, (at)
+00000000 1424004A ; 80500C70: nop / bne at, a0, 0x80500da0
+00000000 3441001C ; 80500C78: nop / ori at, v0, 0x1c
+8C290000 00000000 ; 80500C80: lw t1, (at) / nop
+1920003D 00000000 ; 80500C88: blez t1, 0x80500d80 / nop
+24020000 3C018051 ; 80500C90: addiu v0, zero, 0 / lui at, 0x8051
+34230020 3424001C ; 80500C98: ori v1, at, 0x20 / ori a0, at, 0x1c
+34250588 24060001 ; 80500CA0: ori a1, at, 0x588 / addiu a2, zero, 1
+34270D88 08140332 ; 80500CA8: ori a3, at, 0xd88 / j 0x80500CC8
+24080000 8C890000 ; 80500CB0: addiu t0, zero, 0 / lw t1, (a0)
+25080001 0109082A ; 80500CB8: addiu t0, t0, 1 / slt at, t0, t1
+10200020 00000000 ; 80500CC0: beqz at, 0x80500d44 / nop
+00080880 00230821 ; 80500CC8: sll at, t0, 2 / addu at, at, v1
+8C2A0000 00000000 ; 80500CD0: lw t2, (at) / nop
+854B0020 00000000 ; 80500CD8: lh t3, 0x20(t2) / nop
+1960FFF5 00000000 ; 80500CE0: blez t3, 0x80500cb8 / nop
+000B0840 8D49001C ; 80500CE8: sll at, t3, 1 / lw t1, 0x1c(t2)
+08140341 01215021 ; 80500CF0: j 0x80500D04 / addu t2, t1, at
+25290002 112AFFED ; 80500CF8: addiu t1, t1, 2 / beq t1, t2, 0x80500cb4
+00000000 952B0000 ; 80500D00: nop / lhu t3, (t1)
+00000000 2D610800 ; 80500D08: nop / sltiu at, t3, 0x800
+1020FFF9 00000000 ; 80500D10: beqz at, 0x80500cf8 / nop
+01656021 91810000 ; 80500D18: addu t4, t3, a1 / lbu at, (t4)
+00000000 1420FFF4 ; 80500D20: nop / bnez at, 0x80500cf8
+00000000 A1860000 ; 80500D28: nop / sb a2, (t4)
+00020840 00270821 ; 80500D30: sll at, v0, 1 / addu at, at, a3
+A42B0000 0814033E ; 80500D38: sh t3, (at) / j 0x80500CF8
+24420001 1840000F ; 80500D40: addiu v0, v0, 1 / blez v0, 0x80500d84
+00000000 3C018051 ; 80500D48: nop / lui at, 0x8051
+34230D88 00022040 ; 80500D50: ori v1, at, 0xd88 / sll a0, v0, 1
+00832021 34250588 ; 80500D58: addu a0, a0, v1 / ori a1, at, 0x588
+84610000 00000000 ; 80500D60: lh at, (v1) / nop
+00250821 24630002 ; 80500D68: addu at, at, a1 / addiu v1, v1, 2
+1464FFFB A0200000 ; 80500D70: bne v1, a0, 0x80500d60 / sb zero, (at)
+08140361 00000000 ; 80500D78: j 0x80500D84 / nop
+24020000 3C018051 ; 80500D80: addiu v0, zero, 0 / lui at, 0x8051
+342300F4 34240D88 ; 80500D88: ori v1, at, 0xf4 / ori a0, at, 0xd88
+AC640000 342300F8 ; 80500D90: sw a0, (v1) / ori v1, at, 0xf8
+A4620000 342400D8 ; 80500D98: sh v0, (v1) / ori a0, at, 0xd8
+03E00008 00801025 ; 80500DA0: jr ra / move v0, a0
+# draw_object
+27BDFFD8 AFBF0024 ; 80500DA8: addiu sp, sp, -0x28 / sw ra, 0x24(sp)
+AFB40020 AFB3001C ; 80500DB0: sw s4, 0x20(sp) / sw s3, 0x1c(sp)
+AFB20018 AFB10014 ; 80500DB8: sw s2, 0x18(sp) / sw s1, 0x14(sp)
+AFB00010 8C940034 ; 80500DC0: sw s0, 0x10(sp) / lw s4, 0x34(a0)
+00000000 00F40823 ; 80500DC8: nop / subu at, a3, s4
+24027FFF 0041082A ; 80500DD0: addiu v0, zero, 0x7fff / slt at, v0, at
+14200009 00E08025 ; 80500DD8: bnez at, 0x80500e00 / move s0, a3
+00808825 00A09025 ; 80500DE0: move s1, a0 / move s2, a1
+3C198001 0320F809 ; 80500DE8: lui t9, 0x8001 / jalr t9
+00C09825 02202025 ; 80500DF0: move s3, a2 / move a0, s1
+02402825 02603025 ; 80500DF8: move a1, s2 / move a2, s3
+02900821 28217D00 ; 80500E00: addu at, s4, s0 / slti at, at, 0x7d00
+1420001B 00000000 ; 80500E08: bnez at, 0x80500e78 / nop
+3C018009 34304C6C ; 80500E10: lui at, 0x8009 / ori s0, at, 0x4c6c
+86020000 3C118051 ; 80500E18: lh v0, (s0) / lui s1, 0x8051
+24030001 AE230000 ; 80500E20: addiu v1, zero, 1 / sw v1, (s1)
+34324ADC 00020880 ; 80500E28: ori s2, at, 0x4adc / sll at, v0, 2
+00320821 8C230000 ; 80500E30: addu at, at, s2 / lw v1, (at)
+36330004 AE630000 ; 80500E38: ori s3, s1, 4 / sw v1, (s3)
+000213C0 3C038052 ; 80500E40: sll v0, v0, 0xf / lui v1, 0x8052
+00431021 3C198001 ; 80500E48: addu v0, v0, v1 / lui t9, 0x8001
+0320F809 AC220000 ; 80500E50: jalr t9 / sw v0, (at)
+AE200000 86010000 ; 80500E58: sw zero, (s1) / lh at, (s0)
+00000000 00010880 ; 80500E60: nop / sll at, at, 2
+00320821 8E620000 ; 80500E68: addu at, at, s2 / lw v0, (s3)
+00000000 AC220000 ; 80500E70: nop / sw v0, (at)
+8FB00010 8FB10014 ; 80500E78: lw s0, 0x10(sp) / lw s1, 0x14(sp)
+8FB20018 8FB3001C ; 80500E80: lw s2, 0x18(sp) / lw s3, 0x1c(sp)
+8FB40020 8FBF0024 ; 80500E88: lw s4, 0x20(sp) / lw ra, 0x24(sp)
+00000000 03E00008 ; 80500E90: nop / jr ra
+27BD0028 04170001 ; 80500E98: addiu sp, sp, 0x28 / 0x04170001
+# Track, inside view: merged lists, all at the highest detail
+AA01F4FC 00000002
+27BDFFC0 0814008E ; 8001F4FC: addiu sp, sp, -0x40 -> j 0x80500238
+AFB10034 00000000 ; 8001F500: sw s1, 0x34(sp) -> nop
+# Track, outside view: the same
+AA01FD10 00000002
+27BDFFE0 08140311 ; 8001FD10: addiu sp, sp, -0x20 -> j 0x80500C44
+AFB10014 00000000 ; 8001FD14: sw s1, 0x14(sp) -> nop
+# Scenery: merged list, no depth limit
+AA020208 00000002
+8EF30004 0C14000A ; 80020208: lw s3, 4(s7) -> jal 0x80500028
+00000000 00000000 ; 8002020C: nop -> nop
+# Scenery: draw what is far away at half scale
+AA0203D0 00000001
+0C004000 0C140016 ; 800203D0: jal 0x80010000 -> jal 0x80500058
+# Models: half scale
+AA010044 00000001
+0C007A7C 0C14001A ; 80010044: jal 0x8001E9F0 -> jal 0x80500068
+# Sprites: half scale
+AA010B20 00000002
+200C00A0 0C14005B ; 80010B20: addi t4, zero, 0xa0 -> jal 0x8050016C
+004C0019 00000000 ; 80010B24: multu v0, t4 -> nop
+# Sprites: half scale
+AA010D84 00000002
+200C00A0 0C14005B ; 80010D84: addi t4, zero, 0xa0 -> jal 0x8050016C
+004C0019 00000000 ; 80010D88: multu v0, t4 -> nop
+# Sprites: half scale
+AA0118F0 00000002
+200C00A0 0C14005B ; 800118F0: addi t4, zero, 0xa0 -> jal 0x8050016C
+004C0019 00000000 ; 800118F4: multu v0, t4 -> nop
+# Sprites: half scale
+AA011B54 00000002
+200C00A0 0C14005B ; 80011B54: addi t4, zero, 0xa0 -> jal 0x8050016C
+004C0019 00000000 ; 80011B58: multu v0, t4 -> nop
+# Ships: draw them to 32000 instead of 9600
+AA021D1C 00000001
+2A0204B0 2A020FA0 ; 80021D1C: slti v0, s0, 0x4b0 -> slti v0, s0, 0xfa0
+# The same
+AA021D28 00000001
+2A0204B0 2A020FA0 ; 80021D28: slti v0, s0, 0x4b0 -> slti v0, s0, 0xfa0
+# Ships: the visible flag still ends at 23200
+AA021D54 00000002
+86220000 08140061 ; 80021D54: lh v0, (s1) -> j 0x80500184
+8FA80040 00000000 ; 80021D58: lw t0, 0x40(sp) -> nop
+# Ships: draw them up to 20 sections away instead of 10
+AA021E58 00000001
+24820027 2482004F ; 80021E58: addiu v0, a0, 0x27 -> addiu v0, a0, 0x4f
+# The same
+AA021E60 00000001
+24820027 2482004F ; 80021E60: addiu v0, a0, 0x27 -> addiu v0, a0, 0x4f
+# The same
+AA021E68 00000001
+2C42004F 2C42009F ; 80021E68: sltiu v0, v0, 0x4f -> sltiu v0, v0, 0x9f
