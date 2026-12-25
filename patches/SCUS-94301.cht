@@ -568,8 +568,7 @@ AA03C764 00000001
 # Menu: draw the extra pictures and flip
 AA048EA0 00000001
 0C0068F2 0C003087 ; 80048EA0: jal 0x8001A3C8 -> jal 0x8000C21C
-<<<<<<< HEAD
-=======
+
 [Extended Detail]
 Type = Gameshark
 Activation = EndFrame
@@ -899,4 +898,3 @@ AA021E60 00000002
 # Ships: never use the simple model
 AA021ECC 00000001
 14400004 10000004 ; 80021ECC: bnez v0, 0x80021ee0 -> b 0x80021ee0
->>>>>>> Wipeout/Wipeout XL/Wipeout 3 patches
