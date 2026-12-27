@@ -1,0 +1,935 @@
+# Croc 2 (USA) [SLUS-00634]
+[60 FPS]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws an extra frame between the game's 30 Hz updates, with interpolated camera, objects and animations.
+Requires = Frame Rate Common
+ExclusiveGroup = FrameRate
+RequiresRestart = true
+OverrideRAMSize = 8MB
+OverrideCPUOverclock = 300
+ForceVSyncTimeoutScaling = true
+# Only with 8 MB RAM: this word mirrors game code with 2 MB.
+A4210DE4 00000000
+# Only with the game's main program loaded.
+A4010DE4 8F821F40
+# Pictures per update.
+9000DF7C 00000002
+
+[120 FPS]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws three extra frames between the game's 30 Hz updates, with interpolated camera, objects and animations.
+Requires = Frame Rate Common
+ExclusiveGroup = FrameRate
+RequiresRestart = true
+OverrideRAMSize = 8MB
+OverrideVideoTiming = NTSC120
+OverrideCPUOverclock = 600
+ForceVSyncTimeoutScaling = true
+# Only with 8 MB RAM: this word mirrors game code with 2 MB.
+A4210DE4 00000000
+# Only with the game's main program loaded.
+A4010DE4 8F821F40
+# Pictures per update.
+9000DF7C 00000004
+# VSync: count 60 Hz vblanks.
+AA0502BC 00000002
+3C028007 080033BF ; 800502BC: lui $2, 32775 -> j 0x8000cefc
+8C42873C 00000000 ; 800502C0: lw $2, -30916($2) -> nop
+# Vblank handler: every other vblank, i.e. 60 Hz.
+AA010AF4 00000002
+8F821F40 080033E5 ; 80010AF4: lw $2, 8000($gp) -> j 0x8000cf94
+3C038007 00000000 ; 80010AF8: lui $3, 32775 -> nop
+
+[Extended Draw Distance]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws the level and objects up to four times further away, and moves the fog back to match.
+RequiresRestart = true
+OverrideRAMSize = 8MB
+OverrideCPUOverclock = 300
+OverrideCPUOverclockWith = 60 FPS:600
+OverrideCPUOverclockWith = 120 FPS:1200
+ForceVSyncTimeoutScaling = true
+# Only with 8 MB RAM: this word mirrors game code with 2 MB.
+A4210DE4 00000000
+# Only with the game's main program loaded.
+A4010DE4 8F821F40
+# Code, in free BIOS RAM.
+A900DC00 00000074
+# Hook 0x80015010 (start of a picture): scale the distances and use the larger buffers.
+3C088040 3C098007 ; 8000DC00: lui $8, 0x8040 | lui $9, 0x8007
+AD2821B4 3C088046 ; 8000DC08: sw $8, 0x21b4($9) | lui $8, 0x8046
+AD2821B8 8F8A27E0 ; 8000DC10: sw $8, 0x21b8($9) | lw $10, 0x27e0($gp)
+3C198058 2D4A0002 ; 8000DC18: lui $25, 0x8058 | sltiu $10, $10, 0x2
+1540002A 3C088059 ; 8000DC20: bnez $10, 0x8000dccc | lui $8, 0x8059
+AD2827C0 8D282728 ; 8000DC28: sw $8, 0x27c0($9) | lw $8, 0x2728($9)
+8F2A07F0 8D2B268C ; 8000DC30: lw $10, 0x7f0($25) | lw $11, 0x268c($9)
+110A0024 252C2710 ; 8000DC38: beq $8, $10, 0x8000dccc | addiu $12, $9, 0x2710
+AF2B07F4 252D27B8 ; 8000DC40: sw $11, 0x7f4($25) | addiu $13, $9, 0x27b8
+252E2728 240F0002 ; 8000DC48: addiu $14, $9, 0x2728 | addiu $15, $0, 0x2
+# Four times the distance, up to what the depth range allows. The fog takes twice as long to build up.
+8DC80000 3418F000 ; 8000DC50: lw $8, 0x0($14) | ori $24, $0, 0xf000
+0118502B 11400013 ; 8000DC58: sltu $10, $8, $24 | beqz $10, 0x8000dcac
+00084080 0118502B ; 8000DC60: sll $8, $8, 0x2 | sltu $10, $8, $24
+15400002 00000000 ; 8000DC68: bnez $10, 0x8000dc74 | nop
+03004025 8DAA0000 ; 8000DC70: move $8, $24 | lw $10, 0x0($13)
+ADC80000 254A0002 ; 8000DC78: sw $8, 0x0($14) | addiu $10, $10, 0x2
+ADAA0000 314B0001 ; 8000DC80: sw $10, 0x0($13) | andi $11, $10, 0x1
+256B0002 000A5042 ; 8000DC88: addiu $11, $11, 0x2 | srl $10, $10, 0x1
+254A0008 014B5804 ; 8000DC90: addiu $10, $10, 0x8 | sllv $11, $11, $10
+010B4023 05010002 ; 8000DC98: subu $8, $8, $11 | bgez $8, 0x8000dca8
+00000000 00004025 ; 8000DCA0: nop | move $8, $0
+AD880000 252C24F4 ; 8000DCA8: sw $8, 0x0($12) | addiu $12, $9, 0x24f4
+252D27B4 25EFFFFF ; 8000DCB0: addiu $13, $9, 0x27b4 | addiu $15, $15, -0x1
+15E0FFE5 252E268C ; 8000DCB8: bnez $15, 0x8000dc50 | addiu $14, $9, 0x268c
+8D282728 00000000 ; 8000DCC0: lw $8, 0x2728($9) | nop
+AF2807F0 27BDFFE8 ; 8000DCC8: sw $8, 0x7f0($25) | addiu $sp, $sp, -0x18
+08005406 AFB00010 ; 8000DCD0: j 0x80015018 | sw $16, 0x10($sp)
+# Hook 0x8003C678: the level's distances have been set.
+3C028058 14E00003 ; 8000DCD8: lui $2, 0x8058 | bnez $7, 0x8000dcec
+AC4007F0 0800F1A0 ; 8000DCE0: sw $0, 0x7f0($2) | j 0x8003c680
+00000000 0800F1A2 ; 8000DCE8: nop | j 0x8003c688
+# Hook 0x80019764: v0 = 1 if the object is too far away to draw, sp+0x38 = distance from the camera.
+# The game marks distant objects to put them to sleep. Keep doing so at the original distance.
+00000000 14400012 ; 8000DCF0: nop | bnez $2, 0x8000dd40
+8F8227E0 8FA40038 ; 8000DCF8: lw $2, 0x27e0($gp) | lw $4, 0x38($sp)
+1040000D 8FA5003C ; 8000DD00: beqz $2, 0x8000dd38 | lw $5, 0x3c($sp)
+8FA60040 AFBFFFF8 ; 8000DD08: lw $6, 0x40($sp) | sw $ra, -0x8($sp)
+0C003765 00000000 ; 8000DD10: jal 0x8000dd94 | nop
+8FBFFFF8 10400006 ; 8000DD18: lw $ra, -0x8($sp) | beqz $2, 0x8000dd38
+8FA60104 00000000 ; 8000DD20: lw $6, 0x104($sp) | nop
+8CC200D4 00000000 ; 8000DD28: lw $2, 0xd4($6) | nop
+34428000 ACC200D4 ; 8000DD30: ori $2, $2, 0x8000 | sw $2, 0xd4($6)
+080065E2 00000000 ; 8000DD38: j 0x80019788 | nop
+080065DB 00000000 ; 8000DD40: j 0x8001976c | nop
+# Hook 0x8001E824: the same for flat objects. t8 = object, sp+0x60 = distance.
+14400010 8F8227E0 ; 8000DD48: bnez $2, 0x8000dd8c | lw $2, 0x27e0($gp)
+8FA40060 1040000B ; 8000DD50: lw $4, 0x60($sp) | beqz $2, 0x8000dd84
+8FA50064 8FA60068 ; 8000DD58: lw $5, 0x64($sp) | lw $6, 0x68($sp)
+AFBFFFF8 0C003765 ; 8000DD60: sw $ra, -0x8($sp) | jal 0x8000dd94
+00000000 8FBFFFF8 ; 8000DD68: nop | lw $ra, -0x8($sp)
+10400004 8F0200D4 ; 8000DD70: beqz $2, 0x8000dd84 | lw $2, 0xd4($24)
+00000000 34428000 ; 8000DD78: nop | ori $2, $2, 0x8000
+AF0200D4 08007A10 ; 8000DD80: sw $2, 0xd4($24) | j 0x8001e840
+00000000 08007A0B ; 8000DD88: nop | j 0x8001e82c
+# v0 = 1 if a0, a1 or a2 is beyond the original distance. Uses v1, a3.
+00000000 3C038058 ; 8000DD90: nop | lui $3, 0x8058
+8C6307F4 00000000 ; 8000DD98: lw $3, 0x7f4($3) | nop
+24630800 00033840 ; 8000DDA0: addiu $3, $3, 0x800 | sll $7, $3, 0x1
+00832021 00E4102B ; 8000DDA8: addu $4, $4, $3 | sltu $2, $7, $4
+00A32821 00E5282B ; 8000DDB0: addu $5, $5, $3 | sltu $5, $7, $5
+00451025 00C33021 ; 8000DDB8: or $2, $2, $5 | addu $6, $6, $3
+00E6302B 03E00008 ; 8000DDC0: sltu $6, $7, $6 | jr $ra
+00461025 00000000 ; 8000DDC8: or $2, $2, $6 | nop
+# Start of a picture.
+AA015010 00000002
+27BDFFE8 08003700 ; 80015010: addiu $sp, $sp, -24 -> j 0x8000dc00
+AFB00010 00000000 ; 80015014: sw $16, 16($sp) -> nop
+# Level distances set.
+AA03C678 00000002
+14E00003 08003736 ; 8003C678: bnez $7, 16 -> j 0x8000dcd8
+00000000 00000000 ; 8003C67C: nop -> nop
+# Object distance check.
+AA019764 00000002
+10400008 0800373D ; 80019764: beqz $2, 36 -> j 0x8000dcf4
+00000000 00000000 ; 80019768: nop -> nop
+# Flat object distance check.
+AA01E824 00000002
+10400006 08003752 ; 8001E824: beqz $2, 28 -> j 0x8000dd48
+00000000 00000000 ; 8001E828: nop -> nop
+# Up to 512 visible map pieces instead of 128.
+AA020CC0 00000001
+2C620080 2C620200 ; 80020CC0: sltiu $2, $3, 128 -> sltiu $2, $3, 512
+
+[PGXP Without CPU Mode]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Lets the GTE do the vertical scaling which the game does on the CPU, so that PGXP works with its CPU mode disabled. Reduces the load on slower PCs.
+RequiresRestart = true
+OverridePGXPCPUMode = false
+# Only with the game's main program loaded.
+A4010DE4 8F821F40
+# Code, in free BIOS RAM.
+A900DE00 0000002E
+# Hook 0x80014C50: the game projects to 384 lines and scales Y to 240 afterwards. Scale the camera's Y row
+# instead, which every matrix based on the camera inherits, and move the centre of the screen to line 120.
+27BDFFE8 AFBF0014 ; 8000DE00: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+0C014BA8 00000000 ; 8000DE08: jal 0x80052ea0 | nop
+87A8002E 87A90030 ; 8000DE10: lh $8, 0x2e($sp) | lh $9, 0x30($sp)
+87AA0032 00085880 ; 8000DE18: lh $10, 0x32($sp) | sll $11, $8, 0x2
+010B4021 25080004 ; 8000DE20: addu $8, $8, $11 | addiu $8, $8, 0x4
+000840C3 00095880 ; 8000DE28: sra $8, $8, 0x3 | sll $11, $9, 0x2
+012B4821 25290004 ; 8000DE30: addu $9, $9, $11 | addiu $9, $9, 0x4
+000948C3 000A5880 ; 8000DE38: sra $9, $9, 0x3 | sll $11, $10, 0x2
+014B5021 254A0004 ; 8000DE40: addu $10, $10, $11 | addiu $10, $10, 0x4
+000A50C3 A7A8002E ; 8000DE48: sra $10, $10, 0x3 | sh $8, 0x2e($sp)
+A7A90030 A7AA0032 ; 8000DE50: sh $9, 0x30($sp) | sh $10, 0x32($sp)
+3C080078 48C8C800 ; 8000DE58: lui $8, 0x78 |
+8FBF0014 00000000 ; 8000DE60: lw $ra, 0x14($sp) | nop
+03E00008 27BD0018 ; 8000DE68: jr $ra | addiu $sp, $sp, 0x18
+# Hook 0x8001E9DC: flat objects face the screen, so their matrix doesn't come from the camera.
+# a1 = sine, a2 = cosine.
+00051080 00451021 ; 8000DE70: sll $2, $5, 0x2 | addu $2, $2, $5
+24420004 000210C3 ; 8000DE78: addiu $2, $2, 0x4 | sra $2, $2, 0x3
+A7A2003E 00061080 ; 8000DE80: sh $2, 0x3e($sp) | sll $2, $6, 0x2
+00461021 24420004 ; 8000DE88: addu $2, $2, $6 | addiu $2, $2, 0x4
+000210C3 08007A79 ; 8000DE90: sra $2, $2, 0x3 | j 0x8001e9e4
+# Hook 0x80047220: the same for sprite particles. a3 = size.
+A7A20040 00071880 ; 8000DE98: sh $2, 0x40($sp) | sll $3, $7, 0x2
+00671821 24630004 ; 8000DEA0: addu $3, $3, $7 | addiu $3, $3, 0x4
+000318C3 08011C8A ; 8000DEA8: sra $3, $3, 0x3 | j 0x80047228
+A7A30060 00000000 ; 8000DEB0: sh $3, 0x60($sp) | nop
+# Camera rotation.
+AA014C50 00000001
+0C014BA8 0C003780 ; 80014C50: jal 0x80052ea0 -> jal 0x8000de00
+# Flat objects.
+AA01E9DC 00000002
+A7A5003E 0800379C ; 8001E9DC: sh $5, 62($sp) -> j 0x8000de70
+A7A60040 00000000 ; 8001E9E0: sh $6, 64($sp) -> nop
+# Sprite particles.
+AA047220 00000001
+A7A70060 080037A7 ; 80047220: sh $7, 96($sp) -> j 0x8000de9c
+# Y * 5 / 8 becomes Y (y >> 16 instead of y >> 17 + y >> 19), so the vertex keeps the GTE's value.
+AA01A920 00000002
+000C6C43 000C6C03 ; 8001A920: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001A924: sra $14, $12, 19 -> move $14, $zero
+AA01A944 00000002
+000C6C43 000C6C03 ; 8001A944: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001A948: sra $14, $12, 19 -> move $14, $zero
+AA01A968 00000002
+000C6C43 000C6C03 ; 8001A968: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001A96C: sra $14, $12, 19 -> move $14, $zero
+AA01BC78 00000002
+000C6C43 000C6C03 ; 8001BC78: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001BC7C: sra $14, $12, 19 -> move $14, $zero
+AA01BC9C 00000002
+000C6C43 000C6C03 ; 8001BC9C: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001BCA0: sra $14, $12, 19 -> move $14, $zero
+AA01BCC0 00000002
+000C6C43 000C6C03 ; 8001BCC0: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001BCC4: sra $14, $12, 19 -> move $14, $zero
+AA01D900 00000002
+000C6C43 000C6C03 ; 8001D900: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001D904: sra $14, $12, 19 -> move $14, $zero
+AA01D924 00000002
+000C6C43 000C6C03 ; 8001D924: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001D928: sra $14, $12, 19 -> move $14, $zero
+AA01D948 00000002
+000C6C43 000C6C03 ; 8001D948: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001D94C: sra $14, $12, 19 -> move $14, $zero
+AA01DAF4 00000002
+000C6C43 000C6C03 ; 8001DAF4: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001DAF8: sra $14, $12, 19 -> move $14, $zero
+AA01DB18 00000002
+000C6C43 000C6C03 ; 8001DB18: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001DB1C: sra $14, $12, 19 -> move $14, $zero
+AA01DB3C 00000002
+000C6C43 000C6C03 ; 8001DB3C: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8001DB40: sra $14, $12, 19 -> move $14, $zero
+AA01F4B4 00000002
+000EC443 000EC403 ; 8001F4B4: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 8001F4B8: sra $25, $14, 19 -> move $25, $zero
+AA02025C 00000002
+000C6C43 000C6C03 ; 8002025C: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80020260: sra $14, $12, 19 -> move $14, $zero
+AA020280 00000002
+000C6C43 000C6C03 ; 80020280: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80020284: sra $14, $12, 19 -> move $14, $zero
+AA0202A4 00000002
+000C6C43 000C6C03 ; 800202A4: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 800202A8: sra $14, $12, 19 -> move $14, $zero
+AA02044C 00000002
+000C6C43 000C6C03 ; 8002044C: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80020450: sra $14, $12, 19 -> move $14, $zero
+AA020470 00000002
+000C6C43 000C6C03 ; 80020470: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80020474: sra $14, $12, 19 -> move $14, $zero
+AA020494 00000002
+000C6C43 000C6C03 ; 80020494: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80020498: sra $14, $12, 19 -> move $14, $zero
+AA020560 00000002
+000C6C43 000C6C03 ; 80020560: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80020564: sra $14, $12, 19 -> move $14, $zero
+AA021498 00000002
+000EC443 000EC403 ; 80021498: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 8002149C: sra $25, $14, 19 -> move $25, $zero
+AA021754 00000002
+000EC443 000EC403 ; 80021754: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 80021758: sra $25, $14, 19 -> move $25, $zero
+AA0218BC 00000002
+000EC443 000EC403 ; 800218BC: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 800218C0: sra $25, $14, 19 -> move $25, $zero
+AA023234 00000002
+000C6C43 000C6C03 ; 80023234: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80023238: sra $14, $12, 19 -> move $14, $zero
+AA023258 00000002
+000C6C43 000C6C03 ; 80023258: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8002325C: sra $14, $12, 19 -> move $14, $zero
+AA02327C 00000002
+000C6C43 000C6C03 ; 8002327C: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80023280: sra $14, $12, 19 -> move $14, $zero
+AA023424 00000002
+000C6C43 000C6C03 ; 80023424: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80023428: sra $14, $12, 19 -> move $14, $zero
+AA023448 00000002
+000C6C43 000C6C03 ; 80023448: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8002344C: sra $14, $12, 19 -> move $14, $zero
+AA02346C 00000002
+000C6C43 000C6C03 ; 8002346C: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 80023470: sra $14, $12, 19 -> move $14, $zero
+AA023538 00000002
+000C6C43 000C6C03 ; 80023538: sra $13, $12, 17 -> sra $13, $12, 16
+000C74C3 00007021 ; 8002353C: sra $14, $12, 19 -> move $14, $zero
+AA0425B8 00000002
+000EC443 000EC403 ; 800425B8: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 800425BC: sra $25, $14, 19 -> move $25, $zero
+AA042618 00000002
+000EC443 000EC403 ; 80042618: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 8004261C: sra $25, $14, 19 -> move $25, $zero
+AA042678 00000002
+000EC443 000EC403 ; 80042678: sra $24, $14, 17 -> sra $24, $14, 16
+000ECCC3 0000C821 ; 8004267C: sra $25, $14, 19 -> move $25, $zero
+# The same for vertices scaled in memory: don't store the result.
+AA01E448 00000001
+A7A300B2 00000000 ; 8001E448: sh $3, 178($sp) -> nop
+AA01E458 00000001
+A7A400BA 00000000 ; 8001E458: sh $4, 186($sp) -> nop
+AA01E46C 00000001
+A7A200B6 00000000 ; 8001E46C: sh $2, 182($sp) -> nop
+AA01E488 00000001
+A7A200BE 00000000 ; 8001E488: sh $2, 190($sp) -> nop
+AA01EC38 00000001
+A7A3000A 00000000 ; 8001EC38: sh $3, 10($sp) -> nop
+AA01EC48 00000001
+A7A40012 00000000 ; 8001EC48: sh $4, 18($sp) -> nop
+AA01EC5C 00000001
+A7A2000E 00000000 ; 8001EC5C: sh $2, 14($sp) -> nop
+AA01EC78 00000001
+A7A20016 00000000 ; 8001EC78: sh $2, 22($sp) -> nop
+AA046F6C 00000001
+A7A300A2 00000000 ; 80046F6C: sh $3, 162($sp) -> nop
+AA047414 00000001
+A7A300AA 00000000 ; 80047414: sh $3, 170($sp) -> nop
+AA047420 00000001
+A7A200AE 00000000 ; 80047420: sh $2, 174($sp) -> nop
+AA047444 00000001
+A7A400B2 00000000 ; 80047444: sh $4, 178($sp) -> nop
+AA047450 00000001
+A7A300B6 00000000 ; 80047450: sh $3, 182($sp) -> nop
+AA047A10 00000001
+A7A300AA 00000000 ; 80047A10: sh $3, 170($sp) -> nop
+AA047A1C 00000002
+A7A200AE 00000000 ; 80047A1C: sh $2, 174($sp) -> nop
+A7A400B2 00000000 ; 80047A20: sh $4, 178($sp) -> nop
+AA047A38 00000001
+A7A200B6 00000000 ; 80047A38: sh $2, 182($sp) -> nop
+# Bottom of the screen: 384 -> 240 lines.
+AA01A2B8 00000001
+28420180 284200F0 ; 8001A2B8: slti $2, $2, 384 -> slti $2, $2, 240
+AA01E3DC 00000001
+28420180 284200F0 ; 8001E3DC: slti $2, $2, 384 -> slti $2, $2, 240
+AA01EBCC 00000001
+28420180 284200F0 ; 8001EBCC: slti $2, $2, 384 -> slti $2, $2, 240
+AA01F174 00000001
+240B017F 240B00EF ; 8001F174: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA01F468 00000001
+240B017F 240B00EF ; 8001F468: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA020C20 00000001
+240B017F 240B00EF ; 80020C20: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA0212A4 00000001
+240B017F 240B00EF ; 800212A4: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA021690 00000001
+240B017F 240B00EF ; 80021690: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA0217EC 00000001
+240B017F 240B00EF ; 800217EC: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA042570 00000001
+240B017F 240B00EF ; 80042570: addiu $11, $zero, 383 -> addiu $11, $zero, 239
+AA04737C 00000001
+28420180 284200F0 ; 8004737C: slti $2, $2, 384 -> slti $2, $2, 240
+AA047998 00000001
+28420180 284200F0 ; 80047998: slti $2, $2, 384 -> slti $2, $2, 240
+
+[Frame Rate Common]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Shared code of the 60 and 120 FPS patches.
+Hidden = true
+OverrideRAMSize = 8MB
+# Game logic stays at 30 Hz. Pictures in between are blended from the last two updates. The HUD and text are repeated.
+# Data at 80200000-807BFFFF.
+# Only with 8 MB RAM: this word mirrors game code with 2 MB.
+A4210DE4 00000000
+# Only with the game's main program loaded.
+A4010DE4 8F821F40
+# Code, in free BIOS RAM.
+A900C000 000003EE
+# Hook 0x80011AD4 (camera set, before the draws): draw the in-between pictures.
+27BDFFC0 AFBF0038 ; 8000C000: addiu $sp, $sp, -0x40 | sw $ra, 0x38($sp)
+AFB00020 AFB10024 ; 8000C008: sw $16, 0x20($sp) | sw $17, 0x24($sp)
+AFB20028 AFB3002C ; 8000C010: sw $18, 0x28($sp) | sw $19, 0x2c($sp)
+3C108058 3C088001 ; 8000C018: lui $16, 0x8058 | lui $8, 0x8001
+8D12DF7C 8F890038 ; 8000C020: lw $18, -0x2084($8) | lw $9, 0x38($gp)
+# Only if the last tick was drawn in the same mode and level, not long ago.
+8E0A0008 25290001 ; 8000C028: lw $10, 0x8($16) | addiu $9, $9, 0x1
+152A0074 8E09000C ; 8000C030: bne $9, $10, 0x8000c204 | lw $9, 0xc($16)
+8F8A1A4C 3C088007 ; 8000C038: lw $10, 0x1a4c($gp) | lui $8, 0x8007
+152A0070 8D0890A4 ; 8000C040: bne $9, $10, 0x8000c204 | lw $8, -0x6f5c($8)
+8E090010 00125080 ; 8000C048: lw $9, 0x10($16) | sll $10, $18, 0x2
+01094023 0148402B ; 8000C050: subu $8, $8, $9 | sltu $8, $10, $8
+1500006A 00000000 ; 8000C058: bnez $8, 0x8000c204 | nop
+4848D000 00000000 ; 8000C060:  | nop
+AE080028 0C003095 ; 8000C068: sw $8, 0x28($16) | jal 0x8000c254
+24040060 0C0031DA ; 8000C070: addiu $4, $0, 0x60 | jal 0x8000c768
+00000000 0C003361 ; 8000C078: nop | jal 0x8000cd84
+# The HUD and fades are already in the ordering table. Keep them for the other pictures.
+00000000 3C04804E ; 8000C080: nop | lui $4, 0x804e
+24840000 0C0032C7 ; 8000C088: addiu $4, $4, 0x0 | jal 0x8000cb1c
+2405FFFF 24110001 ; 8000C090: addiu $5, $0, -0x1 | addiu $17, $0, 0x1
+# One picture per vblank; skip those whose time has passed.
+3C088007 8D0890A4 ; 8000C098: lui $8, 0x8007 | lw $8, -0x6f5c($8)
+8E090010 00115080 ; 8000C0A0: lw $9, 0x10($16) | sll $10, $17, 0x2
+8F8B1394 01094023 ; 8000C0A8: lw $11, 0x1394($gp) | subu $8, $8, $9
+11600003 00000000 ; 8000C0B0: beqz $11, 0x8000c0c0 | nop
+# Cutscene frames arrive from the CD after the first vblank, so show those pictures later instead.
+01124023 25080001 ; 8000C0B8: subu $8, $8, $18 | addiu $8, $8, 0x1
+0111402A 11000048 ; 8000C0C0: slt $8, $8, $17 | beqz $8, 0x8000c1e8
+00000000 0152001B ; 8000C0C8: nop | divu $0, $10, $18
+00005012 AE0A0000 ; 8000C0D0: mflo $10 | sw $10, 0x0($16)
+0C003121 00000000 ; 8000C0D8: jal 0x8000c484 | nop
+0C003208 00000000 ; 8000C0E0: jal 0x8000c820 | nop
+3C048007 24840A58 ; 8000C0E8: lui $4, 0x8007 | addiu $4, $4, 0xa58
+3C058007 24A527D4 ; 8000C0F0: lui $5, 0x8007 | addiu $5, $5, 0x27d4
+0C0052C4 24060800 ; 8000C0F8: jal 0x80014b10 | addiu $6, $0, 0x800
+0C00F0D2 00000000 ; 8000C100: jal 0x8003c348 | nop
+0C00CCD6 00000000 ; 8000C108: jal 0x80033358 | nop
+8F881394 00000000 ; 8000C110: lw $8, 0x1394($gp) | nop
+11000008 00000000 ; 8000C118: beqz $8, 0x8000c13c | nop
+0C003365 00000000 ; 8000C120: jal 0x8000cd94 | nop
+0C010C21 00000000 ; 8000C128: jal 0x80043084 | nop
+8E08008C 00000000 ; 8000C130: lw $8, 0x8c($16) | nop
+# Particles: a paused game draws them without moving them.
+AF8836DC 8F930044 ; 8000C138: sw $8, 0x36dc($gp) | lw $19, 0x44($gp)
+00000000 16600003 ; 8000C140: nop | bnez $19, 0x8000c154
+00000000 0C00325B ; 8000C148: nop | jal 0x8000c96c
+00000000 24080001 ; 8000C150: nop | addiu $8, $0, 0x1
+0C012021 AF880044 ; 8000C158: jal 0x80048084 | sw $8, 0x44($gp)
+16600003 AF930044 ; 8000C160: bnez $19, 0x8000c170 | sw $19, 0x44($gp)
+0C003279 00000000 ; 8000C168: jal 0x8000c9e4 | nop
+8F841A44 3C058007 ; 8000C170: lw $4, 0x1a44($gp) | lui $5, 0x8007
+8C880024 24A50A58 ; 8000C178: lw $8, 0x24($4) | addiu $5, $5, 0xa58
+11000003 00000000 ; 8000C180: beqz $8, 0x8000c190 | nop
+0C010883 00000000 ; 8000C188: jal 0x8004220c | nop
+8F841A4C 8F851A54 ; 8000C190: lw $4, 0x1a4c($gp) | lw $5, 0x1a54($gp)
+0C008DC2 00000000 ; 8000C198: jal 0x80023708 | nop
+3C04804C 24840000 ; 8000C1A0: lui $4, 0x804c | addiu $4, $4, 0x0
+0C0032F9 3C058050 ; 8000C1A8: jal 0x8000cbe4 | lui $5, 0x8050
+# Show it and start the next picture.
+24080001 AE080014 ; 8000C1B0: addiu $8, $0, 0x1 | sw $8, 0x14($16)
+0C012DC6 00002025 ; 8000C1B8: jal 0x8004b718 | move $4, $0
+0C004D99 00000000 ; 8000C1C0: jal 0x80013664 | nop
+0C005437 AE000014 ; 8000C1C8: jal 0x800150dc | sw $0, 0x14($16)
+0C005404 00000000 ; 8000C1D0: jal 0x80015010 | nop
+3C04804E 24840000 ; 8000C1D8: lui $4, 0x804e | addiu $4, $4, 0x0
+0C0032F9 3C058054 ; 8000C1E0: jal 0x8000cbe4 | lui $5, 0x8054
+26310001 0232402A ; 8000C1E8: addiu $17, $17, 0x1 | slt $8, $17, $18
+1500FFA9 00000000 ; 8000C1F0: bnez $8, 0x8000c098 | nop
+AE000000 0C0030EE ; 8000C1F8: sw $0, 0x0($16) | jal 0x8000c3b8
+00000000 24080001 ; 8000C200: nop | addiu $8, $0, 0x1
+AE08001C 0C003095 ; 8000C208: sw $8, 0x1c($16) | jal 0x8000c254
+00002025 0C0031F6 ; 8000C210: move $4, $0 | jal 0x8000c7d8
+00000000 0C00334C ; 8000C218: nop | jal 0x8000cd30
+00000000 8FBF0038 ; 8000C220: nop | lw $ra, 0x38($sp)
+8FB00020 8FB10024 ; 8000C228: lw $16, 0x20($sp) | lw $17, 0x24($sp)
+8FB20028 8FB3002C ; 8000C230: lw $18, 0x28($sp) | lw $19, 0x2c($sp)
+3C048007 24840A58 ; 8000C238: lui $4, 0x8007 | addiu $4, $4, 0xa58
+3C058007 24A527D4 ; 8000C240: lui $5, 0x8007 | addiu $5, $5, 0x27d4
+24060800 080052C4 ; 8000C248: addiu $6, $0, 0x800 | j 0x80014b10
+# Copy the drawn state of every object to its shadow + a0 (0 = for the next tick, SAVE = for this tick).
+# The former is stamped with the TICK it will be used in.
+# Vertex animations are decoded into the model, so keep those vertices too.
+27BD0040 27BDFFD8 ; 8000C250: addiu $sp, $sp, 0x40 | addiu $sp, $sp, -0x28
+AFBF0024 AFB00010 ; 8000C258: sw $ra, 0x24($sp) | sw $16, 0x10($sp)
+AFB10014 AFB20018 ; 8000C260: sw $17, 0x14($sp) | sw $18, 0x18($sp)
+AFB3001C 00809025 ; 8000C268: sw $19, 0x1c($sp) | move $18, $4
+8F901170 3C138058 ; 8000C270: lw $16, 0x1170($gp) | lui $19, 0x8058
+3C08805A 25088000 ; 8000C278: lui $8, 0x805a | addiu $8, $8, -0x8000
+AE680020 12000034 ; 8000C280: sw $8, 0x20($19) | beqz $16, 0x8000c358
+3C110020 02308821 ; 8000C288: lui $17, 0x20 | addu $17, $17, $16
+02328821 8E680004 ; 8000C290: addu $17, $17, $18 | lw $8, 0x4($19)
+8E090010 8E0A0014 ; 8000C298: lw $9, 0x10($16) | lw $10, 0x14($16)
+8E0B00F4 25080001 ; 8000C2A0: lw $11, 0xf4($16) | addiu $8, $8, 0x1
+AE280000 AE290004 ; 8000C2A8: sw $8, 0x0($17) | sw $9, 0x4($17)
+AE2A0008 AE2B000C ; 8000C2B0: sw $10, 0x8($17) | sw $11, 0xc($17)
+26240010 26050068 ; 8000C2B8: addiu $4, $17, 0x10 | addiu $5, $16, 0x68
+0C0031D0 24060008 ; 8000C2C0: jal 0x8000c740 | addiu $6, $0, 0x8
+8E090060 8E0A0064 ; 8000C2C8: lw $9, 0x60($16) | lw $10, 0x64($16)
+26240038 AE290030 ; 8000C2D0: addiu $4, $17, 0x38 | sw $9, 0x30($17)
+AE2A0034 26050020 ; 8000C2D8: sw $10, 0x34($17) | addiu $5, $16, 0x20
+0C0031D0 24060008 ; 8000C2E0: jal 0x8000c740 | addiu $6, $0, 0x8
+12400003 00000000 ; 8000C2E8: beqz $18, 0x8000c2f8 | nop
+AE200058 AE20005C ; 8000C2F0: sw $0, 0x58($17) | sw $0, 0x5c($17)
+0C0030DD 02002025 ; 8000C2F8: jal 0x8000c374 | move $4, $16
+10400012 00023040 ; 8000C300: beqz $2, 0x8000c34c | sll $6, $2, 0x1
+1240000D 3C040020 ; 8000C308: beqz $18, 0x8000c340 | lui $4, 0x20
+8E690020 000250C0 ; 8000C310: lw $9, 0x20($19) | sll $10, $2, 0x3
+01495021 3C0B805A ; 8000C318: addu $10, $10, $9 | lui $11, 0x805a
+256B0000 016A582B ; 8000C320: addiu $11, $11, 0x0 | sltu $11, $11, $10
+15600008 00000000 ; 8000C328: bnez $11, 0x8000c34c | nop
+AE29005C AE6A0020 ; 8000C330: sw $9, 0x5c($17) | sw $10, 0x20($19)
+10000002 01202025 ; 8000C338: b 0x8000c344 | move $4, $9
+00832021 0C0031D0 ; 8000C340: addu $4, $4, $3 | jal 0x8000c740
+00602825 8E100004 ; 8000C348: move $5, $3 | lw $16, 0x4($16)
+1000FFCC 00000000 ; 8000C350: b 0x8000c284 | nop
+8FBF0024 8FB00010 ; 8000C358: lw $ra, 0x24($sp) | lw $16, 0x10($sp)
+8FB10014 8FB20018 ; 8000C360: lw $17, 0x14($sp) | lw $18, 0x18($sp)
+8FB3001C 03E00008 ; 8000C368: lw $19, 0x1c($sp) | jr $ra
+# v0 = number of animated vertices of object a0 (0 = none), v1 = the vertices. Uses t0-t2.
+27BD0028 8C880010 ; 8000C370: addiu $sp, $sp, 0x28 | lw $8, 0x10($4)
+8C890014 1100000C ; 8000C378: lw $9, 0x14($4) | beqz $8, 0x8000c3b0
+00000000 1120000A ; 8000C380: nop | beqz $9, 0x8000c3b0
+00000000 8D220010 ; 8000C388: nop | lw $2, 0x10($9)
+8D0A0048 18400006 ; 8000C390: lw $10, 0x48($8) | blez $2, 0x8000c3b0
+8D03004C 0142502B ; 8000C398: lw $3, 0x4c($8) | sltu $10, $10, $2
+15400003 00000000 ; 8000C3A0: bnez $10, 0x8000c3b0 | nop
+03E00008 00000000 ; 8000C3A8: jr $ra | nop
+03E00008 00001025 ; 8000C3B0: jr $ra | move $2, $0
+# Put every object back as the logic left it. The look-at routine also writes the camera rotation back.
+27BDFFE0 AFBF001C ; 8000C3B8: addiu $sp, $sp, -0x20 | sw $ra, 0x1c($sp)
+AFB00010 AFB10014 ; 8000C3C0: sw $16, 0x10($sp) | sw $17, 0x14($sp)
+8F901170 00000000 ; 8000C3C8: lw $16, 0x1170($gp) | nop
+1200001A 3C110020 ; 8000C3D0: beqz $16, 0x8000c43c | lui $17, 0x20
+02308821 26040068 ; 8000C3D8: addu $17, $17, $16 | addiu $4, $16, 0x68
+26250070 0C0031D0 ; 8000C3E0: addiu $5, $17, 0x70 | jal 0x8000c740
+24060008 8E290090 ; 8000C3E8: addiu $6, $0, 0x8 | lw $9, 0x90($17)
+8E2A0094 26040020 ; 8000C3F0: lw $10, 0x94($17) | addiu $4, $16, 0x20
+AE090060 AE0A0064 ; 8000C3F8: sw $9, 0x60($16) | sw $10, 0x64($16)
+26250098 0C0031D0 ; 8000C400: addiu $5, $17, 0x98 | jal 0x8000c740
+24060008 8E2500BC ; 8000C408: addiu $6, $0, 0x8 | lw $5, 0xbc($17)
+00000000 10A00006 ; 8000C410: nop | beqz $5, 0x8000c430
+00000000 0C0030DD ; 8000C418: nop | jal 0x8000c374
+02002025 00602025 ; 8000C420: move $4, $16 | move $4, $3
+0C0031D0 00023040 ; 8000C428: jal 0x8000c740 | sll $6, $2, 0x1
+8E100004 1000FFE6 ; 8000C430: lw $16, 0x4($16) | b 0x8000c3d0
+00000000 3C048007 ; 8000C438: nop | lui $4, 0x8007
+24840A58 3C058058 ; 8000C440: addiu $4, $4, 0xa58 | lui $5, 0x8058
+24A50060 0C0031D0 ; 8000C448: addiu $5, $5, 0x60 | jal 0x8000c740
+24060005 3C048007 ; 8000C450: addiu $6, $0, 0x5 | lui $4, 0x8007
+248427DC 0C0031D0 ; 8000C458: addiu $4, $4, 0x27dc | jal 0x8000c740
+24060003 3C088058 ; 8000C460: addiu $6, $0, 0x3 | lui $8, 0x8058
+8D080028 8FBF001C ; 8000C468: lw $8, 0x28($8) | lw $ra, 0x1c($sp)
+48C8D000 8FB00010 ; 8000C470:  | lw $16, 0x10($sp)
+8FB10014 03E00008 ; 8000C478: lw $17, 0x14($sp) | jr $ra
+# Set every object to its blended pose. New, swapped or teleported objects keep the current one.
+27BD0020 27BDFFD8 ; 8000C480: addiu $sp, $sp, 0x20 | addiu $sp, $sp, -0x28
+AFBF0024 AFB00010 ; 8000C488: sw $ra, 0x24($sp) | sw $16, 0x10($sp)
+AFB10014 AFB20018 ; 8000C490: sw $17, 0x14($sp) | sw $18, 0x18($sp)
+8F901170 00000000 ; 8000C498: lw $16, 0x1170($gp) | nop
+1200003E 3C110020 ; 8000C4A0: beqz $16, 0x8000c59c | lui $17, 0x20
+02308821 3C198058 ; 8000C4A8: addu $17, $17, $16 | lui $25, 0x8058
+8E280000 8F290004 ; 8000C4B0: lw $8, 0x0($17) | lw $9, 0x4($25)
+8E2A0004 8E2B0064 ; 8000C4B8: lw $10, 0x4($17) | lw $11, 0x64($17)
+15090033 00000000 ; 8000C4C0: bne $8, $9, 0x8000c590 | nop
+154B0031 26240024 ; 8000C4C8: bne $10, $11, 0x8000c590 | addiu $4, $17, 0x24
+26250084 0C00316D ; 8000C4D0: addiu $5, $17, 0x84 | jal 0x8000c5b4
+24060400 1040002C ; 8000C4D8: addiu $6, $0, 0x400 | beqz $2, 0x8000c590
+24080001 AE2800B8 ; 8000C4E0: addiu $8, $0, 0x1 | sw $8, 0xb8($17)
+26040068 26250010 ; 8000C4E8: addiu $4, $16, 0x68 | addiu $5, $17, 0x10
+26260070 0C00317D ; 8000C4F0: addiu $6, $17, 0x70 | jal 0x8000c5f4
+24070009 2604007C ; 8000C4F8: addiu $7, $0, 0x9 | addiu $4, $16, 0x7c
+26250024 26260084 ; 8000C500: addiu $5, $17, 0x24 | addiu $6, $17, 0x84
+0C00318E 24070003 ; 8000C508: jal 0x8000c638 | addiu $7, $0, 0x3
+26040060 26250030 ; 8000C510: addiu $4, $16, 0x60 | addiu $5, $17, 0x30
+26260090 0C00317D ; 8000C518: addiu $6, $17, 0x90 | jal 0x8000c5f4
+24070003 26040020 ; 8000C520: addiu $7, $0, 0x3 | addiu $4, $16, 0x20
+26250038 26260098 ; 8000C528: addiu $5, $17, 0x38 | addiu $6, $17, 0x98
+0C00319F 24070003 ; 8000C530: jal 0x8000c67c | addiu $7, $0, 0x3
+26040030 26250048 ; 8000C538: addiu $4, $16, 0x30 | addiu $5, $17, 0x48
+262600A8 0C00318E ; 8000C540: addiu $6, $17, 0xa8 | jal 0x8000c638
+# Animated vertices, if the last tick's animation has the same number.
+24070003 8E3200BC ; 8000C548: addiu $7, $0, 0x3 | lw $18, 0xbc($17)
+8E290008 1240000E ; 8000C550: lw $9, 0x8($17) | beqz $18, 0x8000c590
+00000000 1120000C ; 8000C558: nop | beqz $9, 0x8000c590
+00000000 0C0030DD ; 8000C560: nop | jal 0x8000c374
+02002025 8E290008 ; 8000C568: move $4, $16 | lw $9, 0x8($17)
+00602025 8D290010 ; 8000C570: move $4, $3 | lw $9, 0x10($9)
+3C050020 15220004 ; 8000C578: lui $5, 0x20 | bne $9, $2, 0x8000c590
+00A32821 02403025 ; 8000C580: addu $5, $5, $3 | move $6, $18
+0C00317D 00023880 ; 8000C588: jal 0x8000c5f4 | sll $7, $2, 0x2
+8E100004 1000FFC2 ; 8000C590: lw $16, 0x4($16) | b 0x8000c4a0
+00000000 8FBF0024 ; 8000C598: nop | lw $ra, 0x24($sp)
+8FB00010 8FB10014 ; 8000C5A0: lw $16, 0x10($sp) | lw $17, 0x14($sp)
+8FB20018 03E00008 ; 8000C5A8: lw $18, 0x18($sp) | jr $ra
+# v0 = 1 if the three words at a0 and a1 differ by no more than a2 each. Uses t0-t3.
+27BD0028 240B0003 ; 8000C5B0: addiu $sp, $sp, 0x28 | addiu $11, $0, 0x3
+8C880000 8CA90000 ; 8000C5B8: lw $8, 0x0($4) | lw $9, 0x0($5)
+24840004 01094023 ; 8000C5C0: addiu $4, $4, 0x4 | subu $8, $8, $9
+01064021 00064840 ; 8000C5C8: addu $8, $8, $6 | sll $9, $6, 0x1
+0128102B 14400005 ; 8000C5D0: sltu $2, $9, $8 | bnez $2, 0x8000c5ec
+00001025 256BFFFF ; 8000C5D8: move $2, $0 | addiu $11, $11, -0x1
+1560FFF5 24A50004 ; 8000C5E0: bnez $11, 0x8000c5b8 | addiu $5, $5, 0x4
+24020001 03E00008 ; 8000C5E8: addiu $2, $0, 0x1 | jr $ra
+# a0 = destination, a1 = previous, a2 = current, a3 = count. Uses t0-t4.
+00000000 3C0C8058 ; 8000C5F0: nop | lui $12, 0x8058
+8D8C0000 84A80000 ; 8000C5F8: lw $12, 0x0($12) | lh $8, 0x0($5)
+84C90000 24A50002 ; 8000C600: lh $9, 0x0($6) | addiu $5, $5, 0x2
+01284823 012C0018 ; 8000C608: subu $9, $9, $8 | mult $9, $12
+24C60002 24E7FFFF ; 8000C610: addiu $6, $6, 0x2 | addiu $7, $7, -0x1
+00004812 00094883 ; 8000C618: mflo $9 | sra $9, $9, 0x2
+01094021 A4880000 ; 8000C620: addu $8, $8, $9 | sh $8, 0x0($4)
+14E0FFF4 24840002 ; 8000C628: bnez $7, 0x8000c5fc | addiu $4, $4, 0x2
+03E00008 00000000 ; 8000C630: jr $ra | nop
+3C0C8058 8D8C0000 ; 8000C638: lui $12, 0x8058 | lw $12, 0x0($12)
+8CA80000 8CC90000 ; 8000C640: lw $8, 0x0($5) | lw $9, 0x0($6)
+24A50004 01284823 ; 8000C648: addiu $5, $5, 0x4 | subu $9, $9, $8
+012C0018 24C60004 ; 8000C650: mult $9, $12 | addiu $6, $6, 0x4
+24E7FFFF 00004812 ; 8000C658: addiu $7, $7, -0x1 | mflo $9
+00094883 01094021 ; 8000C660: sra $9, $9, 0x2 | addu $8, $8, $9
+AC880000 14E0FFF4 ; 8000C668: sw $8, 0x0($4) | bnez $7, 0x8000c640
+24840004 03E00008 ; 8000C670: addiu $4, $4, 0x4 | jr $ra
+# 24-bit angles, the short way round.
+00000000 3C0C8058 ; 8000C678: nop | lui $12, 0x8058
+8D8C0000 8CA80000 ; 8000C680: lw $12, 0x0($12) | lw $8, 0x0($5)
+8CC90000 24A50004 ; 8000C688: lw $9, 0x0($6) | addiu $5, $5, 0x4
+01284823 00094A00 ; 8000C690: subu $9, $9, $8 | sll $9, $9, 0x8
+00094A03 012C0018 ; 8000C698: sra $9, $9, 0x8 | mult $9, $12
+24C60004 24E7FFFF ; 8000C6A0: addiu $6, $6, 0x4 | addiu $7, $7, -0x1
+00004812 00094883 ; 8000C6A8: mflo $9 | sra $9, $9, 0x2
+01094021 AC880000 ; 8000C6B0: addu $8, $8, $9 | sw $8, 0x0($4)
+14E0FFF2 24840004 ; 8000C6B8: bnez $7, 0x8000c684 | addiu $4, $4, 0x4
+03E00008 00000000 ; 8000C6C0: jr $ra | nop
+# Vertices packed as three signed 10-bit fields per word. Uses t0-t7.
+3C0C8058 8D8C0000 ; 8000C6C8: lui $12, 0x8058 | lw $12, 0x0($12)
+8CA80000 8CC90000 ; 8000C6D0: lw $8, 0x0($5) | lw $9, 0x0($6)
+24A50004 24C60004 ; 8000C6D8: addiu $5, $5, 0x4 | addiu $6, $6, 0x4
+00006825 240E0016 ; 8000C6E0: move $13, $0 | addiu $14, $0, 0x16
+01C85004 000A5583 ; 8000C6E8: sllv $10, $8, $14 | sra $10, $10, 0x16
+01C95804 000B5D83 ; 8000C6F0: sllv $11, $9, $14 | sra $11, $11, 0x16
+016A5823 016C0018 ; 8000C6F8: subu $11, $11, $10 | mult $11, $12
+240F0016 01EE7823 ; 8000C700: addiu $15, $0, 0x16 | subu $15, $15, $14
+00005812 000B5883 ; 8000C708: mflo $11 | sra $11, $11, 0x2
+014B5021 314A03FF ; 8000C710: addu $10, $10, $11 | andi $10, $10, 0x3ff
+01EA5004 25CEFFF6 ; 8000C718: sllv $10, $10, $15 | addiu $14, $14, -0xa
+1DC0FFF1 01AA6825 ; 8000C720: bgtz $14, 0x8000c6e8 | or $13, $13, $10
+24E7FFFF AC8D0000 ; 8000C728: addiu $7, $7, -0x1 | sw $13, 0x0($4)
+14E0FFE7 24840004 ; 8000C730: bnez $7, 0x8000c6d0 | addiu $4, $4, 0x4
+03E00008 00000000 ; 8000C738: jr $ra | nop
+# Copy a2 words from a1 to a0. Uses t0. a1 is left after the data.
+18C00007 00000000 ; 8000C740: blez $6, 0x8000c760 | nop
+8CA80000 24A50004 ; 8000C748: lw $8, 0x0($5) | addiu $5, $5, 0x4
+24C6FFFF AC880000 ; 8000C750: addiu $6, $6, -0x1 | sw $8, 0x0($4)
+14C0FFFB 24840004 ; 8000C758: bnez $6, 0x8000c748 | addiu $4, $4, 0x4
+03E00008 00000000 ; 8000C760: jr $ra | nop
+# Keep this tick's camera and check for a cut.
+27BDFFE8 AFBF0014 ; 8000C768: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+3C048058 24840060 ; 8000C770: lui $4, 0x8058 | addiu $4, $4, 0x60
+3C058007 24A50A58 ; 8000C778: lui $5, 0x8007 | addiu $5, $5, 0xa58
+0C0031D0 24060005 ; 8000C780: jal 0x8000c740 | addiu $6, $0, 0x5
+3C058007 24A527DC ; 8000C788: lui $5, 0x8007 | addiu $5, $5, 0x27dc
+0C0031D0 24060003 ; 8000C790: jal 0x8000c740 | addiu $6, $0, 0x3
+3C198058 AF200024 ; 8000C798: lui $25, 0x8058 | sw $0, 0x24($25)
+27240040 27250068 ; 8000C7A0: addiu $4, $25, 0x40 | addiu $5, $25, 0x68
+0C00316D 24060600 ; 8000C7A8: jal 0x8000c5b4 | addiu $6, $0, 0x600
+10400005 2724004C ; 8000C7B0: beqz $2, 0x8000c7c8 | addiu $4, $25, 0x4c
+27250074 0C00316D ; 8000C7B8: addiu $5, $25, 0x74 | jal 0x8000c5b4
+24060600 AF220024 ; 8000C7C0: addiu $6, $0, 0x600 | sw $2, 0x24($25)
+8FBF0014 00000000 ; 8000C7C8: lw $ra, 0x14($sp) | nop
+03E00008 27BD0018 ; 8000C7D0: jr $ra | addiu $sp, $sp, 0x18
+# Remember the camera the final picture is about to use.
+27BDFFE8 AFBF0014 ; 8000C7D8: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+3C048058 24840040 ; 8000C7E0: lui $4, 0x8058 | addiu $4, $4, 0x40
+3C058007 24A50A60 ; 8000C7E8: lui $5, 0x8007 | addiu $5, $5, 0xa60
+0C0031D0 24060003 ; 8000C7F0: jal 0x8000c740 | addiu $6, $0, 0x3
+3C058007 24A527DC ; 8000C7F8: lui $5, 0x8007 | addiu $5, $5, 0x27dc
+0C0031D0 24060003 ; 8000C800: jal 0x8000c740 | addiu $6, $0, 0x3
+8FBF0014 4848D000 ; 8000C808: lw $ra, 0x14($sp) |
+3C198058 AF28002C ; 8000C810: lui $25, 0x8058 | sw $8, 0x2c($25)
+03E00008 27BD0018 ; 8000C818: jr $ra | addiu $sp, $sp, 0x18
+# Point the camera between the last two ticks. The rotation is an input too, so reset it.
+27BDFFE8 AFBF0014 ; 8000C820: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+3C198058 3C098007 ; 8000C828: lui $25, 0x8058 | lui $9, 0x8007
+8F2B0060 8F2C0064 ; 8000C830: lw $11, 0x60($25) | lw $12, 0x64($25)
+25290A58 AD2B0000 ; 8000C838: addiu $9, $9, 0xa58 | sw $11, 0x0($9)
+AD2C0004 8F280024 ; 8000C840: sw $12, 0x4($9) | lw $8, 0x24($25)
+25240008 11000013 ; 8000C848: addiu $4, $9, 0x8 | beqz $8, 0x8000c89c
+27250040 27260068 ; 8000C850: addiu $5, $25, 0x40 | addiu $6, $25, 0x68
+0C00318E 24070003 ; 8000C858: jal 0x8000c638 | addiu $7, $0, 0x3
+3C048007 248427DC ; 8000C860: lui $4, 0x8007 | addiu $4, $4, 0x27dc
+2725004C 27260074 ; 8000C868: addiu $5, $25, 0x4c | addiu $6, $25, 0x74
+0C00318E 24070003 ; 8000C870: jal 0x8000c638 | addiu $7, $0, 0x3
+# Field of view.
+8F28002C 8F290028 ; 8000C878: lw $8, 0x2c($25) | lw $9, 0x28($25)
+8F2A0000 01284823 ; 8000C880: lw $10, 0x0($25) | subu $9, $9, $8
+012A0018 00004812 ; 8000C888: mult $9, $10 | mflo $9
+00094883 01094021 ; 8000C890: sra $9, $9, 0x2 | addu $8, $8, $9
+48C8D000 8FBF0014 ; 8000C898:  | lw $ra, 0x14($sp)
+00000000 03E00008 ; 8000C8A0: nop | jr $ra
+# Hook 0x8001987C: v0 = this animation frame's part matrices, a3 = object, a0 = model. Keep a0 and t9.
+27BD0018 3C188058 ; 8000C8A8: addiu $sp, $sp, 0x18 | lui $24, 0x8058
+8F080000 3C090020 ; 8000C8B0: lw $8, 0x0($24) | lui $9, 0x20
+11000021 01274821 ; 8000C8B8: beqz $8, 0x8000c940 | addu $9, $9, $7
+8D2800B8 8D2A0008 ; 8000C8C0: lw $8, 0xb8($9) | lw $10, 0x8($9)
+1100001D 8D2B0068 ; 8000C8C8: beqz $8, 0x8000c940 | lw $11, 0x68($9)
+1140001B 8D2C000C ; 8000C8D0: beqz $10, 0x8000c940 | lw $12, 0xc($9)
+# Same number of matrices in both animations?
+8D4D0018 8D6E0018 ; 8000C8D8: lw $13, 0x18($10) | lw $14, 0x18($11)
+8D4F001C 15AE0016 ; 8000C8E0: lw $15, 0x1c($10) | bne $13, $14, 0x8000c940
+2DAE0080 11C00014 ; 8000C8E8: sltiu $14, $13, 0x80 | beqz $14, 0x8000c940
+000C6080 19A00012 ; 8000C8F0: sll $12, $12, 0x2 | blez $13, 0x8000c940
+01EC7821 8DE50000 ; 8000C8F8: addu $15, $15, $12 | lw $5, 0x0($15)
+27BDFFE0 AFBF001C ; 8000C900: addiu $sp, $sp, -0x20 | sw $ra, 0x1c($sp)
+AFA40018 00403025 ; 8000C908: sw $4, 0x18($sp) | move $6, $2
+3C048059 24844000 ; 8000C910: lui $4, 0x8059 | addiu $4, $4, 0x4000
+000D38C0 000D6880 ; 8000C918: sll $7, $13, 0x3 | sll $13, $13, 0x2
+0C00317D 00ED3821 ; 8000C920: jal 0x8000c5f4 | addu $7, $7, $13
+8FBF001C 8FA40018 ; 8000C928: lw $ra, 0x1c($sp) | lw $4, 0x18($sp)
+27BD0020 3C028059 ; 8000C930: addiu $sp, $sp, 0x20 | lui $2, 0x8059
+24424000 AFA200EC ; 8000C938: addiu $2, $2, 0x4000 | sw $2, 0xec($sp)
+08006624 00000000 ; 8000C940: j 0x80019890 | nop
+# Hook 0x8001DC90: the objects' light flickers at random, once per tick.
+3C198058 8F280000 ; 8000C948: lui $25, 0x8058 | lw $8, 0x0($25)
+00000000 11000003 ; 8000C950: nop | beqz $8, 0x8000c964
+00000000 03E00008 ; 8000C958: nop | jr $ra
+00001025 08014C64 ; 8000C960: move $2, $0 | j 0x80053190
+# Particles move by exactly their velocity at the start of the next tick, so show them on the way there.
+00000000 3C198058 ; 8000C968: nop | lui $25, 0x8058
+8F380000 8F8843AC ; 8000C970: lw $24, 0x0($25) | lw $8, 0x43ac($gp)
+3C0F0020 11000017 ; 8000C978: lui $15, 0x20 | beqz $8, 0x8000c9dc
+010F4821 8D0A0018 ; 8000C980: addu $9, $8, $15 | lw $10, 0x18($8)
+240E0003 314A8000 ; 8000C988: addiu $14, $0, 0x3 | andi $10, $10, 0x8000
+11400002 01005825 ; 8000C990: beqz $10, 0x8000c99c | move $11, $8
+0000C025 8D6C0008 ; 8000C998: move $24, $0 | lw $12, 0x8($11)
+856D001A AD2C0008 ; 8000C9A0: lh $13, 0x1a($11) | sw $12, 0x8($9)
+01B80018 256B0004 ; 8000C9A8: mult $13, $24 | addiu $11, $11, 0x4
+25CEFFFF 00006812 ; 8000C9B0: addiu $14, $14, -0x1 | mflo $13
+000D6883 018D6021 ; 8000C9B8: sra $13, $13, 0x2 | addu $12, $12, $13
+AD6C0004 15C0FFF5 ; 8000C9C0: sw $12, 0x4($11) | bnez $14, 0x8000c99c
+25290004 8F380000 ; 8000C9C8: addiu $9, $9, 0x4 | lw $24, 0x0($25)
+8D080000 1000FFE9 ; 8000C9D0: lw $8, 0x0($8) | b 0x8000c97c
+00000000 03E00008 ; 8000C9D8: nop | jr $ra
+00000000 8F8843AC ; 8000C9E0: nop | lw $8, 0x43ac($gp)
+3C0F0020 1100000A ; 8000C9E8: lui $15, 0x20 | beqz $8, 0x8000ca18
+010F4821 8D2A0008 ; 8000C9F0: addu $9, $8, $15 | lw $10, 0x8($9)
+8D2B000C 8D2C0010 ; 8000C9F8: lw $11, 0xc($9) | lw $12, 0x10($9)
+AD0A0008 AD0B000C ; 8000CA00: sw $10, 0x8($8) | sw $11, 0xc($8)
+AD0C0010 8D080000 ; 8000CA08: sw $12, 0x10($8) | lw $8, 0x0($8)
+1000FFF6 00000000 ; 8000CA10: b 0x8000c9ec | nop
+03E00008 00000000 ; 8000CA18: jr $ra | nop
+# Hook 0x80011B38: draw the level of the final picture, then stamp everything in the ordering table.
+27BDFFE8 AFBF0014 ; 8000CA20: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+0C008DC2 00000000 ; 8000CA28: jal 0x80023708 | nop
+3C198058 8F2A0004 ; 8000CA30: lui $25, 0x8058 | lw $10, 0x4($25)
+8F84227C 254A0001 ; 8000CA38: lw $4, 0x227c($gp) | addiu $10, $10, 0x1
+AF2A0018 24840FFC ; 8000CA40: sw $10, 0x18($25) | addiu $4, $4, 0xffc
+3C0B00FF 356BFFFF ; 8000CA48: lui $11, 0xff | ori $11, $11, 0xffff
+3C0C8000 3C0D0020 ; 8000CA50: lui $12, 0x8000 | lui $13, 0x20
+240E7000 8C8F0000 ; 8000CA58: addiu $14, $0, 0x7000 | lw $15, 0x0($4)
+0004C4C2 3318001C ; 8000CA60: srl $24, $4, 0x13 | andi $24, $24, 0x1c
+13000004 008D4021 ; 8000CA68: beqz $24, 0x8000ca7c | addu $8, $4, $13
+2718FFF8 17000002 ; 8000CA70: addiu $24, $24, -0x8 | bnez $24, 0x8000ca80
+00000000 AD0A0000 ; 8000CA78: nop | sw $10, 0x0($8)
+01EB7824 11EB0003 ; 8000CA80: and $15, $15, $11 | beq $15, $11, 0x8000ca94
+25CEFFFF 15C0FFF3 ; 8000CA88: addiu $14, $14, -0x1 | bnez $14, 0x8000ca5c
+01EC2025 8FBF0014 ; 8000CA90: or $4, $15, $12 | lw $ra, 0x14($sp)
+00000000 03E00008 ; 8000CA98: nop | jr $ra
+# Hook 0x80012718 (final picture built): keep what was drawn for the next tick's in-between pictures.
+27BD0018 27BDFFE8 ; 8000CAA0: addiu $sp, $sp, 0x18 | addiu $sp, $sp, -0x18
+AFBF0014 3C198058 ; 8000CAA8: sw $ra, 0x14($sp) | lui $25, 0x8058
+8F280004 8F29001C ; 8000CAB0: lw $8, 0x4($25) | lw $9, 0x1c($25)
+25080001 8F2A0018 ; 8000CAB8: addiu $8, $8, 0x1 | lw $10, 0x18($25)
+AF280004 AF20001C ; 8000CAC0: sw $8, 0x4($25) | sw $0, 0x1c($25)
+1120000B AF200008 ; 8000CAC8: beqz $9, 0x8000caf8 | sw $0, 0x8($25)
+# Not valid if marka didn't run, i.e. the patch was enabled in the middle of this picture.
+15480009 8F890038 ; 8000CAD0: bne $10, $8, 0x8000caf8 | lw $9, 0x38($gp)
+8F881A4C 25290001 ; 8000CAD8: lw $8, 0x1a4c($gp) | addiu $9, $9, 0x1
+AF290008 AF28000C ; 8000CAE0: sw $9, 0x8($25) | sw $8, 0xc($25)
+3C04804C 24840000 ; 8000CAE8: lui $4, 0x804c | addiu $4, $4, 0x0
+0C0032C7 01402825 ; 8000CAF0: jal 0x8000cb1c | move $5, $10
+8FBF0014 00002025 ; 8000CAF8: lw $ra, 0x14($sp) | move $4, $0
+08012DC6 27BD0018 ; 8000CB00: j 0x8004b718 | addiu $sp, $sp, 0x18
+# Hook 0x80012728: the last picture is on screen now.
+3C088007 8D0890A4 ; 8000CB08: lui $8, 0x8007 | lw $8, -0x6f5c($8)
+3C198058 08005437 ; 8000CB10: lui $25, 0x8058 | j 0x800150dc
+# Copy the primitives in the ordering table to the list at a0 as (slot, words, data...), except those
+# stamped with a1 and repeated ones. The list starts with the buffer number.
+AF280010 8F8803E0 ; 8000CB18: sw $8, 0x10($25) | lw $8, 0x3e0($gp)
+8F89227C AC880000 ; 8000CB20: lw $9, 0x227c($gp) | sw $8, 0x0($4)
+248E0004 3C0B0020 ; 8000CB28: addiu $14, $4, 0x4 | lui $11, 0x20
+3C070001 34E7F000 ; 8000CB30: lui $7, 0x1 | ori $7, $7, 0xf000
+00EE3821 25240FFC ; 8000CB38: addu $7, $7, $14 | addiu $4, $9, 0xffc
+00007825 3C0D00FF ; 8000CB40: move $15, $0 | lui $13, 0xff
+35ADFFFF 24067000 ; 8000CB48: ori $13, $13, 0xffff | addiu $6, $0, 0x7000
+8C980000 00894023 ; 8000CB50: lw $24, 0x0($4) | subu $8, $4, $9
+2D021000 14400017 ; 8000CB58: sltiu $2, $8, 0x1000 | bnez $2, 0x8000cbbc
+01E04025 3C038050 ; 8000CB60: move $8, $15 | lui $3, 0x8050
+00831023 000214C2 ; 8000CB68: subu $2, $4, $3 | srl $2, $2, 0x13
+10400012 008B1021 ; 8000CB70: beqz $2, 0x8000cbbc | addu $2, $4, $11
+8C420000 00181E02 ; 8000CB78: lw $2, 0x0($2) | srl $3, $24, 0x18
+1045000E 00000000 ; 8000CB80: beq $2, $5, 0x8000cbbc | nop
+1060000C 01C7102B ; 8000CB88: beqz $3, 0x8000cbbc | sltu $2, $14, $7
+10400011 00000000 ; 8000CB90: beqz $2, 0x8000cbd8 | nop
+ADCF0000 ADC30004 ; 8000CB98: sw $15, 0x0($14) | sw $3, 0x4($14)
+25CE0008 8C820004 ; 8000CBA0: addiu $14, $14, 0x8 | lw $2, 0x4($4)
+24840004 2463FFFF ; 8000CBA8: addiu $4, $4, 0x4 | addiu $3, $3, -0x1
+ADC20000 1460FFFB ; 8000CBB0: sw $2, 0x0($14) | bnez $3, 0x8000cba4
+25CE0004 01007825 ; 8000CBB8: addiu $14, $14, 0x4 | move $15, $8
+030DC024 130D0004 ; 8000CBC0: and $24, $24, $13 | beq $24, $13, 0x8000cbd8
+3C028000 24C6FFFF ; 8000CBC8: lui $2, 0x8000 | addiu $6, $6, -0x1
+14C0FFDF 03022025 ; 8000CBD0: bnez $6, 0x8000cb50 | or $4, $24, $2
+2402FFFF 03E00008 ; 8000CBD8: addiu $2, $0, -0x1 | jr $ra
+# Link copies of the list at a0 into the current ordering table, in the same order. a1 = room for the copies.
+# Drawing areas and offsets are moved to the framebuffer in use now.
+ADC20000 8F8803E0 ; 8000CBE0: sw $2, 0x0($14) | lw $8, 0x3e0($gp)
+8F89227C 8C990000 ; 8000CBE8: lw $9, 0x227c($gp) | lw $25, 0x0($4)
+00085440 00AA5021 ; 8000CBF0: sll $10, $8, 0x11 | addu $10, $5, $10
+0328C826 248B0004 ; 8000CBF8: xor $25, $25, $8 | addiu $11, $4, 0x4
+3C0500FF 34A5FFFF ; 8000CC00: lui $5, 0xff | ori $5, $5, 0xffff
+240CFFFF 00006825 ; 8000CC08: addiu $12, $0, -0x1 | move $13, $0
+8D6E0000 2408FFFF ; 8000CC10: lw $14, 0x0($11) | addiu $8, $0, -0x1
+11C8002D 8D6F0004 ; 8000CC18: beq $14, $8, 0x8000ccd0 | lw $15, 0x4($11)
+# No words: never recorded, e.g. in a state saved with another version of the patch.
+256B0008 11E0002A ; 8000CC20: addiu $11, $11, 0x8 | beqz $15, 0x8000ccd0
+00000000 11CC0003 ; 8000CC28: nop | beq $14, $12, 0x8000cc3c
+00000000 01C06025 ; 8000CC30: nop | move $12, $14
+012E6821 8DA20000 ; 8000CC38: addu $13, $9, $14 | lw $2, 0x0($13)
+000F1E00 00454024 ; 8000CC40: sll $3, $15, 0x18 | and $8, $2, $5
+00681825 AD430000 ; 8000CC48: or $3, $3, $8 | sw $3, 0x0($10)
+00021602 00021600 ; 8000CC50: srl $2, $2, 0x18 | sll $2, $2, 0x18
+01454024 00481025 ; 8000CC58: and $8, $10, $5 | or $2, $2, $8
+ADA20000 01406825 ; 8000CC60: sw $2, 0x0($13) | move $13, $10
+254A0004 91780003 ; 8000CC68: addiu $10, $10, 0x4 | lbu $24, 0x3($11)
+00003025 2718FF1F ; 8000CC70: move $6, $0 | addiu $24, $24, -0xe1
+2F180005 13000002 ; 8000CC78: sltiu $24, $24, 0x5 | beqz $24, 0x8000cc88
+00000000 03203025 ; 8000CC80: nop | move $6, $25
+8D620000 10C0000A ; 8000CC88: lw $2, 0x0($11) | beqz $6, 0x8000ccb8
+256B0004 0002C602 ; 8000CC90: addiu $11, $11, 0x4 | srl $24, $2, 0x18
+2718FF1D 2F080002 ; 8000CC98: addiu $24, $24, -0xe3 | sltiu $8, $24, 0x2
+15000004 3C080004 ; 8000CCA0: bnez $8, 0x8000ccb4 | lui $8, 0x4
+2718FFFE 17000002 ; 8000CCA8: addiu $24, $24, -0x2 | bnez $24, 0x8000ccb8
+3C080008 00481026 ; 8000CCB0: lui $8, 0x8 | xor $2, $2, $8
+25EFFFFF AD420000 ; 8000CCB8: addiu $15, $15, -0x1 | sw $2, 0x0($10)
+15E0FFF1 254A0004 ; 8000CCC0: bnez $15, 0x8000cc88 | addiu $10, $10, 0x4
+1000FFD1 00000000 ; 8000CCC8: b 0x8000cc10 | nop
+03E00008 00000000 ; 8000CCD0: jr $ra | nop
+# v0 = size in bytes of this cutscene frame's parts, vertices and matrices, a1 = the parts, t1 = their number.
+8F8836D8 8F8536DC ; 8000CCD8: lw $8, 0x36d8($gp) | lw $5, 0x36dc($gp)
+8D090004 00001025 ; 8000CCE0: lw $9, 0x4($8) | move $2, $0
+1920000F 00095140 ; 8000CCE8: blez $9, 0x8000cd28 | sll $10, $9, 0x5
+01455021 8D4BFFF8 ; 8000CCF0: addu $10, $10, $5 | lw $11, -0x8($10)
+8D4CFFFC 000B6900 ; 8000CCF8: lw $12, -0x4($10) | sll $13, $11, 0x4
+000B58C0 016D5821 ; 8000CD00: sll $11, $11, 0x3 | addu $11, $11, $13
+016C5821 01651023 ; 8000CD08: addu $11, $11, $12 | subu $2, $11, $5
+3C0C0000 358C8000 ; 8000CD10: lui $12, 0x0 | ori $12, $12, 0x8000
+0182602B 11800002 ; 8000CD18: sltu $12, $12, $2 | beqz $12, 0x8000cd28
+00000000 00001025 ; 8000CD20: nop | move $2, $0
+03E00008 00000000 ; 8000CD28: jr $ra | nop
+# Copy this cutscene frame for the next tick.
+27BDFFE8 AFBF0014 ; 8000CD30: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+3C198058 8F881394 ; 8000CD38: lui $25, 0x8058 | lw $8, 0x1394($gp)
+AF200080 1100000B ; 8000CD40: sw $0, 0x80($25) | beqz $8, 0x8000cd74
+00000000 0C003336 ; 8000CD48: nop | jal 0x8000ccd8
+00000000 10400007 ; 8000CD50: nop | beqz $2, 0x8000cd74
+AF290084 AF250088 ; 8000CD58: sw $9, 0x84($25) | sw $5, 0x88($25)
+AF220080 3C04805A ; 8000CD60: sw $2, 0x80($25) | lui $4, 0x805a
+24840000 0C0031D0 ; 8000CD68: addiu $4, $4, 0x0 | jal 0x8000c740
+00023082 8FBF0014 ; 8000CD70: srl $6, $2, 0x2 | lw $ra, 0x14($sp)
+00000000 03E00008 ; 8000CD78: nop | jr $ra
+27BD0018 8F8836DC ; 8000CD80: addiu $sp, $sp, 0x18 | lw $8, 0x36dc($gp)
+3C198058 03E00008 ; 8000CD88: lui $25, 0x8058 | jr $ra
+# Point the game at a blended copy of this cutscene frame, if the last tick had the same parts.
+AF28008C 27BDFFD0 ; 8000CD90: sw $8, 0x8c($25) | addiu $sp, $sp, -0x30
+AFBF002C AFB00010 ; 8000CD98: sw $ra, 0x2c($sp) | sw $16, 0x10($sp)
+AFB10014 AFB20018 ; 8000CDA0: sw $17, 0x14($sp) | sw $18, 0x18($sp)
+AFB3001C AFB40020 ; 8000CDA8: sw $19, 0x1c($sp) | sw $20, 0x20($sp)
+3C198058 8F280080 ; 8000CDB0: lui $25, 0x8058 | lw $8, 0x80($25)
+00000000 11000040 ; 8000CDB8: nop | beqz $8, 0x8000cec0
+00000000 0C003336 ; 8000CDC0: nop | jal 0x8000ccd8
+00000000 8F280084 ; 8000CDC8: nop | lw $8, 0x84($25)
+1040003B 00000000 ; 8000CDD0: beqz $2, 0x8000cec0 | nop
+15090039 0120A025 ; 8000CDD8: bne $8, $9, 0x8000cec0 | move $20, $9
+3C10805B 26108000 ; 8000CDE0: lui $16, 0x805b | addiu $16, $16, -0x8000
+02002025 0C0031D0 ; 8000CDE8: move $4, $16 | jal 0x8000c740
+00023082 8F9236DC ; 8000CDF0: srl $6, $2, 0x2 | lw $18, 0x36dc($gp)
+3C11805A 26310000 ; 8000CDF8: lui $17, 0x805a | addiu $17, $17, 0x0
+AF9036DC 02129823 ; 8000CE00: sw $16, 0x36dc($gp) | subu $19, $16, $18
+8E080014 8E09001C ; 8000CE08: lw $8, 0x14($16) | lw $9, 0x1c($16)
+01134021 01334821 ; 8000CE10: addu $8, $8, $19 | addu $9, $9, $19
+AE080014 AE09001C ; 8000CE18: sw $8, 0x14($16) | sw $9, 0x1c($16)
+02202025 02402825 ; 8000CE20: move $4, $17 | move $5, $18
+0C00316D 24060400 ; 8000CE28: jal 0x8000c5b4 | addiu $6, $0, 0x400
+1040001E 8E280010 ; 8000CE30: beqz $2, 0x8000ceac | lw $8, 0x10($17)
+8E090010 8E2A0018 ; 8000CE38: lw $9, 0x10($16) | lw $10, 0x18($17)
+1509001A 8E0B0018 ; 8000CE40: bne $8, $9, 0x8000ceac | lw $11, 0x18($16)
+02002025 154B0017 ; 8000CE48: move $4, $16 | bne $10, $11, 0x8000ceac
+02202825 02403025 ; 8000CE50: move $5, $17 | move $6, $18
+0C00318E 24070003 ; 8000CE58: jal 0x8000c638 | addiu $7, $0, 0x3
+8E070010 0C0033B8 ; 8000CE60: lw $7, 0x10($16) | jal 0x8000cee0
+8E250014 10E00004 ; 8000CE68: lw $5, 0x14($17) | beqz $7, 0x8000ce80
+8E040014 8E460014 ; 8000CE70: lw $4, 0x14($16) | lw $6, 0x14($18)
+0C0031B2 00000000 ; 8000CE78: jal 0x8000c6c8 | nop
+8E080018 0C0033B8 ; 8000CE80: lw $8, 0x18($16) | jal 0x8000cee0
+8E25001C 11000007 ; 8000CE88: lw $5, 0x1c($17) | beqz $8, 0x8000ceac
+000838C0 00084080 ; 8000CE90: sll $7, $8, 0x3 | sll $8, $8, 0x2
+00E83821 8E04001C ; 8000CE98: addu $7, $7, $8 | lw $4, 0x1c($16)
+8E46001C 0C00317D ; 8000CEA0: lw $6, 0x1c($18) | jal 0x8000c5f4
+00000000 26100020 ; 8000CEA8: nop | addiu $16, $16, 0x20
+26310020 2694FFFF ; 8000CEB0: addiu $17, $17, 0x20 | addiu $20, $20, -0x1
+1680FFD3 26520020 ; 8000CEB8: bnez $20, 0x8000ce08 | addiu $18, $18, 0x20
+8FBF002C 8FB00010 ; 8000CEC0: lw $ra, 0x2c($sp) | lw $16, 0x10($sp)
+8FB10014 8FB20018 ; 8000CEC8: lw $17, 0x14($sp) | lw $18, 0x18($sp)
+8FB3001C 8FB40020 ; 8000CED0: lw $19, 0x1c($sp) | lw $20, 0x20($sp)
+03E00008 27BD0030 ; 8000CED8: jr $ra | addiu $sp, $sp, 0x30
+# a1 = pointer in the last frame -> pointer into our copy of it.
+3C198058 8F290088 ; 8000CEE0: lui $25, 0x8058 | lw $9, 0x88($25)
+3C0A805A 254A0000 ; 8000CEE8: lui $10, 0x805a | addiu $10, $10, 0x0
+01495023 03E00008 ; 8000CEF0: subu $10, $10, $9 | jr $ra
+# Hook 0x800502BC, 120 fps only: the game's VSync counts 60 Hz vblanks, as every other real one.
+00AA2821 3C198058 ; 8000CEF8: addu $5, $5, $10 | lui $25, 0x8058
+8F280014 24090001 ; 8000CF00: lw $8, 0x14($25) | addiu $9, $0, 0x1
+1500001E 00000000 ; 8000CF08: bnez $8, 0x8000cf84 | nop
+1089001C 00000000 ; 8000CF10: beq $4, $9, 0x8000cf84 | nop
+27BDFFE8 AFBF0014 ; 8000CF18: addiu $sp, $sp, -0x18 | sw $ra, 0x14($sp)
+04800011 00000000 ; 8000CF20: bltz $4, 0x8000cf68 | nop
+1480000B 00000000 ; 8000CF28: bnez $4, 0x8000cf58 | nop
+0C0033E1 00002025 ; 8000CF30: jal 0x8000cf84 | move $4, $0
+3C088007 8D0890A4 ; 8000CF38: lui $8, 0x8007 | lw $8, -0x6f5c($8)
+00000000 31080001 ; 8000CF40: nop | andi $8, $8, 0x1
+1500FFF9 00000000 ; 8000CF48: bnez $8, 0x8000cf30 | nop
+10000008 00000000 ; 8000CF50: b 0x8000cf74 | nop
+0C0033E1 00042040 ; 8000CF58: jal 0x8000cf84 | sll $4, $4, 0x1
+10000004 00000000 ; 8000CF60: b 0x8000cf74 | nop
+0C0033E1 00000000 ; 8000CF68: jal 0x8000cf84 | nop
+00021042 8FBF0014 ; 8000CF70: srl $2, $2, 0x1 | lw $ra, 0x14($sp)
+00000000 03E00008 ; 8000CF78: nop | jr $ra
+27BD0018 3C028007 ; 8000CF80: addiu $sp, $sp, 0x18 | lui $2, 0x8007
+8C42873C 080140B1 ; 8000CF88: lw $2, -0x78c4($2) | j 0x800502c4
+# Hook 0x80010AF4, 120 fps only: the game's 60 Hz vblank handler.
+00000000 3C088007 ; 8000CF90: nop | lui $8, 0x8007
+8D0890A4 8F821F40 ; 8000CF98: lw $8, -0x6f5c($8) | lw $2, 0x1f40($gp)
+31080001 15000003 ; 8000CFA0: andi $8, $8, 0x1 | bnez $8, 0x8000cfb4
+3C038007 080042BF ; 8000CFA8: lui $3, 0x8007 | j 0x80010afc
+00000000 03E00008 ; 8000CFB0: nop | jr $ra
+# Main loop, camera set: draw the in-between pictures.
+AA011AD4 00000001
+0C0052C4 0C003000 ; 80011AD4: jal 0x80014b10 -> jal 0x8000c000
+# Level draw of the final picture.
+AA011B38 00000001
+0C008DC2 0C003288 ; 80011B38: jal 0x80023708 -> jal 0x8000ca20
+# Final picture built.
+AA012718 00000001
+0C012DC6 0C0032A9 ; 80012718: jal 0x8004b718 -> jal 0x8000caa4
+# Final picture shown.
+AA012728 00000001
+0C005437 0C0032C2 ; 80012728: jal 0x800150dc -> jal 0x8000cb08
+# Animated body part matrices.
+AA01987C 00000001
+08006624 0800322B ; 8001987C: j 0x80019890 -> j 0x8000c8ac
+# Random light flicker of the objects.
+AA01DC90 00000001
+0C014C64 0C003252 ; 8001DC90: jal 0x80053190 -> jal 0x8000c948
