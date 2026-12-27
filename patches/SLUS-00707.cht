@@ -1,4 +1,5 @@
 # Silent Hill (USA)
+
 [60 FPS]
 Type = Gameshark
 Activation = EndFrame
@@ -826,8 +827,7 @@ AC620004 AC620004 ; sw v0,0x4(v1)
 ; ==== Map overlays ====
 ; All maps load at the same address, so each map section starts with an A4 line
 ; that only applies its hooks while that map is loaded. It checks a pointer in
-; the map header (800C9594), which has a different value in every map. The
-; 00000000 FFFF line ends the section.
+; the map header (800C9594), which has a different value in every map.
 
 ; === Weather ===
 
@@ -2613,49 +2613,33 @@ AC2AD004 04410006 ; sw t2,-0x2ffc(at) / 8000D074: bgez v0,0x8000d090 -- next lin
 ;
 ; All maps load at the same address, so each map section starts with an A4 line
 ; that only applies its hooks while that map is loaded. It checks a pointer in
-; the map header (800C9594), which has a different value in every map. The
-; 00000000 FFFF line ends the section.
+; the map header (800C9594), which has a different value in every map.
 
 ; == MAP3_S00 (Hospital cutscene with Kaufmann) ==
 A40C9594 800D2260
 ; When Harry says 'Hold it...'
-AA0D10B8 00000003
-3C06800D 3C06800D ; lui a2,0x800d
+AA0D10BC 00000001
 0C021A79 0C003404 ; jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
-24C624F0 24C624F0 ; addiu a2,a2,9456
-; The next part, which continues the line.
-AA0D1150 00000003
-3C06800D 3C06800D ; lui a2,0x800d
+AA0D1154 00000001
 0C021A79 0C003428 ; jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
-24C624F0 24C624F0 ; addiu a2,a2,9456
 00000000 FFFF
 
 ; == MAP6_S04 (Theme park cutscene with Alessa and Dahlia) ==
 A40C9594 800EB75C
 ; When Harry says 'What?'
-AA0E4170 00000003
-3C06800F 3C06800F ; lui a2,0x800f
+AA0E4174 00000001
 0C021A79 0C003404 ; jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
-24C6BA64 24C6BA64 ; addiu a2,a2,-17820
-; The next part, which continues the line.
-AA0E41FC 00000003
-3C06800F 3C06800F ; lui a2,0x800f
+AA0E4200 00000001
 0C021A79 0C003428 ; jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
-24C6BA64 24C6BA64 ; addiu a2,a2,-17820
 00000000 FFFF
 
 ; == MAP7_S00 (Nowhere cutscene with Lisa) ==
 A40C9594 800D2F8C
 ; From Lisa's 'Harry... help me...' to Harry's 'Don't fret about it...'
-AA0D0E28 00000003
-3C06800D 3C06800D ; lui a2,0x800d
+AA0D0E2C 00000001
 0C021A79 0C003404 ; jal 0x800869e4 -> jal cutscene_dialog_wait_for_timer
-24C63194 24C63194 ; addiu a2,a2,12692
-; The next part, which continues the dialog.
-AA0D0EA0 00000003
-3C06800D 3C06800D ; lui a2,0x800d
+AA0D0EA4 00000001
 0C021A79 0C003428 ; jal 0x800869e4 -> jal cutscene_dialog_skip_if_ended
-24C63194 24C63194 ; addiu a2,a2,12692
 00000000 FFFF
 
 
@@ -2864,145 +2848,262 @@ A4670020 00000000 ; sh a3,0x20(v1) / nop
 ; == View ==
 ; Widen the view: scale the X row of the world-to-screen matrix, from which the
 ; game builds every view matrix.
-AA049824 00000003
-26503888 26503888 ; addiu s0,s2,14472
+AA049828 00000001
 0C025D72 0C003310 ; jal 0x800975c8 -> jal view_matrix_scaled
-02003021 02003021 ; move a2,s0
 
 ; == Flashlight's screen position ==
 ; The game finds the flashlight's position on the screen, and the angles that
 ; set the strength of its lens flare, from a view matrix. Compute that matrix as
 ; at 4:3, because the flare is drawn for a 4:3 screen and scaled afterwards.
-AA041198 00000003
-00021103 00021103 ; sra v0,v0,0x4
+AA04119C 00000001
 0C0126BE 0C003326 ; jal 0x80049af8 -> jal flashlight_view_4_3
-AFA20078 AFA20078 ; sw v0,0x78(sp)
 
 ; == Flashlight's lens flare: visibility test ==
 ; Each frame, the game draws a white pixel at the flashlight's screen position,
 ; and the next frame reads it back. If something was drawn over it, the
 ; flashlight is hidden and its lens flare fades out. Draw the pixel at the
 ; scaled position, where the flashlight is on the screen.
-AA08D500 00000003
-02602021 02602021 ; move a0,s3
+AA08D504 00000001
 0C023568 0C00332A ; jal 0x8008d5a0 -> jal flare_test_pixel_scaled
-A6220008 A6220008 ; sh v0,0x8(s1)
 
 ; == Flashlight's lens flare ==
 ; Scale the X of the flare's sprites and streaks.
-AA08D830 00000003
-8E07001C 8E07001C ; lw a3,0x1c(s0)
+AA08D834 00000001
 0C023664 0C00333A ; jal 0x8008d990 -> jal flare_scaled
-2606000C 2606000C ; addiu a2,s0,12
 
 ; == Item screen lighting ==
 ; The item screen builds the item's light matrix from its view matrix. Compute
 ; the view matrix as at 4:3, so that the item is lit as at 4:3.
-AA04BDB4 00000003
-8EE40004 8EE40004 ; lw a0,0x4(s7)
+AA04BDB8 00000001
 0C0126DB 0C00334E ; jal 0x80049b6c -> jal item_view_4_3
-00009021 00009021 ; move s2,zero
 
 ; == Item screen view ==
 ; The item's projection matrix now comes from the 4:3 view matrix. Scale its X
 ; row and X translation, so that the item isn't stretched.
-AA04BEFC 00000003
-27A40010 27A40010 ; addiu a0,sp,16
+AA04BF00 00000001
 0C025446 0C003370 ; jal 0x80095118 -> jal item_matrix_scaled
-27A40030 27A40030 ; addiu a0,sp,48
 
 ; == Leaves of trees and bushes ==
 ; The leaves are flat sprites around projected points, with widths computed
 ; apart from the projection. Scale the widths by 3/4.
-AA05BBD0 00000007
-86C20008 86C20008 ; lh v0,0x8(s6)
+AA05BBD4 00000006
 00000000 00032840 ; nop -> sll a1,v1,0x1 -- a1 = 2 * the perspective scale (v1)
 00430018 00430018 ; mult v0,v1
 00004812 00004812 ; mflo t1
 86C20006 86C20006 ; lh v0,0x6(s6)
 00000000 00A32821 ; nop -> addu a1,a1,v1 -- a1 = 3 * the perspective scale
 00430018 00450018 ; mult v0,v1 -> mult v0,a1 -- 3 * the X half width on the screen, in Q12
-AA05BC0C 00000003
-00002812 00002812 ; mflo a1
+AA05BC10 00000001
 00051B03 00051B83 ; sra v1,a1,0xc -> sra v1,a1,0xe -- the X half width, scaled
-00431021 00431021 ; addu v0,v0,v1
 
 ; == Blood ==
 ; Blood is drawn as square quads around projected points, with a half size
 ; computed apart from the projection. Keep a copy of the half size scaled by
 ; 3/4, and use it for the quads' X.
-AA060350 00000003
-00002812 00002812 ; mflo a1
+AA060354 00000002
 00000000 0C00339A ; nop -> jal blood_scaled
 AE65014C AE65014C ; sw a1,0x14c(s3)
-AA060374 00000003
-96630144 96630144 ; lhu v1,0x144(s3)
+AA060378 00000001
 9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x0 reads the scaled half size
-8E64014C 8E64014C ; lw a0,0x14c(s3)
-AA0603A8 00000003
-96630144 96630144 ; lhu v1,0x144(s3)
+AA0603AC 00000001
 9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x1 reads the scaled half size
-8E64014C 8E64014C ; lw a0,0x14c(s3)
-AA0603DC 00000003
-96630144 96630144 ; lhu v1,0x144(s3)
+AA0603E0 00000001
 9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x2 reads the scaled half size
-8E64014C 8E64014C ; lw a0,0x14c(s3)
-AA060410 00000003
-96630144 96630144 ; lhu v1,0x144(s3)
+AA060414 00000001
 9662014C 9662014E ; lhu v0,0x14c(s3) -> lhu v0,0x14e(s3) -- x3 reads the scaled half size
-8E64014C 8E64014C ; lw a0,0x14c(s3)
 
 ; == UFOs ==
 ; The UFOs are quads around projected points, with a half size computed apart
 ; from the projection. Narrow them by scaling the half size by 3/4. Each map
-; overlay that draws them has its own copy of the code, at its own address. Each
-; block's words are in no other overlay, so the blocks need no map check.
+; overlay that draws them has its own copy of the code, at its own address.
+;
+; All maps load at the same address, so each map section starts with an A4 line
+; that only applies its hooks while that map is loaded. It checks a pointer in
+; the map header (800C9594), which has a different value in every map.
 ; MAP1_S03
-AA0CEC14 00000003
-00822021 00822021 ; addu a0,a0,v0
+A40C9594 800E1524
+AA0CEC18 00000002
 AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
 8E630000 8E630000 ; lw v1,0x0(s3)
+00000000 FFFF
 ; MAP4_S05
-AA0CC940 00000003
-00822021 00822021 ; addu a0,a0,v0
+A40C9594 800D7B34
+AA0CC944 00000002
 AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
 8E630000 8E630000 ; lw v1,0x0(s3)
+00000000 FFFF
 ; MAP5_S01
-AA0CD0D0 00000003
-00822021 00822021 ; addu a0,a0,v0
+A40C9594 800EFCAC
+AA0CD0D4 00000002
 AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
 8E630000 8E630000 ; lw v1,0x0(s3)
+00000000 FFFF
 ; MAP6_S01
-AA0CC1A0 00000003
-00822021 00822021 ; addu a0,a0,v0
+A40C9594 800D3D50
+AA0CC1A4 00000002
 AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
 8E630000 8E630000 ; lw v1,0x0(s3)
+00000000 FFFF
 ; MAP6_S02
-AA0CB1E0 00000003
-00822021 00822021 ; addu a0,a0,v0
+A40C9594 800D39B4
+AA0CB1E4 00000002
 AC640020 0C0033A2 ; sw a0,0x20(v1) -> jal ufo_scaled
 8E630000 8E630000 ; lw v1,0x0(s3)
+00000000 FFFF
 
-; == Flames and lightning in MAP7_S03 ==
+; == Flames, lightning, and halo in MAP7_S03 ==
+A40C9594 800ECFAC
 ; The flames on the floor and on Dahlia, and the lightning, are sprites at
 ; projected points, with sizes computed apart from the projection. Scale their
-; widths and anchors by 3/4. The blocks' words are in no other overlay, so they
-; need no map check.
-AA0D8B1C 00000003
-00092B03 00092B03 ; sra a1,t1,0xc
+; widths and anchors by 3/4.
+AA0D8B20 00000002
 97A60018 0C0033B2 ; lhu a2,0x18(sp) -> jal sprite_scaled
 00000000 97A60018 ; nop -> lhu a2,0x18(sp)
-AA0DAFA8 00000003
-00092B03 00092B03 ; sra a1,t1,0xc
+AA0DAFAC 00000002
 97A60018 0C0033B2 ; lhu a2,0x18(sp) -> jal sprite_scaled
 00000000 97A60018 ; nop -> lhu a2,0x18(sp)
-
-; == Halo in MAP7_S03 ==
 ; The halo around the Incubator and Alessa, and the light at the start of the
 ; endings, are rings around projected points, with a radius computed apart from
 ; the projection. Scale the X of the rings' points toward their centers by 3/4.
-; The block's words are in no other overlay, so it needs no map check.
-AA0E2BA0 00000003
-00001812 00001812 ; mflo v1
+AA0E2BA4 00000002
 00031303 0C0033BC ; sra v0,v1,0xc -> jal halo_scaled
 02A21021 00000000 ; addu v0,s5,v0 -> nop
+00000000 FFFF
+
+
+[Extended Draw Distance]
+Type = Gameshark
+Activation = EndFrame
+Description = Extends the draw distance in outdoor areas to match the visibility in fog and darkness, which prevents missing geometry and pop-in. The fog itself doesn't change.
+Author = Pesa
+OverrideCPUOverclock = 200
+OverrideCPUOverclockWith = 60 FPS:500
+OverrideCPUOverclockWith = 120 FPS:1000
+Requires = Fix Overclock Issues
+
+; The game splits outdoor areas into tiles, mostly 8 by 8 m, and only draws the
+; tiles within 8 m of a point in front of the camera, or in front of Harry when
+; there is no fog. The screen shows more than that, mostly at the sides and in
+; widescreen. This patch extends that distance, but skips the tiles past the end
+; of the fog, which are too far from the camera to be seen. Indoor areas are
+; drawn as before.
+;
+; In the dark, there is no fog while the flashlight is on, so the world would
+; end in a visible line. There, the patch fades it to black over the last few
+; meters, up to 20 m from the camera.
+
+; == Map tiles ==
+; The game loads the map in chunks of 40 by 40 m, each split into tiles. A chunk
+; also lists which tiles are near each spot, but only up to the original 8 m.
+; The patch needs tiles from farther away, so it ignores these lists and checks
+; every tile.
+AA0441A4 00000003
+0043F021 27BE0070 ; addu s8,v0,v1 -> addiu s8,sp,112 -- empty list, so turning the patch off ends the loop
+93D40000 0000A021 ; lbu s4,0x0(s8) -> move s4,zero -- start at the first tile
+93C20001 91220009 ; lbu v0,0x1(s8) -> lbu v0,0x9(t1) -- number of tiles in the chunk
+AA0441F8 00000001
+90430000 02801821 ; lbu v1,0x0(v0) -> move v1,s4 -- the tile itself, not a list entry
+AA0443D4 00000004
+93C20001 8FA200E8 ; lbu v0,0x1(s8) -> lw v0,0xe8(sp) -- address of the chunk's data
+93C30000 26940001 ; lbu v1,0x0(s8) -> addiu s4,s4,1 -- next tile
+26940001 90420009 ; addiu s4,s4,1 -> lbu v0,0x9(v0) -- number of tiles in the chunk
+00431021 00000000 ; addu v0,v0,v1 -> nop
+;
+; A tile is only drawn while the point near the camera is inside the tile's
+; range, and while the tile is closer to the camera than the cutoff, originally
+; 25 m. Outdoors, this code moves the cutoff to where the fog hides everything,
+; up to 20 m, and widens the ranges to match. Indoors, both stay the same. The
+; original range test is rewritten in fewer instructions, to make room for this.
+AA044434 00000021
+92020002 3C03800C ; lbu v0,0x2(s0) -> lui v1,0x800c
+8E080014 8C6215A8 ; lw t0,0x14(s0) -> lw v0,0x15a8(v1) -- outdoor map?
+8FAA00B8 8E080014 ; lw t2,0xb8(sp) -> lw t0,0x14(s0) -- the tile's ranges
+000210C0 8FAA00B8 ; sll v0,v0,0x3 -> lw t2,0xb8(sp) -- the chunk's Z, as in the original code
+01021021 27B10078 ; addu v0,t0,v0 -> addiu s1,sp,120 -- the view matrix, as in the original code
+0102102B 00006021 ; sltu v0,t0,v0 -> move t4,zero -- indoors, the ranges aren't widened
+1040004F 10400008 ; beqz v0,0x8004458c -> beqz v0,0x80044470
+00051400 240B1900 ; sll v0,a1,0x10 -> li t3,6400 -- indoors, the cutoff distance stays at 25 m
+00024C03 8C6B4178 ; sra t1,v0,0x10 -> lw t3,0x4178(v1) -- outdoors, the cutoff is where the fog hides everything
+00061400 00000000 ; sll v0,a2,0x10 -> nop
+00022C03 29621400 ; sra a1,v0,0x10 -> slti v0,t3,5120
+27B10078 14400002 ; addiu s1,sp,120 -> bnez v0,0x8004446c
+25040006 00000000 ; addiu a0,t0,6 -> nop
+85020000 240B1400 ; lh v0,0x0(t0) -> li t3,5120 -- but at most 20 m
+00000000 256CFA80 ; nop -> addiu t4,t3,-1408 -- the ranges are widened to match the cutoff
+0049102A AFAB001C ; slt v0,v0,t1 -> sw t3,0x1c(sp) -- pass the cutoff to the visibility check
+1040003D 00AC4821 ; beqz v0,0x8004456c -> addu t1,a1,t4 -- widen the ranges by moving the point's X both ways
+00000000 00AC6823 ; nop -> subu t5,a1,t4
+8482FFFC 00CC7821 ; lh v0,-0x4(a0) -> addu t7,a2,t4 -- and its Z
+00000000 00CC7023 ; nop -> subu t6,a2,t4
+0122102A 85020000 ; slt v0,t1,v0 -> lh v0,0x0(t0) -- the range's lowest X
+10400038 85040002 ; beqz v0,0x8004456c -> lh a0,0x2(t0) -- the range's highest X
+00000000 0049102A ; nop -> slt v0,v0,t1
+8482FFFE 10400036 ; lh v0,-0x2(a0) -> beqz v0,0x8004456c -- if the point is outside, go to the next range
+00000000 01A4102A ; nop -> slt v0,t5,a0
+0045102A 10400034 ; slt v0,v0,a1 -> beqz v0,0x8004456c
+10400033 85020004 ; beqz v0,0x8004456c -> lh v0,0x4(t0) -- the range's lowest Z
+00000000 85040006 ; nop -> lh a0,0x6(t0) -- the range's highest Z
+84820000 004F102A ; lh v0,0x0(a0) -> slt v0,v0,t7
+00000000 10400030 ; nop -> beqz v0,0x8004456c
+00A2102A 01C4102A ; slt v0,a1,v0 -> slt v0,t6,a0
+1040002F 1040002E ; beqz v0,0x80044570 -> beqz v0,0x8004456c
+25080008 00000000 ; addiu t0,t0,8 -> nop
+AA044550 00000001
+AFA2001C 00000000 ; sw v0,0x1c(sp) -> nop -- keep the new cutoff instead of the original 25 m
+AA044584 00000001
+1440FFB8 1440FFBF ; bnez v0,0x80044468 -> bnez v0,0x80044484 -- go back to the loop's new start
+
+; == Black fog in dark areas (data 8000CB00-8000CB4F, code 8000CB50-8000CBAB) ==
+; The data is the curve of the patch's black fog. It sets how dense the fog is
+; at 17 evenly spaced points, from the camera to where the fog ends. 0 means no
+; fog, and FF means completely black.
+A900CB00 00000011
+00000000 00000000
+00000000 00000000
+00000000 00000000
+00000000 00000000
+00000000 00000000
+00000000 00000000
+00000000 00000040 ; the fog starts 15 m from the camera
+00000080 000000C0
+000000FF 00000000 ; and is completely black at 20 m
+;
+; The code consists of two helpers that make the game use this fog.
+A900CB50 00000017
+;
+; enable_black_fog (8000CB50): turns on the game's black fog in dark outdoor
+; areas while the flashlight is on. The original game only uses this fog while
+; the flashlight is off. The helper also moves the fog farther away, so that it
+; ends where the patch stops drawing the map.
+3C03800C 8C6215A8 ; lui v1,0x800c / lw v0,0x15a8(v1)
+8C684184 10400009 ; lw t0,0x4184(v1) / beqz v0,0x8000cb84 -- outdoor map?
+90694169 00084200 ; lbu t1,0x4169(v1) / sll t0,t0,0x8
+01094025 15000005 ; or t0,t0,t1 / bnez t0,0x8000cb84 -- is the fog off and its color black?
+2402FFFF A0624169 ; li v0,-1 / sb v0,0x4169(v1) -- if so, turn it on (-1 marks the patch's fog)
+3C040001 24843FF0 ; lui a0,0x1 / addiu a0,a0,16368 -- and set the distance where it ends
+24850010 08015612 ; addiu a1,a0,16 / 8000CB84: j 0x80055848
+AFB10014 00000000 ; sw s1,0x14(sp) / nop
+;
+; select_fog_curve (8000CB90): gives this fog its own curve, so that it only
+; darkens the last few meters. With the game's curve, it would also darken Harry
+; and the area lit by the flashlight.
+240913FF 16290003 ; li t1,5119 / bne s1,t1,0x8000cba4 -- is it the patch's fog?
+3C0A800B 3C0A8001 ; lui t2,0x800b / lui t2,0x8001 -- if so, use the patch's curve
+254AE940 03E00008 ; addiu t2,t2,-5824 / 8000CBA4: jr ra
+2549E1C0 00000000 ; addiu t1,t2,-7744 / (padding)
+;
+; Call both helpers from the function that sets the fog's distances.
+AA055840 00000002
+27BDFFE0 080032D4 ; addiu sp,sp,-32 -> j enable_black_fog
+AFB10014 27BDFFE0 ; sw s1,0x14(sp) -> addiu sp,sp,-32
+AA055878 00000002
+3C0A800B 0C0032E4 ; lui t2,0x800b -> jal select_fog_curve
+2549E1C0 00000000 ; addiu t1,t2,-7744 -> nop
+;
+; When there is fog, the game also adds the fog's color over each character.
+; This is skipped for the patch's black fog. Adding black has no effect anyway,
+; and if the character isn't in view, it can break the rest of the picture.
+AA045858 00000003
+90424169 80424169 ; lbu v0,0x4169(v0) -> lb v0,0x4169(v0)
+00000000 00000000 ; nop
+1040007A 1840007A ; beqz v0,0x80045a4c -> blez v0,0x80045a4c -- no fog (0), or the patch's fog (-1)
