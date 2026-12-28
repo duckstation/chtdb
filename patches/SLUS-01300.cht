@@ -1,0 +1,57 @@
+# 007 Racing (USA) [SLUS-01300]
+[Improve PGXP Quality]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Draws track polygons whole, instead of slicing them by distance, and corrects the depth of corners at the screen edges. Reduces texture warping.
+EnableWithPGXP = true
+# New corners at the cuts get their depth from a GTE calculation with a constant Z, so texture correction bends there.
+A4044C60 0068A02A ; 80044C60: slt s4, v1, t0 (game code is loaded)
+90044C68 24087FFF ; 80044C68: nop -> addiu t0, zero, 0x7FFF (no cuts on the left side)
+90044C8C 24187FFF ; 80044C8C: nop -> addiu t8, zero, 0x7FFF (no cuts on the right side)
+# Track polygons are also clipped at the screen edges, by code which PGXP can't get the depth of new corners from.
+# Projects corners at the edges again with the depth that the game calculated. Code, in unused BIOS memory.
+AA00DE80 0000002A
+00000000 01024023
+00000000 3C028012
+00000000 844A2150
+00000000 844B7C78
+00000000 484FD000
+00000000 48800000
+00000000 48800800
+00000000 48C02800
+00000000 48C03000
+00000000 24010001
+00000000 48C1D000
+00000000 48C01800
+00000000 24011000
+00000000 48C12000
+00000000 00057100
+00000000 01C97021
+00000000 01201825
+00000000 846C0008
+00000000 846D000A
+00000000 9462000E
+00000000 19800006
+00000000 018A082A
+00000000 10200004
+00000000 00000000
+00000000 19A00002
+00000000 01AB082A
+00000000 14200009
+00000000 000C6400
+00000000 000D6C00
+00000000 48CCC000
+00000000 48CDC800
+00000000 48C23800
+00000000 00000000
+00000000 00000000
+00000000 4A180001
+00000000 E86E0008
+00000000 24630010
+00000000 146EFFEB
+00000000 00000000
+00000000 48CFD000
+00000000 08011304
+00000000 00000000
+90044C08 080037A0 ; 80044C08: subu t0, t0, v0 -> j 0x8000DE80
