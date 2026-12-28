@@ -1,0 +1,37 @@
+# Persona 2 - Eternal Punishment (USA) [SLUS-01158]
+
+[Improve PGXP Quality]
+Type = Gameshark
+Activation = EndFrame
+Author = Stenzek
+Description = Stops parts of character sprites from jumping by whole pixels while the sprite changes size.
+EnableWithPGXP = true
+A40133F8 1040007B ; the game's main program is loaded
+# Sprite parts are placed at (offset + size / 2) * scale - size * scale / 2. PGXP rounds constant shifts of values that
+# aren't from a 3D vertex, so use variable ones. The centre is scaled as offset * 2 + size, otherwise the parts with odd
+# sizes would move by half a pixel, as only one of the halves would still be rounded.
+AA013350 00000001
+00031842 00021040 ; 80013350: srl v1,v1,1 -> sll v0,v0,1
+AA01336C 00000001
+00031842 00021040 ; 8001336C: srl v1,v1,1 -> sll v0,v0,1
+AA013390 00000001
+00000000 2419000C ; 80013390: nop -> addiu t9,zero,12
+AA0133A0 00000001
+00000000 03263007 ; 800133A0: nop -> srav a2,a2,t9
+AA0133B4 00000001
+00000000 03252807 ; 800133B4: nop -> srav a1,a1,t9
+AA0133C4 00000001
+00000000 2419000D ; 800133C4: nop -> addiu t9,zero,13
+AA0133CC 00000001
+00061303 00C01021 ; 800133CC: sra v0,a2,12 -> addu v0,a2,zero
+AA0133D4 00000001
+00051303 00A01021 ; 800133D4: sra v0,a1,12 -> addu v0,a1,zero
+AA0133DC 00000001
+00041303 03241007 ; 800133DC: sra v0,a0,12 -> srav v0,a0,t9
+AA0133E8 00000001
+00031303 03231007 ; 800133E8: sra v0,v1,12 -> srav v0,v1,t9
+# Half of the height. Half of the width stays rounded, mirrored sprites would move by half a pixel.
+AA0133FC 00000001
+00000000 24190001 ; 800133FC: nop -> addiu t9,zero,1
+AA013628 00000001
+00042043 03242007 ; 80013628: sra a0,a0,1 -> srav a0,a0,t9
