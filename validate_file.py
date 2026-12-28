@@ -33,6 +33,7 @@ VALID_METADATA_KEYS = frozenset({
     "OverridePGXPCPUMode",
     "ForceVSyncTimeoutScaling", "ForceSPUImmediateKeyOnOff",
     "DrawOversizedPolygons",
+    "OverrideCDROMMaxReadSpeedupCycles",
     "OverrideRAMSize", "Enable8MBRAM", "Enable16MBRAM", "ForceFullRAMMapping",
     "OverrideVRAMSize",
     "DisallowForAchievements",
@@ -366,6 +367,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
       - Boolean keys have boolean values
       - OverrideCPUOverclock is a non-zero uint
       - OverrideCPUOverclockWith is Name:Percent, with a non-zero uint
+      - OverrideCDROMMaxReadSpeedupCycles is a non-zero decimal uint
       - OverrideRAMSize and OverrideVRAMSize use DuckStation's size names
       - OverrideAspectRatio must be M:N (integer ratio)
       - OverrideAspectRatio is not combined with EnableWithWidescreen
@@ -540,6 +542,12 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
                               f"decimal u32): '{percent}'")
                 else:
                     cur.cpu_overclock_with.append((ln, _unescape_comment(name), int(percent)))
+
+            elif key == "OverrideCDROMMaxReadSpeedupCycles":
+                if not re.fullmatch(r"[0-9]+", val) or not 0 < int(val) <= 0xFFFFFFFF:
+                    res.error(ln,
+                              f"Invalid CD-ROM read speedup cycles (must be a "
+                              f"non-zero decimal u32): '{val}'")
 
             elif key == "OverrideRAMSize":
                 size = CPU_RAM_SIZES.get(val)
