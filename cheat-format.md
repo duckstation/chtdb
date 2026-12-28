@@ -80,6 +80,7 @@ The following keys only apply to patches. See [Setting Overrides](#setting-overr
 | `OverridePGXPCPUMode` | Enables or disables PGXP CPU mode. |
 | `ForceVSyncTimeoutScaling` | Enables scaling of the vsync wait timeout when overclocking. |
 | `ForceSPUImmediateKeyOnOff` | Starts and stops SPU voices as soon as the game requests it. |
+| `DrawOversizedPolygons` | Draws polygons which are too large for the console's GPU. |
 | `OverrideRAMSize` | Selects the CPU RAM size and whether to force full mapping. |
 | `OverrideVRAMSize` | Selects the GPU VRAM size and whether to keep the upper bank addressable. |
 | `Enable8MBRAM` | Legacy shorthand for `OverrideRAMSize = 8MB`. |
@@ -215,6 +216,7 @@ code body (e.g. `OverrideCPUOverclock = 200`).
 | `OverridePGXPCPUMode` | `true`/`false` | Enables (`true`) or disables (`false`) PGXP CPU mode, if the user's setting is Automatic. Takes precedence over the GameDB, so a patch can disable CPU mode in a game that otherwise needs it. Has no effect when PGXP is disabled. |
 | `ForceVSyncTimeoutScaling` | `true`/`false` | Enables the "Scale Idle Timeout" option, if the user has disabled it. While overclocking, the countdown in the detected vsync wait loop is scaled by the overclock, so it lasts the same real time and does not expire before vertical blank. Has no effect without an overclock, or with the interpreter. Usually combined with `OverrideCPUOverclock`. |
 | `ForceSPUImmediateKeyOnOff` | `true`/`false` | Enables the "SPU Immediate Key On/Off" option. Writes to the SPU key on/off registers take effect immediately instead of at a following 44.1 kHz sample, and the ADSR volume of a voice reads as non-zero as soon as it is keyed on. Fixes missing or stuck sounds in games that write these registers several times within a sample when overclocked, or look for free voices by checking for a volume of zero. The voice's start address must be written before key on. Usually combined with `OverrideCPUOverclock`. |
+| `DrawOversizedPolygons` | `true`/`false` | Draws polygons over the console's size limit (vertices more than 1023 pixels apart horizontally, or 511 vertically), which the GPU otherwise skips. Fixes walls and floors that go missing near the camera, usually with widescreen rendering. Does not affect lines. |
 | `OverrideRAMSize` | `2MB`, `4MB`, `4MBForced`, `8MB`, `8MBForced`, `16MB`, `16MBForced` | Selects the CPU RAM size. The standard size is 2MB. The `Forced` variants map all installed RAM regardless of the RAM window configured by the game. |
 | `OverrideVRAMSize` | `1MB`, `2MB`, `2MBForced` | Selects the GPU VRAM size. The standard size is 1MB. With `2MB`, the game controls access to the upper bank through bit 0 of `GP1(09h)`. With `2MBForced`, the upper bank is always addressable. |
 | `Enable8MBRAM` | `true`/`false` | Legacy shorthand for `OverrideRAMSize = 8MB` when set to `true`. |
