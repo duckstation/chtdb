@@ -206,6 +206,15 @@ Patches can change emulator settings while they are enabled, such as the CPU ove
 only honoured for codes in the `patches` directory; they have no effect on cheats. They should be specified before the
 code body (e.g. `OverrideCPUOverclock = 200`).
 
+A patch that overrides at least one setting does not need a code body:
+
+```ini
+[Widescreen Fix]
+Description = Draws walls which go missing at the sides of the screen.
+EnableWithWidescreen = true
+DrawOversizedPolygons = true
+```
+
 | Key | Value | Effect |
 | --- | --- | --- |
 | `OverrideAspectRatio` | Aspect ratio, e.g. `16:9` | Sets the display aspect ratio, if the user's aspect ratio is set to Auto. |

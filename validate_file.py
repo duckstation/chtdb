@@ -52,6 +52,15 @@ BOOLEAN_KEYS = frozenset({
     "Ignore", "Hidden", "RequiresRestart",
 })
 
+# Keys that override a setting. A patch with any of these can have no codes.
+SETTING_OVERRIDE_KEYS = frozenset({
+    "OverrideAspectRatio", "OverrideCPUOverclock", "OverrideCPUOverclockWith",
+    "OverrideVideoTiming", "OverridePGXPCPUMode", "OverrideCDROMMaxReadSpeedupCycles",
+    "OverrideRAMSize", "OverrideVRAMSize", "Enable8MBRAM", "Enable16MBRAM",
+    "DisableWidescreenRendering", "ForcePGXPPreserveProjectionPrecision",
+    "ForceVSyncTimeoutScaling", "ForceSPUImmediateKeyOnOff", "DrawOversizedPolygons",
+})
+
 # Keys that may appear more than once in a single code section.
 REPEATABLE_KEYS = frozenset({
     "Option", "OverrideCPUOverclockWith", "OverrideRAMSize", "OverrideVRAMSize", "Requires",
@@ -371,7 +380,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
       - OverrideRAMSize and OverrideVRAMSize use DuckStation's size names
       - OverrideAspectRatio must be M:N (integer ratio)
       - OverrideAspectRatio is not combined with EnableWithWidescreen
-      - Code bodies are non-empty
+      - Code bodies are non-empty, except for patches that override settings
       - No code data appears outside a section
       - Duplicate code names are flagged
       - Duplicate metadata keys within a code are flagged
@@ -388,7 +397,7 @@ def validate_cht_structure(content: str) -> tuple[Result, list[ParsedCode]]:
         nonlocal cur
         if cur is None:
             return
-        if not cur.body_lines:
+        if not cur.body_lines and not seen_keys & SETTING_OVERRIDE_KEYS:
             res.error(cur.start_line, f"Empty body for cheat '{cur.name}'")
         if cur.code_type == "Assembly" and cur.activation == "Manual":
             res.error(cur.activation_line or cur.start_line,
