@@ -420,12 +420,15 @@ memory access.
 | [`E1`](#8-bit-code-types) | 8 | If Not Equal To | Next code |
 | [`E2`](#8-bit-code-types) | 8 | If Less Than | Next code |
 | [`E3`](#8-bit-code-types) | 8 | If Greater Than | Next code |
+| [`E4`](#f6-multi-conditional) | 8 | If Bits Set | `F6` only |
+| [`E5`](#f6-multi-conditional) | 8 | If Bits Clear | `F6` only |
 | [`F0`](#32-bit-code-types) | 8 | Force Range | |
 | [`F1`](#32-bit-code-types) | 16 | Force Range to Limit | |
 | [`F2`](#32-bit-code-types) | 16 | Force Range to Opposite Limit | |
 | [`F3`](#f3-16-bit-force-range) | 16 | Force Range | 2 lines |
 | [`F4`](#f4-8-bit-find-and-replace) | 8 | Find and Replace | 5 lines |
 | [`F5`](#32-bit-code-types) | 16 | Toggle | |
+| [`F6`](#f6-multi-conditional) | - | Multi-Conditional | Block |
 | `FB`-`FE` | - | Reserved | Internal use; codes using these won't load |
 
 "Next code" conditionals only affect the code on the following line. "Block" conditionals affect every following code
@@ -679,6 +682,7 @@ C0XXXXXX YYYY
 | `D5000000 YYYY` | 16-Bit All Codes On | |
 | `D6000000 YYYY` | 16-Bit All Codes Off | |
 | `D7PQRRRR TTYYYYYY` | 24-Bit Universal BIT Joker | See [below](#d7-24-bit-universal-bit-joker). |
+| `F60000PP 1F0000NN` | Multi-Conditional | Tests several conditions at once, with optional Else If and Else blocks. See [below](#f6-multi-conditional). |
 | `52...... ........` | Register Master Code | Tests the cheat registers, poking all following codes for the rest of the cheat or until it reaches the `00000000 FFFF` line. See [Register Block Conditionals](#register-block-conditionals). |
 
 #### `D7`: 24-Bit Universal BIT Joker
@@ -699,8 +703,8 @@ all pressed.
 
 | `P` | Meaning |
 | --- | --- |
-| `0` | Check **ALL** `YYYYYY` Bits are ON |
-| `1` | Check **NOT ALL** `YYYYYY` Bits are ON, i.e. at least one is OFF. For a single button, this means it is not pressed. |
+| `0` | Check **ALL** `YYYYYY` bits are set |
+| `1` | Check **NOT ALL** `YYYYYY` bits are set, i.e. at least one is clear. For a single button, this means it is not pressed. |
 
 Only the lowest bit of `P` is used, so `2` is the same as `0`.
 
@@ -769,6 +773,73 @@ OR the values).
 | - | `200000` | Right (Left Thumb) |
 | - | `400000` | Down (Left Thumb) |
 | - | `800000` | Left (Left Thumb) |
+
+#### `F6`: Multi-Conditional
+
+```
+F60000PP 1F0000NN
+........ ........  <- NN condition lines
+........ ........  <- codes to poke
+00000000 FFFF
+```
+
+Tests several conditions at once, and can be followed by Else If and Else blocks:
+
+| Code | Name | Description |
+| --- | --- | --- |
+| `F60000PP 1F0000NN` | If | If the conditions on the next `NN` lines are met, poke all codes after them until the end of the block. |
+| `F60000PP E15E1FNN` | Else If | The same, but only tested if the conditions of all previous blocks weren't met. Optional, and can be repeated. |
+| `F6000000 E15E0000` | Else | Poke all following codes until the end of the block if the conditions of all previous blocks weren't met. Has no condition lines. Optional, and must come last. |
+
+| `PP` | Meaning |
+| --- | --- |
+| `00` | **ALL** conditions must be met (AND) |
+| `01` | **AT LEAST ONE** condition must be met (OR) |
+
+`NN` is the number of condition lines, from `01` to `FF`. Each line can be any of these types:
+
+| Condition | Met If |
+| --- | --- |
+| `A0`, `A1`, `A2`, `A3` | Same comparison as the [32-bit code](#32-bit-code-types). |
+| `D0`, `D1`, `D2`, `D3` | Same comparison as the [16-bit code](#16-bit-code-types). |
+| `E0`, `E1`, `E2`, `E3` | Same comparison as the [8-bit code](#8-bit-code-types). |
+| `E4XXXXXX 00YY` | `(80XXXXXX) & 0xYY == 0xYY`, i.e. **ALL** `YY` bits are set. Only available inside `F6`. |
+| `E5XXXXXX 00YY` | `(80XXXXXX) & 0xYY == 0`, i.e. **ALL** `YY` bits are clear. Only available inside `F6`. |
+| `D7PQRRRR TTYYYYYY` | Same check as [`D7`](#d7-24-bit-universal-bit-joker), including the frame comparison. It doesn't need its own `00000000 FFFF` line here. |
+
+Any other condition type (even `D4`; use `D7` instead), an `NN` of `00` or a `PP` other than `00` or `01` stops the rest
+of the cheat from being poked.
+
+An Else If or Else line must come directly after the previous block, otherwise it is skipped along with its codes. The
+`00000000 FFFF` line between them can be left out, but the last block needs one if more codes follow it.
+
+For example:
+
+```
+F6000000 1F000002  <- If ALL of the next 2 conditions are met
+E0012340 0003      <- Condition 1: (80012340) is 0x03
+D7000000 00000040  <- Condition 2: the X button is pressed
+80012350 0063      <- Poke $80012350 with 0x0063
+00000000 FFFF
+F6000001 E15E1F02  <- Else if AT LEAST ONE of the next 2 conditions is met
+E0012340 0004      <- Condition 1: (80012340) is 0x04
+E4012341 0080      <- Condition 2: the top bit of (80012341) is set
+80012350 0032      <- Poke $80012350 with 0x0032
+00000000 FFFF
+F6000000 E15E0000  <- Else
+80012350 0000      <- Poke $80012350 with 0x0000
+00000000 FFFF
+```
+
+> **Note:** some combinations with other conditionals don't work as you might expect:
+>
+> - Blocks can't be nested. When the conditions aren't met, the block ends at the first `00000000 FFFF`, Else If or Else
+>   line, even if that line was meant for another block conditional inside it.
+> - A "Next code" conditional before an `F6` line only skips that line, not the whole block. Add it to the condition
+>   lines instead.
+> - All `NN` conditions are always tested, so each `D7` line with a frame comparison updates its register even if
+>   another condition has already decided the result. In an Else If, this only happens on frames where the conditions of
+>   all previous blocks weren't met. On other frames, the register keeps its value.
 
 ### Other Code Types
 
