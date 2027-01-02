@@ -177,19 +177,19 @@ SLIDE_VALID_WRITE_OPCODES = frozenset({0x30, 0x80, 0x90})
 # Valid second-instruction opcodes for ExtImprovedSlide (0x53)
 IMPROVED_SLIDE_VALID_WRITE_OPCODES = frozenset({
     0x30, 0x80, 0x90,  # ConstantWrite 8/16/32
-    0x31, 0x32,         # ExtConstantBitSet/Clear 8
-    0x81, 0x82,         # ExtConstantBitSet/Clear 16
-    0x91, 0x92,         # ExtConstantBitSet/Clear 32
+    0x31, 0x32,        # ExtConstantBitSet/Clear 8
+    0x81, 0x82,        # ExtConstantBitSet/Clear 16
+    0x91, 0x92,        # ExtConstantBitSet/Clear 32
 })
 
 # Valid conditional opcodes inside ExtMultiConditionals (0xF6) blocks.
-# Derived from the switch inside the AND/OR loops in Apply().
+# Derived from the switch in EvaluateMultiCondition().
 F6_VALID_CONDITIONAL_OPCODES = frozenset({
     0xD0, 0xD1, 0xD2, 0xD3,  # Compare 16-bit
     0xE0, 0xE1, 0xE2, 0xE3,  # Compare 8-bit
     0xA0, 0xA1, 0xA2, 0xA3,  # Compare 32-bit
-    0xE4, 0xE5,               # CompareBitsSet/Clear8 (F6 internal)
-    0xD7,                     # ExtBitCompareButtons
+    0xE4, 0xE5,              # CompareBitsSet/Clear8 (F6 internal)
+    0xD7,                    # ExtBitCompareButtons
 })
 
 # Valid sub-types for ExtCheatRegistersCompare (0x52).
@@ -863,7 +863,8 @@ def validate_gameshark(code: ParsedCode) -> Result:
       - Slide second instruction is ConstantWrite8/16/32
       - ExtImprovedSlide second instruction is a valid write type
       - ExtMultiConditionals (0xF6) header, conditionType, totalConds,
-        and following conditional opcodes are validated
+        and following conditional opcodes are validated, and Else If/Else
+        directly follow an F6 block
       - ExtCheatRegistersCompare (0x52) sub-type is validated
       - Option masks have consecutive '?' and are ≤8 chars
       - At least one valid instruction exists
@@ -893,6 +894,7 @@ def validate_gameshark(code: ParsedCode) -> Result:
     # Walk instructions validating opcodes and multi-instruction sequences
     i = 0
     n = len(insts)
+    in_f6_block = False  # whether an Else If or Else can follow here
     while i < n:
         ln, first, second = insts[i]
         opcode = (first >> 24) & 0xFF
@@ -994,15 +996,26 @@ def validate_gameshark(code: ParsedCode) -> Result:
             condition_type = first & 0xFF
             second_header = second & 0xFFFFFF00
             total_conds = second & 0xFF
+            is_if = second_header == 0x1F000000
+            is_else_if = second_header == 0xE15E1F00
+            is_else = second == 0xE15E0000
 
-            if second_header != 0x1F000000:
-                # Not an "if" header – could be else/elseif within a
-                # block, but standalone it is suspicious.
+            if not (is_if or is_else_if or is_else):
                 res.warning(ln,
-                            f"[{tag}] F6 instruction does not have "
-                            f"'if' header (second & 0xFFFFFF00 != "
-                            f"0x1F000000)")
-            else:
+                            f"[{tag}] F6 instruction has unknown second "
+                            f"value 0x{second:08X} (expected 1F0000NN, "
+                            f"E15E1FNN, or E15E0000)")
+            elif not is_if and not in_f6_block:
+                res.warning(ln,
+                            f"[{tag}] F6 {'Else' if is_else else 'Else If'} "
+                            f"must directly follow an If or Else If block")
+
+            if is_if:
+                in_f6_block = True
+            elif is_else:
+                in_f6_block = False  # Else must come last
+
+            if is_if or is_else_if:
                 if condition_type not in (0x00, 0x01):
                     res.error(ln,
                               f"[{tag}] F6 conditionType must be 0x00 "
@@ -1028,6 +1041,11 @@ def validate_gameshark(code: ParsedCode) -> Result:
                                 f"[{tag}] F6 conditional #{ci} has "
                                 f"invalid opcode {cop_name} (expected "
                                 f"a compare instruction)")
+
+        # A separator ends an F6 block, unless another F6 line follows it
+        elif first == 0 and second == 0xFFFF:
+            if i + 1 < n and insts[i + 1][1] >> 24 != 0xF6:
+                in_f6_block = False
 
         # Validate ExtCheatRegistersCompare (0x52) sub-type
         elif opcode == 0x52:
